@@ -2524,6 +2524,24 @@ public sealed class GameController : MonoBehaviour
 
     private void Shoot()
     {
+        if (loadedArrow == null || loadedArrowBody == null ||
+            bowPivot == null || arrowContainer == null)
+        {
+            ResetShotInput(0.05f);
+            canShoot = state == GameFlowState.Playing;
+            return;
+        }
+
+        ArrowController arrowController =
+            loadedArrow.GetComponent<ArrowController>();
+
+        if (arrowController == null)
+        {
+            ClearGeneratedArrowsAndEffects();
+            canShoot = state == GameFlowState.Playing;
+            return;
+        }
+
         save.totalShots++;
 
         charging = false;
@@ -2546,9 +2564,7 @@ public sealed class GameController : MonoBehaviour
         if (trail != null)
             trail.emitting = true;
 
-        loadedArrow.GetComponent<ArrowController>().Launch(
-            windStrength
-        );
+        arrowController.Launch(windStrength);
 
         StartBowReleaseFeel(charge01);
         SpawnBowReleaseFlash(charge01);
@@ -4261,57 +4277,38 @@ public sealed class GameController : MonoBehaviour
 
     private void ClearResolvedArrows()
     {
-        // Nettoyage principal du conteneur de tirs.
-        if (arrowContainer != null)
-        {
-            for (int i = arrowContainer.childCount - 1; i >= 0; i--)
-            {
-                GameObject arrowObject = arrowContainer.GetChild(i).gameObject;
-                if (arrowObject == null)
-                    continue;
+        ClearArrows(true);
+    }
 
-                arrowObject.SetActive(false);
-                Destroy(arrowObject);
-            }
-        }
-
-        // Sécurité supplémentaire : un carreau planté peut avoir été
-        // reparenté hors d'ArrowContainer. On efface donc tous les carreaux
-        // déjà lancés, sans toucher au carreau chargé du prochain tir.
+    private void ClearArrows(bool preserveLoadedArrow)
+    {
 #if UNITY_2023_1_OR_NEWER
-        ArrowController[] arrows = FindObjectsByType<ArrowController>(FindObjectsSortMode.None);
+        ArrowController[] arrows = FindObjectsByType<ArrowController>(
+            FindObjectsInactive.Include
+        );
 #else
         ArrowController[] arrows = FindObjectsOfType<ArrowController>();
 #endif
         foreach (ArrowController arrow in arrows)
         {
-            if (arrow == null || arrow.gameObject == loadedArrow)
+            if (arrow == null ||
+                (preserveLoadedArrow && arrow.gameObject == loadedArrow))
                 continue;
 
             arrow.gameObject.SetActive(false);
             Destroy(arrow.gameObject);
         }
+
+        if (!preserveLoadedArrow)
+        {
+            loadedArrow = null;
+            loadedArrowBody = null;
+        }
     }
 
     private void ClearGeneratedArrowsAndEffects()
     {
-        if (loadedArrow != null)
-        {
-            loadedArrow.SetActive(false);
-            Destroy(loadedArrow);
-            loadedArrow = null;
-            loadedArrowBody = null;
-        }
-
-        if (arrowContainer != null)
-        {
-            for (int i = arrowContainer.childCount - 1; i >= 0; i--)
-            {
-                GameObject arrowObject = arrowContainer.GetChild(i).gameObject;
-                arrowObject.SetActive(false);
-                Destroy(arrowObject);
-            }
-        }
+        ClearArrows(false);
 
         if (effectsRoot != null)
         {
@@ -4332,8 +4329,7 @@ public sealed class GameController : MonoBehaviour
         StopWeatherLoop();
         StopAllCoroutines();
 
-        if (loadedArrow != null)
-            Destroy(loadedArrow);
+        ClearArrows(false);
 
         if (cam != null)
             Destroy(cam.gameObject);

@@ -12,6 +12,7 @@ public sealed class ArrowController : MonoBehaviour
     private Vector2 previousTipPosition;
     private bool hasPreviousTip;
     private TrailRenderer trail;
+    private Material runtimeTrailMaterial;
     private Vector3 originalScale;
     private float launchTime;
     private bool impactAnimationRunning;
@@ -23,6 +24,7 @@ public sealed class ArrowController : MonoBehaviour
         game = owner;
         body = GetComponent<Rigidbody2D>();
         trail = GetComponent<TrailRenderer>();
+        runtimeTrailMaterial = trail != null ? trail.sharedMaterial : null;
         originalScale = transform.localScale;
     }
 
@@ -709,6 +711,15 @@ public sealed class ArrowController : MonoBehaviour
         {
             trail.emitting = false;
             trail.Clear();
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (runtimeTrailMaterial != null)
+        {
+            Destroy(runtimeTrailMaterial);
+            runtimeTrailMaterial = null;
         }
     }
 
