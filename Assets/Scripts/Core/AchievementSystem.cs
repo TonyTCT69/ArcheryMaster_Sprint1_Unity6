@@ -49,10 +49,10 @@ public static class AchievementSystem
         new("PLUIE DE CARREAUX","Tirer 500 carreaux.",AchievementCategory.Combat,500,60,120,s=>s.totalShots),
         new("ARSENAL INÉPUISABLE","Tirer 2000 carreaux.",AchievementCategory.Combat,2000,100,350,s=>s.totalShots),
 
-        new("PREMIER PERFECT","Réussir un tir parfait.",AchievementCategory.Precision,1,20,30,s=>s.perfectHits),
-        new("ŒIL DE LYNX","Réussir 10 tirs parfaits.",AchievementCategory.Precision,10,40,70,s=>s.perfectHits),
-        new("SANS TREMBLER","Réussir 100 tirs parfaits.",AchievementCategory.Precision,100,70,220,s=>s.perfectHits),
-        new("MAÎTRE DU PERFECT","Réussir 500 tirs parfaits.",AchievementCategory.Precision,500,120,700,s=>s.perfectHits),
+        new("PREMIÈRE TOUCHE","Toucher une cible.",AchievementCategory.Precision,1,20,30,s=>s.totalHits),
+        new("ŒIL DE LYNX","Toucher 25 cibles.",AchievementCategory.Precision,25,40,70,s=>s.totalHits),
+        new("SANS TREMBLER","Toucher 300 cibles.",AchievementCategory.Precision,300,70,220,s=>s.totalHits),
+        new("MAÎTRE ARCHER","Toucher 1500 cibles.",AchievementCategory.Precision,1500,120,700,s=>s.totalHits),
 
         new("CUEILLETTE","Toucher 10 fruits.",AchievementCategory.Combat,10,25,30,s=>s.totalHits),
         new("PANIER PLEIN","Toucher 50 fruits.",AchievementCategory.Combat,50,45,80,s=>s.totalHits),

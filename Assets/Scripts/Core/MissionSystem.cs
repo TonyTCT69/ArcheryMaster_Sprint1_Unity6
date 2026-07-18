@@ -2,7 +2,7 @@ using System;
 using System.Globalization;
 using UnityEngine;
 
-public enum MissionProgressType { Fruits, Perfects, Levels, Games }
+public enum MissionProgressType { Hits, Levels, Games }
 
 public static class MissionSystem
 {
@@ -10,7 +10,7 @@ public static class MissionSystem
     private static readonly string[] DailyNames =
     {
         "TOUCHER 15 FRUITS",
-        "RÉUSSIR 8 TIRS PARFAITS",
+        "TOUCHER 30 CIBLES",
         "TERMINER 10 NIVEAUX",
         "JOUER 5 PARTIES"
     };
@@ -18,7 +18,7 @@ public static class MissionSystem
     private static readonly int[] DailyTargets =
     {
         15,
-        8,
+        30,
         10,
         5
     };
@@ -37,7 +37,7 @@ public static class MissionSystem
     private static readonly string[] WeeklyNames =
     {
         "TOUCHER 100 FRUITS",
-        "RÉUSSIR 40 TIRS PARFAITS",
+        "TOUCHER 250 CIBLES",
         "TERMINER 75 NIVEAUX",
         "JOUER 25 PARTIES"
     };
@@ -45,7 +45,7 @@ public static class MissionSystem
     private static readonly int[] WeeklyTargets =
     {
         100,
-        40,
+        250,
         75,
         25
     };
@@ -78,8 +78,7 @@ public static class MissionSystem
         if (d == null || amount <= 0) return; EnsureCurrentPeriods(d);
         switch (type)
         {
-            case MissionProgressType.Fruits: d.missionsDailyFruits += amount; d.missionsWeeklyFruits += amount; break;
-            case MissionProgressType.Perfects: d.missionsDailyPerfects += amount; d.missionsWeeklyPerfects += amount; break;
+            case MissionProgressType.Hits: d.missionsDailyFruits += amount; d.missionsWeeklyFruits += amount; break;
             case MissionProgressType.Levels: d.missionsDailyBosses += amount; d.missionsWeeklyBosses += amount; break;
             case MissionProgressType.Games: d.missionsDailyGames += amount; d.missionsWeeklyGames += amount; break;
         }
@@ -94,7 +93,7 @@ public static class MissionSystem
     {
         if (d == null) return 0;
         if (i == 0) return weekly ? d.missionsWeeklyFruits : d.missionsDailyFruits;
-        if (i == 1) return weekly ? d.missionsWeeklyPerfects : d.missionsDailyPerfects;
+        if (i == 1) return weekly ? d.missionsWeeklyFruits : d.missionsDailyFruits;
         if (i == 2) return weekly ? d.missionsWeeklyBosses : d.missionsDailyBosses;
         return weekly ? d.missionsWeeklyGames : d.missionsDailyGames;
     }

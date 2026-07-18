@@ -2857,12 +2857,12 @@ public sealed class GameController : MonoBehaviour
 
         save.totalHits++;
         save.dailyHits++;
+        MissionSystem.AddProgress(save, MissionProgressType.Hits);
 
         if (perfect)
         {
             save.perfectHits++;
             save.dailyPerfectHits++;
-            MissionSystem.AddProgress(save,MissionProgressType.Perfects);
         }
 
         combo++;
@@ -4038,7 +4038,7 @@ public sealed class GameController : MonoBehaviour
     {
         UnlockAchievement(0, save.totalHits >= 1);
         UnlockAchievement(1, save.totalHits >= 10);
-        UnlockAchievement(2, save.perfectHits >= 1);
+        UnlockAchievement(2, save.totalHits >= 1);
         UnlockAchievement(3, save.bestCombo >= 5);
         UnlockAchievement(4, save.bestScore >= 1000);
         UnlockAchievement(5, save.highestLevel >= 10);

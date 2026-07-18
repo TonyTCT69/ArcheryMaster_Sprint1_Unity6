@@ -9,7 +9,7 @@ public static class DailyQuestSystem
     {
         "JOUER 1 PARTIE",
         "TOUCHER 5 FRUITS",
-        "RÉUSSIR 1 TIR PARFAIT",
+        "TOUCHER 10 CIBLES",
         "ATTEINDRE UN COMBO DE 3"
     };
 
@@ -62,7 +62,7 @@ public static class DailyQuestSystem
             case 1:
                 return data.dailyHits;
             case 2:
-                return data.dailyPerfectHits;
+                return data.dailyHits;
             case 3:
                 return data.dailyBestCombo;
             default:
@@ -79,7 +79,7 @@ public static class DailyQuestSystem
             case 1:
                 return 5;
             case 2:
-                return 1;
+                return 10;
             case 3:
                 return 3;
             default:

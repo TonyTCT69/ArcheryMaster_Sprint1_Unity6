@@ -310,6 +310,11 @@ public sealed class CollectionManager : MonoBehaviour
         CollectionCategory category,
         int id)
     {
+        // Les cibles ne sont plus équipées individuellement. L'ancien champ
+        // selectedTarget reste dans la sauvegarde uniquement pour compatibilité.
+        if (category == CollectionCategory.Target)
+            return false;
+
         return
             GetSelectedId(category) ==
             id;
@@ -344,6 +349,9 @@ public sealed class CollectionManager : MonoBehaviour
     {
         Initialize();
         GetSharedSave();
+
+        if (category == CollectionCategory.Target)
+            return false;
 
         if (!IsUnlocked(
                 category,
@@ -844,6 +852,22 @@ public sealed class CollectionManager : MonoBehaviour
         SaveAndNotify();
     }
 
+    public bool HasUnlockedTargets(TargetType type)
+    {
+        Initialize();
+        RefreshTargetUnlocks();
+
+        int start = type == TargetType.Vegetable ? 10 : 0;
+        int end = type == TargetType.Vegetable ? 18 : 10;
+        for (int id = start; id < end; id++)
+        {
+            if (IsUnlocked(CollectionCategory.Target, id))
+                return true;
+        }
+
+        return false;
+    }
+
     public TargetType GetTargetType(int targetId)
     {
         return targetId >= 10 ? TargetType.Vegetable : TargetType.Fruit;
@@ -910,18 +934,18 @@ public sealed class CollectionManager : MonoBehaviour
         // Fruits supplémentaires.
         if (save.totalHits >= 25) SetUnlocked(CollectionCategory.Target, 4, true);
         if (save.totalHits >= 75) SetUnlocked(CollectionCategory.Target, 5, true);
-        if (save.perfectHits >= 20) SetUnlocked(CollectionCategory.Target, 6, true);
+        if (save.totalHits >= 150) SetUnlocked(CollectionCategory.Target, 6, true);
         if (save.bestCombo >= 10) SetUnlocked(CollectionCategory.Target, 7, true);
         if (save.playerRank >= 8) SetUnlocked(CollectionCategory.Target, 8, true);
         if (save.playerRank >= 12) SetUnlocked(CollectionCategory.Target, 9, true);
 
         // Légumes : ils apparaissent progressivement dans la rotation.
         if (save.totalHits >= 100) SetUnlocked(CollectionCategory.Target, 10, true);
-        if (save.perfectHits >= 40) SetUnlocked(CollectionCategory.Target, 11, true);
+        if (save.totalHits >= 200) SetUnlocked(CollectionCategory.Target, 11, true);
         if (save.bestCombo >= 15) SetUnlocked(CollectionCategory.Target, 12, true);
         if (save.playerRank >= 15) SetUnlocked(CollectionCategory.Target, 13, true);
         if (save.totalHits >= 250) SetUnlocked(CollectionCategory.Target, 14, true);
-        if (save.perfectHits >= 100) SetUnlocked(CollectionCategory.Target, 15, true);
+        if (save.totalHits >= 300) SetUnlocked(CollectionCategory.Target, 15, true);
         if (save.bestCombo >= 25) SetUnlocked(CollectionCategory.Target, 16, true);
         if (save.playerRank >= 30) SetUnlocked(CollectionCategory.Target, 17, true);
     }
@@ -932,16 +956,16 @@ public sealed class CollectionManager : MonoBehaviour
         {
             case 4: return "Toucher 25 cibles";
             case 5: return "Toucher 75 cibles";
-            case 6: return "Réaliser 20 tirs parfaits";
+            case 6: return "Toucher 150 cibles";
             case 7: return "Atteindre un combo de 10";
             case 8: return "Atteindre le rang 8";
             case 9: return "Atteindre le rang 12";
             case 10: return "Toucher 100 cibles";
-            case 11: return "Réaliser 40 tirs parfaits";
+            case 11: return "Toucher 200 cibles";
             case 12: return "Atteindre un combo de 15";
             case 13: return "Atteindre le rang 15";
             case 14: return "Toucher 250 cibles";
-            case 15: return "Réaliser 100 tirs parfaits";
+            case 15: return "Toucher 300 cibles";
             case 16: return "Atteindre un combo de 25";
             case 17: return "Atteindre le rang 30";
             default: return "Disponible dès le départ";
@@ -959,16 +983,16 @@ public sealed class CollectionManager : MonoBehaviour
         {
             case 4: current = save.totalHits; required = 25; break;
             case 5: current = save.totalHits; required = 75; break;
-            case 6: current = save.perfectHits; required = 20; break;
+            case 6: current = save.totalHits; required = 150; break;
             case 7: current = save.bestCombo; required = 10; break;
             case 8: current = save.playerRank; required = 8; break;
             case 9: current = save.playerRank; required = 12; break;
             case 10: current = save.totalHits; required = 100; break;
-            case 11: current = save.perfectHits; required = 40; break;
+            case 11: current = save.totalHits; required = 200; break;
             case 12: current = save.bestCombo; required = 15; break;
             case 13: current = save.playerRank; required = 15; break;
             case 14: current = save.totalHits; required = 250; break;
-            case 15: current = save.perfectHits; required = 100; break;
+            case 15: current = save.totalHits; required = 300; break;
             case 16: current = save.bestCombo; required = 25; break;
             case 17: current = save.playerRank; required = 30; break;
         }

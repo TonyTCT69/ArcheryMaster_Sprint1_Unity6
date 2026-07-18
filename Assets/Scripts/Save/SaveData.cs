@@ -20,6 +20,8 @@ public sealed class SaveData
     public int totalShots = 0;
     public int totalHits = 0;
     public int totalMisses = 0;
+    // Statistique historique conservée pour lire les anciennes sauvegardes.
+    // Elle ne pilote plus aucun objectif, déblocage ou récompense.
     public int perfectHits = 0;
     public int achievementsMask = 0;
     public bool weatherEffectsEnabled = true;
@@ -27,6 +29,7 @@ public sealed class SaveData
     public string dailyQuestDate = "";
     public int dailyGames = 0;
     public int dailyHits = 0;
+    // Compatibilité de sauvegarde uniquement.
     public int dailyPerfectHits = 0;
     public int dailyBestCombo = 0;
     public int dailyClaimedMask = 0;
@@ -96,6 +99,7 @@ public sealed class SaveData
     public string missionsDailyDate = "";
     public string missionsWeeklyKey = "";
     public int missionsDailyFruits = 0;
+    // Anciens compteurs de missions parfaites, conservés mais non consultés.
     public int missionsDailyPerfects = 0;
     public int missionsDailyBosses = 0;
     public int missionsDailyGames = 0;

@@ -4,7 +4,6 @@ public static class EconomyConfig
 {
     // Gameplay income.
     public const int NormalHitCoins = 1;
-    public const int PerfectHitCoins = 2;
     public const int CheckpointCoins = 35;
     public const int CheckpointBonusMin = 15;
     public const int CheckpointBonusMax = 31;

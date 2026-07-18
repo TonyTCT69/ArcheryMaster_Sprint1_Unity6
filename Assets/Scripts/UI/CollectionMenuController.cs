@@ -62,6 +62,7 @@ public sealed class CollectionMenuController : MonoBehaviour
     private readonly List<Outline> targetModeOutlines = new List<Outline>();
     private readonly List<TargetSelectionMode> targetModeValues =
         new List<TargetSelectionMode>();
+    private readonly List<Text> targetModeLabels = new List<Text>();
     private ScrollRect collectionScrollRect;
     private GameObject lockedPopup;
     private Text lockedPopupName;
@@ -728,7 +729,7 @@ public sealed class CollectionMenuController : MonoBehaviour
         bar.anchoredPosition = new Vector2(0f, -226f);
         bar.sizeDelta = new Vector2(900f, 56f);
 
-        string[] labels = { "FRUITS", "LÉGUMES", "MIXTE" };
+        string[] labels = { "FRUITS", "LÉGUMES", "MIXTES" };
         TargetSelectionMode[] modes =
         {
             TargetSelectionMode.Fruits,
@@ -760,6 +761,7 @@ public sealed class CollectionMenuController : MonoBehaviour
             targetModeImages.Add(image);
             targetModeOutlines.Add(outline);
             targetModeValues.Add(mode);
+            targetModeLabels.Add(label);
         }
         targetModeBar.SetActive(false);
     }
@@ -768,6 +770,14 @@ public sealed class CollectionMenuController : MonoBehaviour
     {
         if (CollectionManager.Instance == null)
             return;
+        if (mode == TargetSelectionMode.Vegetables &&
+            !CollectionManager.Instance.HasUnlockedTargets(TargetType.Vegetable))
+        {
+            ShowUnavailableVegetablesPopup();
+            PlayClick();
+            return;
+        }
+
         CollectionManager.Instance.SetTargetSelectionMode(mode);
         RebuildContent();
         PlayClick();
@@ -790,7 +800,30 @@ public sealed class CollectionMenuController : MonoBehaviour
             targetModeOutlines[i].effectDistance = active
                 ? new Vector2(4f, -4f)
                 : new Vector2(2f, -2f);
+            targetModeLabels[i].text = GetTargetModeLabel(targetModeValues[i]) +
+                (active ? "\nMODE ACTIF" : string.Empty);
         }
+    }
+
+    private static string GetTargetModeLabel(TargetSelectionMode mode)
+    {
+        if (mode == TargetSelectionMode.Fruits) return "FRUITS";
+        if (mode == TargetSelectionMode.Vegetables) return "LÉGUMES";
+        return "MIXTES";
+    }
+
+    private void ShowUnavailableVegetablesPopup()
+    {
+        if (lockedPopup == null)
+            return;
+
+        lockedPopupName.text = "AUCUN LÉGUME DISPONIBLE";
+        lockedPopupCondition.text =
+            "Débloquez au moins un légume avant d’activer ce mode. " +
+            "Votre dernier mode valide est conservé.";
+        lockedPopupProgress.text = "MODE INCHANGÉ";
+        lockedPopupFill.rectTransform.anchorMax = new Vector2(0f, 1f);
+        lockedPopup.SetActive(true);
     }
 
     private static void CreateTargetModeIcons(
@@ -1202,7 +1235,8 @@ public sealed class CollectionMenuController : MonoBehaviour
         CollectionItemData item)
     {
         bool unlocked = CollectionManager.Instance.IsUnlocked(category, item.Id);
-        bool equipped = CollectionManager.Instance.IsEquipped(category, item.Id);
+        bool equipped = category != CollectionCategory.Target &&
+            CollectionManager.Instance.IsEquipped(category, item.Id);
 
         GameObject cardObject = CreateCardRoot("Item_" + item.Id, equipped);
         RectTransform cardRect = cardObject.GetComponent<RectTransform>();
@@ -1655,6 +1689,9 @@ public sealed class CollectionMenuController : MonoBehaviour
         bool unlocked,
         bool equipped)
     {
+        if (category == CollectionCategory.Target && unlocked)
+            return "DÉBLOQUÉ";
+
         if (equipped)
             return "ÉQUIPÉ";
 
