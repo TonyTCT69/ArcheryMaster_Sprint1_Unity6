@@ -59,6 +59,10 @@ public sealed class CollectionMenuController : MonoBehaviour
 
     private GameObject targetModeBar;
     private readonly List<Image> targetModeImages = new List<Image>();
+    private readonly List<Outline> targetModeOutlines = new List<Outline>();
+    private readonly List<TargetSelectionMode> targetModeValues =
+        new List<TargetSelectionMode>();
+    private ScrollRect collectionScrollRect;
     private GameObject lockedPopup;
     private Text lockedPopupName;
     private Text lockedPopupCondition;
@@ -724,10 +728,16 @@ public sealed class CollectionMenuController : MonoBehaviour
         bar.anchoredPosition = new Vector2(0f, -226f);
         bar.sizeDelta = new Vector2(900f, 56f);
 
-        string[] labels = { "MIXTE", "FRUITS", "LÉGUMES" };
+        string[] labels = { "FRUITS", "LÉGUMES", "MIXTE" };
+        TargetSelectionMode[] modes =
+        {
+            TargetSelectionMode.Fruits,
+            TargetSelectionMode.Vegetables,
+            TargetSelectionMode.Mixed
+        };
         for (int i = 0; i < labels.Length; i++)
         {
-            int mode = i;
+            TargetSelectionMode mode = modes[i];
             GameObject obj = new GameObject("TargetMode_" + labels[i]);
             obj.transform.SetParent(bar, false);
             Image image = obj.AddComponent<Image>();
@@ -745,19 +755,21 @@ public sealed class CollectionMenuController : MonoBehaviour
             button.onClick.AddListener(() => SetTargetMode(mode));
             Text label = CreateText(rect, "Label", labels[i], 18, FontStyle.Bold,
                 TextAnchor.MiddleCenter, Color.white);
-            Stretch(label.rectTransform);
+            SetRect(label.rectTransform, 0.28f, 0f, 0.98f, 1f);
+            CreateTargetModeIcons(rect, mode);
             targetModeImages.Add(image);
+            targetModeOutlines.Add(outline);
+            targetModeValues.Add(mode);
         }
         targetModeBar.SetActive(false);
     }
 
-    private void SetTargetMode(int mode)
+    private void SetTargetMode(TargetSelectionMode mode)
     {
         if (CollectionManager.Instance == null)
             return;
-        CollectionManager.Instance.SetTargetSelectionMode(
-            (TargetSelectionMode)Mathf.Clamp(mode, 0, 2));
-        RefreshTargetModeButtons();
+        CollectionManager.Instance.SetTargetSelectionMode(mode);
+        RebuildContent();
         PlayClick();
     }
 
@@ -765,11 +777,64 @@ public sealed class CollectionMenuController : MonoBehaviour
     {
         if (targetModeImages.Count == 0 || CollectionManager.Instance == null)
             return;
-        int selected = (int)CollectionManager.Instance.GetTargetSelectionMode();
+        TargetSelectionMode selected =
+            CollectionManager.Instance.GetTargetSelectionMode();
         for (int i = 0; i < targetModeImages.Count; i++)
-            targetModeImages[i].color = i == selected
-                ? GetActiveTabColor()
-                : GetInactiveTabColor();
+        {
+            bool active = targetModeValues[i] == selected;
+            targetModeImages[i].color = GetTargetModeColor(
+                targetModeValues[i], active);
+            targetModeOutlines[i].effectColor = active
+                ? new Color(0.38f, 1f, 0.32f, 1f)
+                : new Color(0.93f, 0.63f, 0.17f, 0.9f);
+            targetModeOutlines[i].effectDistance = active
+                ? new Vector2(4f, -4f)
+                : new Vector2(2f, -2f);
+        }
+    }
+
+    private static void CreateTargetModeIcons(
+        RectTransform parent,
+        TargetSelectionMode mode)
+    {
+        string firstPath = mode == TargetSelectionMode.Vegetables
+            ? "Textures/Gameplay/Vegetables/vegetable_01_carrot"
+            : "Textures/Gameplay/Fruits/fruit_00_apple_red";
+        CreateTargetModeIcon(parent, firstPath,
+            mode == TargetSelectionMode.Mixed ? 0.13f : 0.19f);
+
+        if (mode == TargetSelectionMode.Mixed)
+        {
+            CreateTargetModeIcon(
+                parent,
+                "Textures/Gameplay/Vegetables/vegetable_01_carrot",
+                0.24f);
+        }
+    }
+
+    private static void CreateTargetModeIcon(
+        RectTransform parent,
+        string resourcePath,
+        float anchorX)
+    {
+        GameObject iconObject = new GameObject("Icon");
+        iconObject.transform.SetParent(parent, false);
+        RawImage icon = iconObject.AddComponent<RawImage>();
+        Texture2D texture = Resources.Load<Texture2D>(resourcePath);
+        icon.texture = texture;
+        icon.raycastTarget = false;
+
+        RectTransform iconRect = icon.rectTransform;
+        iconRect.anchorMin = iconRect.anchorMax = new Vector2(anchorX, 0.5f);
+        iconRect.pivot = new Vector2(0.5f, 0.5f);
+        iconRect.anchoredPosition = Vector2.zero;
+        iconRect.sizeDelta = new Vector2(42f, 42f);
+
+        AspectRatioFitter ratio = iconObject.AddComponent<AspectRatioFitter>();
+        ratio.aspectMode = AspectRatioFitter.AspectMode.WidthControlsHeight;
+        ratio.aspectRatio = texture != null && texture.height > 0
+            ? texture.width / (float)texture.height
+            : 1f;
     }
 
     private void CreateLockedPopup()
@@ -917,13 +982,13 @@ public sealed class CollectionMenuController : MonoBehaviour
         ContentSizeFitter fitter = contentObject.AddComponent<ContentSizeFitter>();
         fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-        ScrollRect scroll = viewportObject.AddComponent<ScrollRect>();
-        scroll.viewport = viewportRect;
-        scroll.content = contentRect;
-        scroll.horizontal = false;
-        scroll.vertical = true;
-        scroll.movementType = ScrollRect.MovementType.Clamped;
-        scroll.scrollSensitivity = 42f;
+        collectionScrollRect = viewportObject.AddComponent<ScrollRect>();
+        collectionScrollRect.viewport = viewportRect;
+        collectionScrollRect.content = contentRect;
+        collectionScrollRect.horizontal = false;
+        collectionScrollRect.vertical = true;
+        collectionScrollRect.movementType = ScrollRect.MovementType.Clamped;
+        collectionScrollRect.scrollSensitivity = 42f;
     }
 
 
@@ -1042,6 +1107,8 @@ public sealed class CollectionMenuController : MonoBehaviour
                 ? CollectionTab.Target
                 : CollectionTab.Bow;
 
+        lastScreenSize = Vector2.zero;
+        UpdateResponsiveLayout();
         PlayClick();
         RebuildContent();
     }
@@ -1099,10 +1166,33 @@ public sealed class CollectionMenuController : MonoBehaviour
              i < items.Count;
              i++)
         {
+            if (category == CollectionCategory.Target)
+            {
+                TargetSelectionMode mode =
+                    CollectionManager.Instance.GetTargetSelectionMode();
+                TargetType type =
+                    CollectionManager.Instance.GetTargetType(items[i].Id);
+
+                if ((mode == TargetSelectionMode.Fruits &&
+                     type != TargetType.Fruit) ||
+                    (mode == TargetSelectionMode.Vegetables &&
+                     type != TargetType.Vegetable))
+                {
+                    continue;
+                }
+            }
+
             CreateCollectionCard(
                 category,
                 items[i]
             );
+        }
+
+        Canvas.ForceUpdateCanvases();
+        if (collectionScrollRect != null)
+        {
+            collectionScrollRect.StopMovement();
+            collectionScrollRect.verticalNormalizedPosition = 1f;
         }
     }
 
@@ -1152,6 +1242,19 @@ public sealed class CollectionMenuController : MonoBehaviour
 
         if (category == CollectionCategory.Bow)
             SetRect(previewFrame.rectTransform, 0.16f, 0.35f, 0.84f, 0.80f);
+        else if (category == CollectionCategory.Target)
+        {
+            RectTransform targetFrame = previewFrame.rectTransform;
+            targetFrame.anchorMin = new Vector2(0.18f, 0.575f);
+            targetFrame.anchorMax = new Vector2(0.82f, 0.575f);
+            targetFrame.pivot = new Vector2(0.5f, 0.5f);
+            targetFrame.offsetMin = Vector2.zero;
+            targetFrame.offsetMax = Vector2.zero;
+            AspectRatioFitter ratio =
+                previewFrameObject.AddComponent<AspectRatioFitter>();
+            ratio.aspectMode = AspectRatioFitter.AspectMode.WidthControlsHeight;
+            ratio.aspectRatio = 1f;
+        }
         else
             SetRect(previewFrame.rectTransform, 0.08f, 0.47f, 0.92f, 0.73f);
 
@@ -1467,18 +1570,43 @@ public sealed class CollectionMenuController : MonoBehaviour
             ? Color.white
             : new Color(0.18f, 0.18f, 0.18f, 1f);
         preview.raycastTarget = false;
-        preview.uvRect = GetVisibleUvRect(texture);
+        preview.uvRect = category == CollectionCategory.Target
+            ? new Rect(0f, 0f, 1f, 1f)
+            : GetVisibleUvRect(texture);
 
         RectTransform previewRect = preview.rectTransform;
-        previewRect.anchorMin = previewRect.anchorMax = new Vector2(0.5f, 0.5f);
         previewRect.pivot = new Vector2(0.5f, 0.5f);
-        previewRect.anchoredPosition = Vector2.zero;
+
+        if (category == CollectionCategory.Target)
+        {
+            previewRect.anchorMin = Vector2.zero;
+            previewRect.anchorMax = Vector2.one;
+            previewRect.offsetMin = new Vector2(12f, 12f);
+            previewRect.offsetMax = new Vector2(-12f, -12f);
+
+            AspectRatioFitter preserveAspect =
+                previewObject.AddComponent<AspectRatioFitter>();
+            preserveAspect.aspectMode =
+                AspectRatioFitter.AspectMode.FitInParent;
+            preserveAspect.aspectRatio = texture != null && texture.height > 0
+                ? texture.width / (float)texture.height
+                : 1f;
+        }
+        else
+        {
+            previewRect.anchorMin = previewRect.anchorMax =
+                new Vector2(0.5f, 0.5f);
+            previewRect.anchoredPosition = Vector2.zero;
+        }
 
         // Le contenant d'arbalète reste strictement carré.
         // Le contenant de carreau reste strictement rectangulaire horizontal.
-        previewRect.sizeDelta = category == CollectionCategory.Bow
-            ? new Vector2(188f, 188f)
-            : new Vector2(242f, 96f);
+        if (category != CollectionCategory.Target)
+        {
+            previewRect.sizeDelta = category == CollectionCategory.Bow
+                ? new Vector2(188f, 188f)
+                : new Vector2(242f, 96f);
+        }
 
         if (!visible)
         {
@@ -1746,13 +1874,37 @@ public sealed class CollectionMenuController : MonoBehaviour
                 -154f);
         }
 
+        if (targetModeBar != null)
+        {
+            RectTransform bar = targetModeBar.GetComponent<RectTransform>();
+            float modeBarWidth = Mathf.Min(960f, tabsTotalWidth);
+            const float modeGap = 18f;
+            float modeWidth = (modeBarWidth - modeGap * 2f) / 3f;
+            bar.sizeDelta = new Vector2(modeBarWidth, 60f);
+            bar.anchoredPosition = new Vector2(0f, -226f);
+
+            for (int i = 0; i < targetModeImages.Count; i++)
+            {
+                RectTransform modeRect = targetModeImages[i].rectTransform;
+                modeRect.sizeDelta = new Vector2(modeWidth, 56f);
+                modeRect.anchoredPosition = new Vector2(
+                    i * (modeWidth + modeGap), 0f);
+            }
+        }
+
         Transform viewport = panelRect.Find("Viewport");
         if (viewport != null)
         {
             RectTransform viewportRect = viewport as RectTransform;
+            bool targets = currentTab == CollectionTab.Target;
+            float topInset = targets ? 305f : 250f;
+            const float bottomInset = 100f;
             viewportRect.sizeDelta = new Vector2(
                 tabsTotalWidth,
-                panelRect.sizeDelta.y - 350f);
+                panelRect.sizeDelta.y - topInset - bottomInset);
+            viewportRect.anchoredPosition = new Vector2(
+                0f,
+                (bottomInset - topInset) * 0.5f);
 
             GridLayoutGroup grid = contentRect.GetComponent<GridLayoutGroup>();
             float available =
@@ -1838,6 +1990,29 @@ public sealed class CollectionMenuController : MonoBehaviour
             0.025f,
             1f
         );
+    }
+
+    private static Color GetTargetModeColor(
+        TargetSelectionMode mode,
+        bool active)
+    {
+        switch (mode)
+        {
+            case TargetSelectionMode.Fruits:
+                return active
+                    ? new Color(0.02f, 0.32f, 0.06f, 1f)
+                    : new Color(0.02f, 0.20f, 0.04f, 1f);
+
+            case TargetSelectionMode.Vegetables:
+                return active
+                    ? new Color(0.50f, 0.20f, 0.015f, 1f)
+                    : new Color(0.34f, 0.12f, 0.01f, 1f);
+
+            default:
+                return active
+                    ? new Color(0.30f, 0.12f, 0.34f, 1f)
+                    : new Color(0.19f, 0.07f, 0.22f, 1f);
+        }
     }
 
     private static Text CreateText(
