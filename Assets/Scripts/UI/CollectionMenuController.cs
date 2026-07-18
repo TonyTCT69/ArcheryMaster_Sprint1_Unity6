@@ -1294,6 +1294,18 @@ public sealed class CollectionMenuController : MonoBehaviour
 
         Texture2D preview = CollectionManager.Instance.LoadPreview(category, item.Id);
         CreatePreview(previewFrame.rectTransform, preview, unlocked, category);
+        if (category == CollectionCategory.Target && preview == null)
+        {
+            Text placeholder = CreateText(
+                previewFrame.rectTransform,
+                "MissingTargetPreview",
+                item.Name,
+                18,
+                FontStyle.Bold,
+                TextAnchor.MiddleCenter,
+                new Color(0.78f, 0.66f, 0.46f, 1f));
+            Stretch(placeholder.rectTransform);
+        }
 
         // Badge de rareté harmonisé.
         GameObject rarityObject = new GameObject("RarityBadge");

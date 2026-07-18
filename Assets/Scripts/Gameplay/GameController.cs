@@ -1143,8 +1143,8 @@ public sealed class GameController : MonoBehaviour
         };
 
         // Correctif 33 - Phase 3 : les cibles du gameplay suivent désormais
-        // la Collection V2 (10 fruits + 8 légumes). Les légumes sans sprite
-        // installé utilisent temporairement une silhouette fruit de secours.
+        // la Collection V2 (10 fruits + 8 légumes). Une ressource manquante
+        // est exclue par CollectionManager, jamais remplacée par un fruit.
         fruitSprites = new[]
         {
             LoadSprite("Gameplay/Fruits/fruit_00_apple_red",288f),
@@ -1157,14 +1157,14 @@ public sealed class GameController : MonoBehaviour
             LoadSprite("Gameplay/Fruits/fruit_10_orange",288f),
             LoadSprite("Gameplay/Fruits/fruit_11_pear_green",288f),
             LoadSprite("Gameplay/Fruits/fruit_17_strawberry",288f),
-            LoadTargetSpriteWithFallback("Gameplay/Vegetables/vegetable_00_tomato", "Gameplay/Fruits/fruit_00_apple_red"),
-            LoadTargetSpriteWithFallback("Gameplay/Vegetables/vegetable_01_carrot", "Gameplay/Fruits/fruit_04_banana"),
-            LoadTargetSpriteWithFallback("Gameplay/Vegetables/vegetable_02_pepper", "Gameplay/Fruits/fruit_10_orange"),
-            LoadTargetSpriteWithFallback("Gameplay/Vegetables/vegetable_03_cucumber", "Gameplay/Fruits/fruit_04_banana"),
-            LoadTargetSpriteWithFallback("Gameplay/Vegetables/vegetable_04_eggplant", "Gameplay/Fruits/fruit_11_pear_green"),
-            LoadTargetSpriteWithFallback("Gameplay/Vegetables/vegetable_05_onion", "Gameplay/Fruits/fruit_00_apple_red"),
-            LoadTargetSpriteWithFallback("Gameplay/Vegetables/vegetable_06_corn", "Gameplay/Fruits/fruit_02_pineapple"),
-            LoadTargetSpriteWithFallback("Gameplay/Vegetables/vegetable_07_broccoli", "Gameplay/Fruits/fruit_01_grapes_purple")
+            LoadSprite("Gameplay/Vegetables/vegetable_00_tomato",288f),
+            LoadSprite("Gameplay/Vegetables/vegetable_01_carrot",288f),
+            LoadSprite("Gameplay/Vegetables/vegetable_02_pepper",288f),
+            LoadSprite("Gameplay/Vegetables/vegetable_03_cucumber",288f),
+            LoadSprite("Gameplay/Vegetables/vegetable_04_eggplant",288f),
+            LoadSprite("Gameplay/Vegetables/vegetable_05_onion",288f),
+            LoadSprite("Gameplay/Vegetables/vegetable_06_corn",288f),
+            LoadSprite("Gameplay/Vegetables/vegetable_07_broccoli",288f)
         };
 
         bowSprites = new[]
@@ -2233,12 +2233,6 @@ public sealed class GameController : MonoBehaviour
         if (next == currentFruit)
             next = (next + Random.Range(1,fruitSprites.Length)) % fruitSprites.Length;
         return next;
-    }
-
-    private Sprite LoadTargetSpriteWithFallback(string resourcePath, string fallbackPath)
-    {
-        Sprite sprite = LoadSprite(resourcePath,288f);
-        return sprite != null ? sprite : LoadSprite(fallbackPath,288f);
     }
 
     private void SpawnArrow()

@@ -52,6 +52,7 @@ public sealed class CollectionItemData
     public int CoinCost;
     public int RequiredLevel;
     public string ResourcePath;
+    public TargetType TargetType;
 
     public CollectionItemData(
         int id,
@@ -60,7 +61,8 @@ public sealed class CollectionItemData
         CollectionRarity rarity,
         int coinCost,
         int requiredLevel,
-        string resourcePath)
+        string resourcePath,
+        TargetType targetType = TargetType.Fruit)
     {
         Id = id;
         Name = name;
@@ -69,6 +71,7 @@ public sealed class CollectionItemData
         CoinCost = coinCost;
         RequiredLevel = requiredLevel;
         ResourcePath = resourcePath;
+        TargetType = targetType;
     }
 }
 
@@ -562,6 +565,13 @@ public sealed class CollectionManager : MonoBehaviour
                 item.ResourcePath
             );
 
+        if (texture == null && category == CollectionCategory.Target)
+        {
+            Debug.LogWarning(
+                "[Collection] Visuel de cible manquant : id=" + item.Id +
+                ", nom=" + item.Name + ", chemin attendu=" + item.ResourcePath);
+        }
+
         if (texture != null)
         {
             texture.filterMode =
@@ -857,11 +867,14 @@ public sealed class CollectionManager : MonoBehaviour
         Initialize();
         RefreshTargetUnlocks();
 
-        int start = type == TargetType.Vegetable ? 10 : 0;
-        int end = type == TargetType.Vegetable ? 18 : 10;
-        for (int id = start; id < end; id++)
+        IReadOnlyList<CollectionItemData> targets =
+            GetItems(CollectionCategory.Target);
+        for (int index = 0; index < targets.Count; index++)
         {
-            if (IsUnlocked(CollectionCategory.Target, id))
+            CollectionItemData target = targets[index];
+            if (target.TargetType == type &&
+                IsUnlocked(CollectionCategory.Target, target.Id) &&
+                HasValidTargetResource(target))
                 return true;
         }
 
@@ -870,7 +883,9 @@ public sealed class CollectionManager : MonoBehaviour
 
     public TargetType GetTargetType(int targetId)
     {
-        return targetId >= 10 ? TargetType.Vegetable : TargetType.Fruit;
+        CollectionItemData target =
+            GetItem(CollectionCategory.Target, targetId);
+        return target != null ? target.TargetType : TargetType.Fruit;
     }
 
     // Correctif 33 - Phase 3 : fournit au gameplay une cible réellement
@@ -883,30 +898,41 @@ public sealed class CollectionManager : MonoBehaviour
         TargetSelectionMode mode = GetTargetSelectionMode();
         List<int> candidates = new List<int>();
 
-        for (int id = 0; id < 18; id++)
+        IReadOnlyList<CollectionItemData> targets =
+            GetItems(CollectionCategory.Target);
+        for (int index = 0; index < targets.Count; index++)
         {
-            if (!IsUnlocked(CollectionCategory.Target, id))
+            CollectionItemData target = targets[index];
+            if (!IsUnlocked(CollectionCategory.Target, target.Id) ||
+                !HasValidTargetResource(target))
                 continue;
 
-            TargetType type = GetTargetType(id);
+            TargetType type = target.TargetType;
             bool accepted =
                 mode == TargetSelectionMode.Mixed ||
                 (mode == TargetSelectionMode.Fruits && type == TargetType.Fruit) ||
                 (mode == TargetSelectionMode.Vegetables && type == TargetType.Vegetable);
 
             if (accepted)
-                candidates.Add(id);
+                candidates.Add(target.Id);
         }
 
         // Sécurité : si aucun légume n'est encore débloqué, on utilise les
         // fruits disponibles au lieu de laisser le niveau sans cible.
         if (candidates.Count == 0)
         {
-            for (int id = 0; id < 10; id++)
+            for (int index = 0; index < targets.Count; index++)
             {
-                if (IsUnlocked(CollectionCategory.Target, id))
-                    candidates.Add(id);
+                CollectionItemData target = targets[index];
+                if (target.TargetType == TargetType.Fruit &&
+                    IsUnlocked(CollectionCategory.Target, target.Id) &&
+                    HasValidTargetResource(target))
+                    candidates.Add(target.Id);
             }
+
+            Debug.LogWarning(
+                "[TargetSelection] Aucun candidat valide pour le mode " + mode +
+                ". Fallback vers les fruits sans modifier le mode sauvegardé.");
         }
 
         if (candidates.Count == 0)
@@ -922,7 +948,24 @@ public sealed class CollectionManager : MonoBehaviour
             selected = candidates[(previousIndex + UnityEngine.Random.Range(1, candidates.Count)) % candidates.Count];
         }
 
+        #if UNITY_EDITOR
+        CollectionItemData selectedTarget =
+            GetItem(CollectionCategory.Target, selected);
+        Debug.Log(
+            "[TargetSelection] nom=" + selectedTarget.Name +
+            ", id=" + selectedTarget.Id +
+            ", type=" + selectedTarget.TargetType +
+            ", mode=" + mode);
+        #endif
+
         return selected;
+    }
+
+    private static bool HasValidTargetResource(CollectionItemData target)
+    {
+        return target != null &&
+            !string.IsNullOrEmpty(target.ResourcePath) &&
+            Resources.Load<Sprite>(target.ResourcePath) != null;
     }
 
     public void RefreshTargetUnlocks()
@@ -1222,14 +1265,14 @@ public sealed class CollectionManager : MonoBehaviour
                 new CollectionItemData(7, "ORANGE", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Fruits/fruit_10_orange"),
                 new CollectionItemData(8, "POIRE", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Fruits/fruit_11_pear_green"),
                 new CollectionItemData(9, "FRAISE", CollectionCategory.Target, CollectionRarity.Legendary, 0, 1, "Textures/Gameplay/Fruits/fruit_17_strawberry"),
-                new CollectionItemData(10, "TOMATE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Vegetables/vegetable_00_tomato"),
-                new CollectionItemData(11, "CAROTTE", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Vegetables/vegetable_01_carrot"),
-                new CollectionItemData(12, "POIVRON", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Vegetables/vegetable_02_pepper"),
-                new CollectionItemData(13, "CONCOMBRE", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Vegetables/vegetable_03_cucumber"),
-                new CollectionItemData(14, "AUBERGINE", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Vegetables/vegetable_04_eggplant"),
-                new CollectionItemData(15, "OIGNON", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Vegetables/vegetable_05_onion"),
-                new CollectionItemData(16, "MAÏS", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Vegetables/vegetable_06_corn"),
-                new CollectionItemData(17, "BROCOLI", CollectionCategory.Target, CollectionRarity.Legendary, 0, 1, "Textures/Gameplay/Vegetables/vegetable_07_broccoli")
+                new CollectionItemData(10, "TOMATE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Vegetables/vegetable_00_tomato", TargetType.Vegetable),
+                new CollectionItemData(11, "CAROTTE", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Vegetables/vegetable_01_carrot", TargetType.Vegetable),
+                new CollectionItemData(12, "POIVRON", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Vegetables/vegetable_02_pepper", TargetType.Vegetable),
+                new CollectionItemData(13, "CONCOMBRE", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Vegetables/vegetable_03_cucumber", TargetType.Vegetable),
+                new CollectionItemData(14, "AUBERGINE", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Vegetables/vegetable_04_eggplant", TargetType.Vegetable),
+                new CollectionItemData(15, "OIGNON", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Vegetables/vegetable_05_onion", TargetType.Vegetable),
+                new CollectionItemData(16, "MAÏS", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Vegetables/vegetable_06_corn", TargetType.Vegetable),
+                new CollectionItemData(17, "BROCOLI", CollectionCategory.Target, CollectionRarity.Legendary, 0, 1, "Textures/Gameplay/Vegetables/vegetable_07_broccoli", TargetType.Vegetable)
             };
     }
 }
