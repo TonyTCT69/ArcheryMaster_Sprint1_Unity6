@@ -1,0 +1,1211 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+public enum CollectionCategory
+{
+    Character = 0,
+    Bow = 1,
+    Arrow = 2,
+    Effect = 3,
+    Target = 4
+}
+
+
+public enum TargetType
+{
+    Fruit = 0,
+    Vegetable = 1
+}
+
+public enum TargetSelectionMode
+{
+    Mixed = 0,
+    Fruits = 1,
+    Vegetables = 2
+}
+
+[Serializable]
+public sealed class TargetDefinition
+{
+    public int Id;
+    public string Name;
+    public TargetType Type;
+    public bool EnabledInRotation=true;
+}
+
+public enum CollectionRarity
+{
+    Common = 0,
+    Rare = 1,
+    Epic = 2,
+    Legendary = 3
+}
+
+[Serializable]
+public sealed class CollectionItemData
+{
+    public int Id;
+    public string Name;
+    public CollectionCategory Category;
+    public CollectionRarity Rarity;
+    public int CoinCost;
+    public int RequiredLevel;
+    public string ResourcePath;
+
+    public CollectionItemData(
+        int id,
+        string name,
+        CollectionCategory category,
+        CollectionRarity rarity,
+        int coinCost,
+        int requiredLevel,
+        string resourcePath)
+    {
+        Id = id;
+        Name = name;
+        Category = category;
+        Rarity = rarity;
+        CoinCost = coinCost;
+        RequiredLevel = requiredLevel;
+        ResourcePath = resourcePath;
+    }
+}
+
+[DefaultExecutionOrder(-9500)]
+public sealed class CollectionManager : MonoBehaviour
+{
+    public static CollectionManager Instance
+    {
+        get;
+        private set;
+    }
+
+    public event Action CollectionChanged;
+
+    private readonly Dictionary<
+        CollectionCategory,
+        List<CollectionItemData>
+    > catalog =
+        new Dictionary<
+            CollectionCategory,
+            List<CollectionItemData>
+        >();
+
+    private SaveData save;
+    private bool initialized;
+
+    [RuntimeInitializeOnLoadMethod(
+        RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void CreateRuntimeInstance()
+    {
+        if (Instance != null)
+            return;
+
+        GameObject root =
+            new GameObject(
+                "CollectionManager"
+            );
+
+        root.AddComponent<
+            CollectionManager
+        >();
+
+        DontDestroyOnLoad(root);
+    }
+
+    private void Awake()
+    {
+        if (Instance != null &&
+            Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        Instance = this;
+        DontDestroyOnLoad(gameObject);
+
+        Initialize();
+    }
+
+    private void OnEnable()
+    {
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.SaveChanged +=
+                HandleSharedSaveChanged;
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.SaveChanged -=
+                HandleSharedSaveChanged;
+        }
+    }
+
+    private void HandleSharedSaveChanged(
+        SaveData sharedSave)
+    {
+        if (sharedSave == null)
+            return;
+
+        save = sharedSave;
+        save.SanitizeForV4();
+
+        CollectionChanged?.Invoke();
+    }
+
+    public void Initialize()
+    {
+        if (initialized)
+            return;
+
+        initialized = true;
+
+        BuildCatalog();
+        ReloadSave();
+        EnsureDefaultItems();
+    }
+
+    public void ReloadSave()
+    {
+        if (GameManager.Instance != null)
+        {
+            save =
+                GameManager.Instance
+                    .GetSharedSave();
+        }
+        else
+        {
+            save =
+                SaveSystem.Load();
+
+            if (save == null)
+                save = new SaveData();
+
+            save.SanitizeForV4();
+        }
+    }
+
+    private SaveData GetSharedSave()
+    {
+        if (GameManager.Instance != null)
+        {
+            SaveData shared =
+                GameManager.Instance
+                    .GetSharedSave();
+
+            if (!object.ReferenceEquals(
+                    save,
+                    shared))
+            {
+                save = shared;
+            }
+        }
+        else if (save == null)
+        {
+            ReloadSave();
+        }
+
+        return save;
+    }
+
+    public IReadOnlyList<CollectionItemData> GetItems(
+        CollectionCategory category)
+    {
+        Initialize();
+        GetSharedSave();
+
+        List<CollectionItemData> items;
+
+        if (catalog.TryGetValue(
+                category,
+                out items))
+        {
+            return items;
+        }
+
+        return Array.Empty<CollectionItemData>();
+    }
+
+    public CollectionItemData GetItem(
+        CollectionCategory category,
+        int id)
+    {
+        IReadOnlyList<CollectionItemData> items =
+            GetItems(category);
+
+        for (int i = 0;
+             i < items.Count;
+             i++)
+        {
+            if (items[i].Id == id)
+                return items[i];
+        }
+
+        return null;
+    }
+
+    public CollectionItemData GetEquippedItem(
+        CollectionCategory category)
+    {
+        return GetItem(
+            category,
+            GetSelectedId(category)
+        );
+    }
+
+    public int GetSelectedId(
+        CollectionCategory category)
+    {
+        Initialize();
+
+        switch (category)
+        {
+            case CollectionCategory.Character:
+                return save.selectedArcherSkin;
+
+            case CollectionCategory.Bow:
+                return save.selectedBow;
+
+            case CollectionCategory.Arrow:
+                return save.selectedArrow;
+
+            case CollectionCategory.Effect:
+                // Effet de carreau actuellement équipé.
+                return save.selectedEffect;
+
+            case CollectionCategory.Target:
+                return save.selectedTarget;
+
+            default:
+                return 0;
+        }
+    }
+
+    public bool IsUnlocked(
+        CollectionCategory category,
+        int id)
+    {
+        Initialize();
+
+        if (id < 0 ||
+            id > 30)
+        {
+            return false;
+        }
+
+        int mask =
+            GetUnlockedMask(category);
+
+        return
+            (mask & (1 << id)) != 0;
+    }
+
+    public bool IsEquipped(
+        CollectionCategory category,
+        int id)
+    {
+        return
+            GetSelectedId(category) ==
+            id;
+    }
+
+    public bool CanPurchase(
+        CollectionCategory category,
+        int id,
+        out string reason)
+    {
+        Initialize();
+        GetSharedSave();
+
+        reason =
+            "Cet objet se débloque par le Rang ou dans Récompenses.";
+
+        return false;
+    }
+
+    public bool Purchase(
+        CollectionCategory category,
+        int id)
+    {
+        // Les achats directs depuis la Collection sont désactivés.
+        // Les objets sont obtenus par le Rang permanent ou via Récompenses.
+        return false;
+    }
+
+    public bool Equip(
+        CollectionCategory category,
+        int id)
+    {
+        Initialize();
+        GetSharedSave();
+
+        if (!IsUnlocked(
+                category,
+                id))
+        {
+            return false;
+        }
+
+        if (IsEquipped(
+                category,
+                id))
+        {
+            return true;
+        }
+
+        SetSelectedId(
+            category,
+            id
+        );
+
+        if (category == CollectionCategory.Arrow)
+        {
+            int effectId = GetEffectIdForArrow(id);
+            SetUnlocked(CollectionCategory.Effect, effectId, true);
+            SetSelectedId(CollectionCategory.Effect, effectId);
+        }
+
+        SaveAndNotify();
+        return true;
+    }
+
+    public bool Unlock(
+        CollectionCategory category,
+        int id,
+        bool equipImmediately = false)
+    {
+        Initialize();
+        GetSharedSave();
+
+        CollectionItemData item =
+            GetItem(
+                category,
+                id
+            );
+
+        if (item == null)
+            return false;
+
+        bool changed =
+            !IsUnlocked(
+                category,
+                id
+            );
+
+        SetUnlocked(
+            category,
+            id,
+            true
+        );
+
+        if (category == CollectionCategory.Arrow)
+        {
+            SetUnlocked(
+                CollectionCategory.Effect,
+                GetEffectIdForArrow(id),
+                true
+            );
+        }
+
+        if (equipImmediately)
+        {
+            SetSelectedId(
+                category,
+                id
+            );
+
+            if (category == CollectionCategory.Arrow)
+            {
+                SetSelectedId(
+                    CollectionCategory.Effect,
+                    GetEffectIdForArrow(id)
+                );
+            }
+
+            changed = true;
+        }
+
+        if (changed)
+            SaveAndNotify();
+
+        return true;
+    }
+
+    public int CountUnlocked(
+        CollectionCategory category)
+    {
+        GetSharedSave();
+        IReadOnlyList<CollectionItemData> items =
+            GetItems(category);
+
+        int count = 0;
+
+        for (int i = 0;
+             i < items.Count;
+             i++)
+        {
+            if (IsUnlocked(
+                    category,
+                    items[i].Id))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    public float GetCompletion01(
+        CollectionCategory category)
+    {
+        IReadOnlyList<CollectionItemData> items =
+            GetItems(category);
+
+        if (items.Count == 0)
+            return 0f;
+
+        return
+            CountUnlocked(category) /
+            (float)items.Count;
+    }
+
+    public float GetTotalCompletion01()
+    {
+        int total = 0;
+        int unlocked = 0;
+
+        foreach (
+            KeyValuePair<
+                CollectionCategory,
+                List<CollectionItemData>
+            > pair in catalog)
+        {
+            total +=
+                pair.Value.Count;
+
+            unlocked +=
+                CountUnlocked(
+                    pair.Key
+                );
+        }
+
+        if (total <= 0)
+            return 0f;
+
+        return
+            unlocked /
+            (float)total;
+    }
+
+    public Texture2D LoadPreview(
+        CollectionCategory category,
+        int id)
+    {
+        CollectionItemData item =
+            GetItem(
+                category,
+                id
+            );
+
+        // Rowan utilise un portrait dédié correspondant à son évolution actuelle.
+        // Lyra conserve pour l'instant son ancien aperçu.
+        if (category == CollectionCategory.Character && id == 0)
+        {
+            SaveData currentSave =
+                GameManager.Instance != null
+                ? GameManager.Instance.GetSharedSave()
+                : SaveSystem.Load();
+
+            int evolution =
+                CharacterEvolutionSystem.GetEvolutionLevel(
+                    currentSave,
+                    0
+                );
+
+            Texture2D rowanPortrait =
+                Resources.Load<Texture2D>(
+                    "Textures/Characters/Icons/rowan_icon_evo_" +
+                    evolution
+                );
+
+            if (rowanPortrait != null)
+            {
+                rowanPortrait.filterMode = FilterMode.Bilinear;
+                rowanPortrait.wrapMode = TextureWrapMode.Clamp;
+                return rowanPortrait;
+            }
+        }
+
+        if (item == null ||
+            string.IsNullOrEmpty(
+                item.ResourcePath))
+        {
+            return null;
+        }
+
+        Texture2D texture =
+            Resources.Load<Texture2D>(
+                item.ResourcePath
+            );
+
+        if (texture != null)
+        {
+            texture.filterMode =
+                FilterMode.Point;
+
+            texture.wrapMode =
+                TextureWrapMode.Clamp;
+
+            texture.anisoLevel = 0;
+        }
+
+        return texture;
+    }
+
+    public static string GetRarityLabel(
+        CollectionRarity rarity)
+    {
+        switch (rarity)
+        {
+            case CollectionRarity.Rare:
+                return "RARE";
+
+            case CollectionRarity.Epic:
+                return "ÉPIQUE";
+
+            case CollectionRarity.Legendary:
+                return "LÉGENDAIRE";
+
+            default:
+                return "COMMUN";
+        }
+    }
+
+    public static Color GetRarityColor(
+        CollectionRarity rarity)
+    {
+        switch (rarity)
+        {
+            case CollectionRarity.Rare:
+                return new Color(
+                    0.40f,
+                    0.76f,
+                    1f
+                );
+
+            case CollectionRarity.Epic:
+                return new Color(
+                    0.82f,
+                    0.48f,
+                    1f
+                );
+
+            case CollectionRarity.Legendary:
+                return new Color(
+                    1f,
+                    0.66f,
+                    0.18f
+                );
+
+            default:
+                return new Color(
+                    0.64f,
+                    1f,
+                    0.62f
+                );
+        }
+    }
+
+    private void EnsureDefaultItems()
+    {
+        SetUnlocked(
+            CollectionCategory.Character,
+            0,
+            true
+        );
+
+        SetUnlocked(
+            CollectionCategory.Bow,
+            0,
+            true
+        );
+
+        SetUnlocked(
+            CollectionCategory.Arrow,
+            0,
+            true
+        );
+
+        SetUnlocked(
+            CollectionCategory.Effect,
+            0,
+            true
+        );
+
+        // Quatre fruits de départ pour que chaque mode possède
+        // immédiatement une rotation jouable et lisible.
+        for (int targetId = 0; targetId < 4; targetId++)
+            SetUnlocked(CollectionCategory.Target, targetId, true);
+
+        RefreshTargetUnlocks();
+
+        save.selectedArcherSkin =
+            ClampSelected(
+                CollectionCategory.Character,
+                save.selectedArcherSkin
+            );
+
+        save.selectedBow =
+            ClampSelected(
+                CollectionCategory.Bow,
+                save.selectedBow
+            );
+
+        save.selectedArrow =
+            ClampSelected(
+                CollectionCategory.Arrow,
+                save.selectedArrow
+            );
+
+        save.selectedEffect =
+            ClampSelected(
+                CollectionCategory.Effect,
+                save.selectedEffect
+            );
+
+        save.selectedTarget =
+            ClampSelected(
+                CollectionCategory.Target,
+                save.selectedTarget
+            );
+
+        SaveCurrentData();
+    }
+
+    private int ClampSelected(
+        CollectionCategory category,
+        int selected)
+    {
+        int count =
+            GetItems(category).Count;
+
+        if (count <= 0)
+            return 0;
+
+        return Mathf.Clamp(
+            selected,
+            0,
+            count - 1
+        );
+    }
+
+    private int GetUnlockedMask(
+        CollectionCategory category)
+    {
+        switch (category)
+        {
+            case CollectionCategory.Character:
+                return
+                    save.unlockedArcherSkinsMask;
+
+            case CollectionCategory.Bow:
+                return
+                    save.unlockedBowsMask;
+
+            case CollectionCategory.Arrow:
+                return
+                    save.unlockedArrowsMask;
+
+            case CollectionCategory.Effect:
+                // Effets de carreau débloqués.
+                return save.unlockedEffectsMask;
+
+            case CollectionCategory.Target:
+                return save.unlockedTargetsMask;
+
+            default:
+                return 0;
+        }
+    }
+
+    private void SetUnlocked(
+        CollectionCategory category,
+        int id,
+        bool unlocked)
+    {
+        int bit =
+            1 << id;
+
+        switch (category)
+        {
+            case CollectionCategory.Character:
+                save.unlockedArcherSkinsMask =
+                    unlocked
+                    ? save.unlockedArcherSkinsMask | bit
+                    : save.unlockedArcherSkinsMask & ~bit;
+                break;
+
+            case CollectionCategory.Bow:
+                save.unlockedBowsMask =
+                    unlocked
+                    ? save.unlockedBowsMask | bit
+                    : save.unlockedBowsMask & ~bit;
+                break;
+
+            case CollectionCategory.Arrow:
+                save.unlockedArrowsMask =
+                    unlocked
+                    ? save.unlockedArrowsMask | bit
+                    : save.unlockedArrowsMask & ~bit;
+                break;
+
+            case CollectionCategory.Effect:
+                save.unlockedEffectsMask =
+                    unlocked
+                    ? save.unlockedEffectsMask | bit
+                    : save.unlockedEffectsMask & ~bit;
+                break;
+
+            case CollectionCategory.Target:
+                save.unlockedTargetsMask =
+                    unlocked
+                    ? save.unlockedTargetsMask | bit
+                    : save.unlockedTargetsMask & ~bit;
+                break;
+        }
+    }
+
+    private void SetSelectedId(
+        CollectionCategory category,
+        int id)
+    {
+        int max =
+            Mathf.Max(
+                0,
+                GetItems(category).Count - 1
+            );
+
+        int clamped =
+            Mathf.Clamp(
+                id,
+                0,
+                max
+            );
+
+        switch (category)
+        {
+            case CollectionCategory.Character:
+                save.selectedArcherSkin =
+                    clamped;
+                break;
+
+            case CollectionCategory.Bow:
+                save.selectedBow =
+                    clamped;
+                break;
+
+            case CollectionCategory.Arrow:
+                save.selectedArrow =
+                    clamped;
+                break;
+
+            case CollectionCategory.Effect:
+                save.selectedEffect = clamped;
+                break;
+
+            case CollectionCategory.Target:
+                save.selectedTarget = clamped;
+                break;
+        }
+    }
+
+    public TargetSelectionMode GetTargetSelectionMode()
+    {
+        Initialize();
+        GetSharedSave();
+        return (TargetSelectionMode)Mathf.Clamp(save.selectedTargetMode, 0, 2);
+    }
+
+    public void SetTargetSelectionMode(TargetSelectionMode mode)
+    {
+        Initialize();
+        GetSharedSave();
+        int value = Mathf.Clamp((int)mode, 0, 2);
+        if (save.selectedTargetMode == value)
+            return;
+
+        save.selectedTargetMode = value;
+        SaveAndNotify();
+    }
+
+    public TargetType GetTargetType(int targetId)
+    {
+        return targetId >= 10 ? TargetType.Vegetable : TargetType.Fruit;
+    }
+
+    // Correctif 33 - Phase 3 : fournit au gameplay une cible réellement
+    // débloquée et compatible avec le mode choisi dans la Collection.
+    public int GetRandomUnlockedTargetId(int previousTargetId = -1)
+    {
+        Initialize();
+        RefreshTargetUnlocks();
+
+        TargetSelectionMode mode = GetTargetSelectionMode();
+        List<int> candidates = new List<int>();
+
+        for (int id = 0; id < 18; id++)
+        {
+            if (!IsUnlocked(CollectionCategory.Target, id))
+                continue;
+
+            TargetType type = GetTargetType(id);
+            bool accepted =
+                mode == TargetSelectionMode.Mixed ||
+                (mode == TargetSelectionMode.Fruits && type == TargetType.Fruit) ||
+                (mode == TargetSelectionMode.Vegetables && type == TargetType.Vegetable);
+
+            if (accepted)
+                candidates.Add(id);
+        }
+
+        // Sécurité : si aucun légume n'est encore débloqué, on utilise les
+        // fruits disponibles au lieu de laisser le niveau sans cible.
+        if (candidates.Count == 0)
+        {
+            for (int id = 0; id < 10; id++)
+            {
+                if (IsUnlocked(CollectionCategory.Target, id))
+                    candidates.Add(id);
+            }
+        }
+
+        if (candidates.Count == 0)
+            return 0;
+
+        if (candidates.Count == 1)
+            return candidates[0];
+
+        int selected = candidates[UnityEngine.Random.Range(0, candidates.Count)];
+        if (selected == previousTargetId)
+        {
+            int previousIndex = candidates.IndexOf(selected);
+            selected = candidates[(previousIndex + UnityEngine.Random.Range(1, candidates.Count)) % candidates.Count];
+        }
+
+        return selected;
+    }
+
+    public void RefreshTargetUnlocks()
+    {
+        GetSharedSave();
+        if (save == null)
+            return;
+
+        // Fruits supplémentaires.
+        if (save.totalHits >= 25) SetUnlocked(CollectionCategory.Target, 4, true);
+        if (save.totalHits >= 75) SetUnlocked(CollectionCategory.Target, 5, true);
+        if (save.perfectHits >= 20) SetUnlocked(CollectionCategory.Target, 6, true);
+        if (save.bestCombo >= 10) SetUnlocked(CollectionCategory.Target, 7, true);
+        if (save.playerRank >= 8) SetUnlocked(CollectionCategory.Target, 8, true);
+        if (save.playerRank >= 12) SetUnlocked(CollectionCategory.Target, 9, true);
+
+        // Légumes : ils apparaissent progressivement dans la rotation.
+        if (save.totalHits >= 100) SetUnlocked(CollectionCategory.Target, 10, true);
+        if (save.perfectHits >= 40) SetUnlocked(CollectionCategory.Target, 11, true);
+        if (save.bestCombo >= 15) SetUnlocked(CollectionCategory.Target, 12, true);
+        if (save.playerRank >= 15) SetUnlocked(CollectionCategory.Target, 13, true);
+        if (save.totalHits >= 250) SetUnlocked(CollectionCategory.Target, 14, true);
+        if (save.perfectHits >= 100) SetUnlocked(CollectionCategory.Target, 15, true);
+        if (save.bestCombo >= 25) SetUnlocked(CollectionCategory.Target, 16, true);
+        if (save.playerRank >= 30) SetUnlocked(CollectionCategory.Target, 17, true);
+    }
+
+    public string GetTargetUnlockDescription(int targetId)
+    {
+        switch (targetId)
+        {
+            case 4: return "Toucher 25 cibles";
+            case 5: return "Toucher 75 cibles";
+            case 6: return "Réaliser 20 tirs parfaits";
+            case 7: return "Atteindre un combo de 10";
+            case 8: return "Atteindre le rang 8";
+            case 9: return "Atteindre le rang 12";
+            case 10: return "Toucher 100 cibles";
+            case 11: return "Réaliser 40 tirs parfaits";
+            case 12: return "Atteindre un combo de 15";
+            case 13: return "Atteindre le rang 15";
+            case 14: return "Toucher 250 cibles";
+            case 15: return "Réaliser 100 tirs parfaits";
+            case 16: return "Atteindre un combo de 25";
+            case 17: return "Atteindre le rang 30";
+            default: return "Disponible dès le départ";
+        }
+    }
+
+    public void GetTargetUnlockProgress(int targetId, out int current, out int required)
+    {
+        GetSharedSave();
+        current = 1;
+        required = 1;
+        if (save == null) return;
+
+        switch (targetId)
+        {
+            case 4: current = save.totalHits; required = 25; break;
+            case 5: current = save.totalHits; required = 75; break;
+            case 6: current = save.perfectHits; required = 20; break;
+            case 7: current = save.bestCombo; required = 10; break;
+            case 8: current = save.playerRank; required = 8; break;
+            case 9: current = save.playerRank; required = 12; break;
+            case 10: current = save.totalHits; required = 100; break;
+            case 11: current = save.perfectHits; required = 40; break;
+            case 12: current = save.bestCombo; required = 15; break;
+            case 13: current = save.playerRank; required = 15; break;
+            case 14: current = save.totalHits; required = 250; break;
+            case 15: current = save.perfectHits; required = 100; break;
+            case 16: current = save.bestCombo; required = 25; break;
+            case 17: current = save.playerRank; required = 30; break;
+        }
+        current = Mathf.Clamp(current, 0, required);
+    }
+
+    private void SaveAndNotify()
+    {
+        SaveCurrentData();
+        CollectionChanged?.Invoke();
+    }
+
+    private void SaveCurrentData()
+    {
+        SaveData current =
+            GetSharedSave();
+
+        current.SanitizeForV4();
+
+        if (GameManager.Instance != null)
+        {
+            if (!object.ReferenceEquals(
+                    GameManager.Instance.Save,
+                    current))
+            {
+                GameManager.Instance
+                    .ReplaceSharedSave(
+                        current,
+                        false
+                    );
+            }
+
+            GameManager.Instance
+                .SaveGame();
+
+            save =
+                GameManager.Instance
+                    .GetSharedSave();
+        }
+        else
+        {
+            SaveSystem.Save(
+                current
+            );
+        }
+    }
+
+    public int GetEffectIdForArrow(int arrowId)
+    {
+        switch (arrowId)
+        {
+            case 1: return 3; // Carreau Braise -> Feu
+            case 2: return 1; // Carreau Doré -> Glace
+            case 3: return 2; // Carreau Émeraude -> Poison
+            default: return 0; // Carreau de Base -> Étincelle
+        }
+    }
+
+    private void BuildCatalog()
+    {
+        catalog.Clear();
+
+        catalog[
+            CollectionCategory.Character
+        ] =
+            new List<CollectionItemData>
+            {
+                new CollectionItemData(
+                    0,
+                    "ROWAN",
+                    CollectionCategory.Character,
+                    CollectionRarity.Common,
+                    0,
+                    1,
+                    "Textures/Characters/Skins/archer_skin_0_0"
+                ),
+                new CollectionItemData(
+                    1,
+                    "LYRA",
+                    CollectionCategory.Character,
+                    CollectionRarity.Common,
+                    0,
+                    1,
+                    "Textures/Characters/Skins/archer_skin_1_0"
+                )
+            };
+
+        catalog[
+            CollectionCategory.Bow
+        ] =
+            new List<CollectionItemData>
+            {
+                new CollectionItemData(
+                    0,
+                    "ARBALÈTE DE BASE",
+                    CollectionCategory.Bow,
+                    CollectionRarity.Common,
+                    0,
+                    1,
+                    "Textures/Collection/Crossbows/crossbow_base"
+                ),
+                new CollectionItemData(
+                    1,
+                    "ARBALÈTE ROYALE",
+                    CollectionCategory.Bow,
+                    CollectionRarity.Rare,
+                    350,
+                    10,
+                    "Textures/Collection/Crossbows/crossbow_royal"
+                ),
+                new CollectionItemData(
+                    2,
+                    "ARBALÈTE DE GIVRE",
+                    CollectionCategory.Bow,
+                    CollectionRarity.Epic,
+                    750,
+                    25,
+                    "Textures/Collection/Crossbows/crossbow_frost"
+                ),
+                new CollectionItemData(
+                    3,
+                    "ARBALÈTE DU DRAGON",
+                    CollectionCategory.Bow,
+                    CollectionRarity.Legendary,
+                    1500,
+                    50,
+                    "Textures/Collection/Crossbows/crossbow_dragon"
+                )
+            };
+
+        catalog[
+            CollectionCategory.Arrow
+        ] =
+            new List<CollectionItemData>
+            {
+                new CollectionItemData(
+                    0,
+                    "CARREAU DE BASE",
+                    CollectionCategory.Arrow,
+                    CollectionRarity.Common,
+                    0,
+                    1,
+                    "Textures/Gameplay/Arrows/arrow_0"
+                ),
+                new CollectionItemData(
+                    1,
+                    "CARREAU BRAISE",
+                    CollectionCategory.Arrow,
+                    CollectionRarity.Rare,
+                    250,
+                    10,
+                    "Textures/Gameplay/Arrows/arrow_1"
+                ),
+                new CollectionItemData(
+                    2,
+                    "CARREAU DORÉ",
+                    CollectionCategory.Arrow,
+                    CollectionRarity.Epic,
+                    500,
+                    25,
+                    "Textures/Gameplay/Arrows/arrow_2"
+                ),
+                new CollectionItemData(
+                    3,
+                    "CARREAU ÉMERAUDE",
+                    CollectionCategory.Arrow,
+                    CollectionRarity.Legendary,
+                    900,
+                    50,
+                    "Textures/Gameplay/Arrows/arrow_3"
+                )
+            };
+
+        catalog[
+            CollectionCategory.Effect
+        ] =
+            new List<CollectionItemData>
+            {
+                new CollectionItemData(
+                    0,
+                    "ÉTINCELLE",
+                    CollectionCategory.Effect,
+                    CollectionRarity.Common,
+                    0,
+                    1,
+                    "Textures/Gameplay/Effects/effect_spark"
+                ),
+                new CollectionItemData(
+                    1,
+                    "GLACE",
+                    CollectionCategory.Effect,
+                    CollectionRarity.Rare,
+                    450,
+                    25,
+                    "Textures/Gameplay/Effects/effect_ice"
+                ),
+                new CollectionItemData(
+                    2,
+                    "POISON",
+                    CollectionCategory.Effect,
+                    CollectionRarity.Epic,
+                    700,
+                    40,
+                    "Textures/Gameplay/Effects/effect_poison"
+                ),
+                new CollectionItemData(
+                    3,
+                    "FEU",
+                    CollectionCategory.Effect,
+                    CollectionRarity.Legendary,
+                    1000,
+                    60,
+                    "Textures/Gameplay/Effects/effect_fire"
+                )
+            };
+
+        catalog[CollectionCategory.Target] =
+            new List<CollectionItemData>
+            {
+                new CollectionItemData(0, "POMME", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_00_apple_red"),
+                new CollectionItemData(1, "RAISIN", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_01_grapes_purple"),
+                new CollectionItemData(2, "ANANAS", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_02_pineapple"),
+                new CollectionItemData(3, "BANANE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_04_banana"),
+                new CollectionItemData(4, "PASTÈQUE", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Fruits/fruit_05_watermelon_red"),
+                new CollectionItemData(5, "PÊCHE", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Fruits/fruit_07_peach"),
+                new CollectionItemData(6, "CITRON", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Fruits/fruit_09_lemon"),
+                new CollectionItemData(7, "ORANGE", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Fruits/fruit_10_orange"),
+                new CollectionItemData(8, "POIRE", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Fruits/fruit_11_pear_green"),
+                new CollectionItemData(9, "FRAISE", CollectionCategory.Target, CollectionRarity.Legendary, 0, 1, "Textures/Gameplay/Fruits/fruit_17_strawberry"),
+                new CollectionItemData(10, "TOMATE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Vegetables/vegetable_00_tomato"),
+                new CollectionItemData(11, "CAROTTE", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Vegetables/vegetable_01_carrot"),
+                new CollectionItemData(12, "POIVRON", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Vegetables/vegetable_02_pepper"),
+                new CollectionItemData(13, "CONCOMBRE", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Vegetables/vegetable_03_cucumber"),
+                new CollectionItemData(14, "AUBERGINE", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Vegetables/vegetable_04_eggplant"),
+                new CollectionItemData(15, "OIGNON", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Vegetables/vegetable_05_onion"),
+                new CollectionItemData(16, "MAÏS", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Vegetables/vegetable_06_corn"),
+                new CollectionItemData(17, "BROCOLI", CollectionCategory.Target, CollectionRarity.Legendary, 0, 1, "Textures/Gameplay/Vegetables/vegetable_07_broccoli")
+            };
+    }
+}

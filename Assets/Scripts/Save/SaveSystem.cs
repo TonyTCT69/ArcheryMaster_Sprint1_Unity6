@@ -1,0 +1,653 @@
+using System;
+using UnityEngine;
+
+public static class SaveSystem
+{
+    public static SaveData Load()
+    {
+        SaveData data = LoadLegacyPlayerPrefs();
+
+        if (data == null)
+            data = new SaveData();
+
+        data.SanitizeForV4();
+        data.saveSchemaVersion = 3;
+        data.lastSavedUtc = DateTime.UtcNow.ToString("o");
+
+        // Persiste immédiatement la migration des anciens champs.
+        SaveLegacyPlayerPrefs(data);
+        return data;
+    }
+
+    public static void Save(SaveData data)
+    {
+        if (data == null)
+            return;
+
+        data.SanitizeForV4();
+        data.saveSchemaVersion = 3;
+        data.lastSavedUtc = DateTime.UtcNow.ToString("o");
+
+        SaveLegacyPlayerPrefs(data);
+    }
+
+    public static void Reset()
+    {
+        ResetLegacyPlayerPrefs();
+    }
+
+    private const string BestScoreKey = "ARCHERY_MASTER_BEST_SCORE";
+    private const string HighestLevelKey = "ARCHERY_MASTER_HIGHEST_LEVEL";
+    private const string BestComboKey = "ARCHERY_MASTER_BEST_COMBO";
+    private const string CoinsKey = "ARCHERY_MASTER_COINS";
+    private const string MusicEnabledKey = "ARCHERY_MASTER_MUSIC_ENABLED";
+    private const string SoundEnabledKey = "ARCHERY_MASTER_SOUND_ENABLED";
+    private const string VibrationEnabledKey = "ARCHERY_MASTER_VIBRATION_ENABLED";
+    private const string ScreenShakeEnabledKey = "ARCHERY_MASTER_SCREEN_SHAKE_ENABLED";
+    private const string SelectedBowKey = "ARCHERY_MASTER_SELECTED_BOW";
+    private const string UnlockedBowsMaskKey = "ARCHERY_MASTER_UNLOCKED_BOWS_MASK";
+
+    private const string TotalGamesKey = "ARCHERY_MASTER_TOTAL_GAMES";
+    private const string TotalShotsKey = "ARCHERY_MASTER_TOTAL_SHOTS";
+    private const string TotalHitsKey = "ARCHERY_MASTER_TOTAL_HITS";
+    private const string TotalMissesKey = "ARCHERY_MASTER_TOTAL_MISSES";
+    private const string PerfectHitsKey = "ARCHERY_MASTER_PERFECT_HITS";
+    private const string AchievementsMaskKey = "ARCHERY_MASTER_ACHIEVEMENTS_MASK";
+    private const string WeatherEffectsEnabledKey =
+        "ARCHERY_MASTER_WEATHER_EFFECTS_ENABLED";
+
+    private const string DailyQuestDateKey =
+        "ARCHERY_MASTER_DAILY_QUEST_DATE";
+    private const string DailyGamesKey =
+        "ARCHERY_MASTER_DAILY_GAMES";
+    private const string DailyHitsKey =
+        "ARCHERY_MASTER_DAILY_HITS";
+    private const string DailyPerfectHitsKey =
+        "ARCHERY_MASTER_DAILY_PERFECT_HITS";
+    private const string DailyBestComboKey =
+        "ARCHERY_MASTER_DAILY_BEST_COMBO";
+    private const string DailyClaimedMaskKey =
+        "ARCHERY_MASTER_DAILY_CLAIMED_MASK";
+
+    private const string TutorialCompletedKey =
+        "ARCHERY_MASTER_TUTORIAL_COMPLETED";
+
+    private const string TotalStarsKey =
+        "ARCHERY_MASTER_TOTAL_STARS";
+    private const string CompletedRoundsKey =
+        "ARCHERY_MASTER_COMPLETED_ROUNDS";
+    private const string QualityLevelKey =
+        "ARCHERY_MASTER_QUALITY_LEVEL";
+    private const string SelectedWorldKey =
+        "ARCHERY_MASTER_SELECTED_WORLD";
+    private const string UnlockedWorldsMaskKey =
+        "ARCHERY_MASTER_UNLOCKED_WORLDS_MASK";
+
+    private const string PlayerXpKey =
+        "ARCHERY_MASTER_PLAYER_XP";
+    private const string PlayerRankKey =
+        "ARCHERY_MASTER_PLAYER_RANK";
+    private const string ChestsOpenedKey =
+        "ARCHERY_MASTER_CHESTS_OPENED";
+
+    private const string LastLoginRewardDateKey =
+        "ARCHERY_MASTER_LAST_LOGIN_REWARD_DATE";
+    private const string LoginStreakKey =
+        "ARCHERY_MASTER_LOGIN_STREAK";
+    private const string LoginRewardsClaimedKey =
+        "ARCHERY_MASTER_LOGIN_REWARDS_CLAIMED";
+
+    private const string BossesDefeatedKey =
+        "ARCHERY_MASTER_BOSSES_DEFEATED";
+    private const string BestBossLevelKey =
+        "ARCHERY_MASTER_BEST_BOSS_LEVEL";
+
+    private const string SelectedArcherSkinKey =
+        "ARCHERY_MASTER_SELECTED_ARCHER_SKIN";
+    private const string UnlockedArcherSkinsMaskKey =
+        "ARCHERY_MASTER_UNLOCKED_ARCHER_SKINS_MASK";
+
+    private const string SelectedArrowKey =
+        "ARCHERY_MASTER_SELECTED_ARROW";
+    private const string UnlockedArrowsMaskKey =
+        "ARCHERY_MASTER_UNLOCKED_ARROWS_MASK";
+
+    private const string SelectedEffectKey =
+        "ARCHERY_MASTER_SELECTED_EFFECT";
+    private const string UnlockedEffectsMaskKey =
+        "ARCHERY_MASTER_UNLOCKED_EFFECTS_MASK";
+    private const string EffectDataMigrationVersionKey =
+        "ARCHERY_MASTER_EFFECT_DATA_MIGRATION_VERSION";
+
+    // Anciennes clés éventuellement présentes dans des builds précédents.
+    private const string LegacySelectedFruitKey =
+        "ARCHERY_MASTER_SELECTED_FRUIT";
+    private const string LegacyUnlockedFruitsMaskKey =
+        "ARCHERY_MASTER_UNLOCKED_FRUITS_MASK";
+
+    private const string SelectedTargetModeKey =
+        "ARCHERY_MASTER_SELECTED_TARGET_MODE";
+    private const string SelectedTargetKey =
+        "ARCHERY_MASTER_SELECTED_TARGET";
+    private const string UnlockedTargetsMaskKey =
+        "ARCHERY_MASTER_UNLOCKED_TARGETS_MASK";
+
+    private const string PowerUpgradeLevelKey =
+        "ARCHERY_MASTER_POWER_UPGRADE_LEVEL";
+    private const string StabilityUpgradeLevelKey =
+        "ARCHERY_MASTER_STABILITY_UPGRADE_LEVEL";
+    private const string FortuneUpgradeLevelKey =
+        "ARCHERY_MASTER_FORTUNE_UPGRADE_LEVEL";
+    private const string MissionsDailyDateKey = "ARCHERY_MASTER_MISSIONS_DAILY_DATE";
+    private const string MissionsWeeklyKeyKey = "ARCHERY_MASTER_MISSIONS_WEEKLY_KEY";
+    private const string MissionsDailyFruitsKey = "ARCHERY_MASTER_MISSIONS_DAILY_FRUITS";
+    private const string MissionsDailyPerfectsKey = "ARCHERY_MASTER_MISSIONS_DAILY_PERFECTS";
+    private const string MissionsDailyBossesKey = "ARCHERY_MASTER_MISSIONS_DAILY_BOSSES";
+    private const string MissionsDailyGamesKey = "ARCHERY_MASTER_MISSIONS_DAILY_GAMES";
+    private const string MissionsDailyClaimedMaskKey = "ARCHERY_MASTER_MISSIONS_DAILY_CLAIMED";
+    private const string MissionsWeeklyFruitsKey = "ARCHERY_MASTER_MISSIONS_WEEKLY_FRUITS";
+    private const string MissionsWeeklyPerfectsKey = "ARCHERY_MASTER_MISSIONS_WEEKLY_PERFECTS";
+    private const string MissionsWeeklyBossesKey = "ARCHERY_MASTER_MISSIONS_WEEKLY_BOSSES";
+    private const string MissionsWeeklyGamesKey = "ARCHERY_MASTER_MISSIONS_WEEKLY_GAMES";
+    private const string MissionsWeeklyClaimedMaskKey = "ARCHERY_MASTER_MISSIONS_WEEKLY_CLAIMED";
+    private const string MissionsCompletedTotalKey = "ARCHERY_MASTER_MISSIONS_COMPLETED_TOTAL";
+
+    private const string AchievementsClaimedV2Key =
+        "ARCHERY_MASTER_ACHIEVEMENTS_CLAIMED_V2";
+    private const string AchievementsRewardsClaimedKey =
+        "ARCHERY_MASTER_ACHIEVEMENTS_REWARDS_CLAIMED";
+
+    private const string BronzeChestsKey = "ARCHERY_MASTER_BRONZE_CHESTS";
+    private const string SilverChestsKey = "ARCHERY_MASTER_SILVER_CHESTS";
+    private const string GoldChestsKey = "ARCHERY_MASTER_GOLD_CHESTS";
+    private const string LegendaryChestsKey = "ARCHERY_MASTER_LEGENDARY_CHESTS";
+    private const string BronzeKeysKey = "ARCHERY_MASTER_BRONZE_KEYS";
+    private const string SilverKeysKey = "ARCHERY_MASTER_SILVER_KEYS";
+    private const string GoldKeysKey = "ARCHERY_MASTER_GOLD_KEYS";
+    private const string LegendaryKeysKey = "ARCHERY_MASTER_LEGENDARY_KEYS";
+    private const string TotalChestsOpenedV2Key = "ARCHERY_MASTER_TOTAL_CHESTS_OPENED_V2";
+    private const string BestChestRarityKey = "ARCHERY_MASTER_BEST_CHEST_RARITY";
+
+    private const string DuelTrophiesV2Key =
+        "ARCHERY_MASTER_DUEL_TROPHIES_V2";
+    private const string DuelWinsV2Key =
+        "ARCHERY_MASTER_DUEL_WINS_V2";
+    private const string DuelLossesV2Key =
+        "ARCHERY_MASTER_DUEL_LOSSES_V2";
+    private const string DuelMatchesV2Key =
+        "ARCHERY_MASTER_DUEL_MATCHES_V2";
+    private const string DuelBestWinStreakV2Key =
+        "ARCHERY_MASTER_DUEL_BEST_STREAK_V2";
+    private const string DuelCurrentWinStreakV2Key =
+        "ARCHERY_MASTER_DUEL_CURRENT_STREAK_V2";
+    private const string DuelDamageDealtV2Key =
+        "ARCHERY_MASTER_DUEL_DAMAGE_V2";
+
+    private const string CosmeticProgressionRewardsMaskKey =
+        "ARCHERY_MASTER_COSMETIC_PROGRESSION_REWARDS_MASK";
+    private const string CosmeticMissionRewardsMaskKey =
+        "ARCHERY_MASTER_COSMETIC_MISSION_REWARDS_MASK";
+    private const string CosmeticAchievementRewardsMaskKey =
+        "ARCHERY_MASTER_COSMETIC_ACHIEVEMENT_REWARDS_MASK";
+    private const string PendingCosmeticRewardsKey =
+        "ARCHERY_MASTER_PENDING_COSMETIC_REWARDS";
+    private const string CosmeticDuplicateCompensationTotalKey =
+        "ARCHERY_MASTER_COSMETIC_DUPLICATE_COMPENSATION_TOTAL";
+
+    private static SaveData LoadLegacyPlayerPrefs()
+    {
+        return new SaveData
+        {
+            bestScore = PlayerPrefs.GetInt(BestScoreKey, 0),
+            highestLevel = PlayerPrefs.GetInt(HighestLevelKey, 1),
+            bestCombo = PlayerPrefs.GetInt(BestComboKey, 0),
+            coins = PlayerPrefs.GetInt(CoinsKey, 0),
+            musicEnabled = PlayerPrefs.GetInt(MusicEnabledKey, 1) == 1,
+            soundEnabled = PlayerPrefs.GetInt(SoundEnabledKey, 1) == 1,
+            vibrationEnabled = PlayerPrefs.GetInt(VibrationEnabledKey, 1) == 1,
+            screenShakeEnabled = PlayerPrefs.GetInt(ScreenShakeEnabledKey, 1) == 1,
+            selectedBow = PlayerPrefs.GetInt(SelectedBowKey, 0),
+            unlockedBowsMask = PlayerPrefs.GetInt(UnlockedBowsMaskKey, 1),
+
+            totalGames = PlayerPrefs.GetInt(TotalGamesKey, 0),
+            totalShots = PlayerPrefs.GetInt(TotalShotsKey, 0),
+            totalHits = PlayerPrefs.GetInt(TotalHitsKey, 0),
+            totalMisses = PlayerPrefs.GetInt(TotalMissesKey, 0),
+            perfectHits = PlayerPrefs.GetInt(PerfectHitsKey, 0),
+            achievementsMask = PlayerPrefs.GetInt(AchievementsMaskKey, 0),
+            weatherEffectsEnabled =
+                PlayerPrefs.GetInt(WeatherEffectsEnabledKey, 1) == 1,
+
+            dailyQuestDate =
+                PlayerPrefs.GetString(DailyQuestDateKey, ""),
+            dailyGames =
+                PlayerPrefs.GetInt(DailyGamesKey, 0),
+            dailyHits =
+                PlayerPrefs.GetInt(DailyHitsKey, 0),
+            dailyPerfectHits =
+                PlayerPrefs.GetInt(DailyPerfectHitsKey, 0),
+            dailyBestCombo =
+                PlayerPrefs.GetInt(DailyBestComboKey, 0),
+            dailyClaimedMask =
+                PlayerPrefs.GetInt(DailyClaimedMaskKey, 0),
+
+            tutorialCompleted =
+                PlayerPrefs.GetInt(TutorialCompletedKey, 0) == 1,
+
+            totalStars =
+                PlayerPrefs.GetInt(TotalStarsKey, 0),
+            completedRounds =
+                PlayerPrefs.GetInt(CompletedRoundsKey, 0),
+            qualityLevel =
+                PlayerPrefs.GetInt(QualityLevelKey, 2),
+            selectedWorld =
+                PlayerPrefs.GetInt(SelectedWorldKey, 0),
+            unlockedWorldsMask =
+                PlayerPrefs.GetInt(UnlockedWorldsMaskKey, 1),
+
+            playerXp =
+                PlayerPrefs.GetInt(PlayerXpKey, 0),
+            playerRank =
+                PlayerPrefs.GetInt(PlayerRankKey, 1),
+            chestsOpened =
+                PlayerPrefs.GetInt(ChestsOpenedKey, 0),
+
+            lastLoginRewardDate =
+                PlayerPrefs.GetString(LastLoginRewardDateKey, ""),
+            loginStreak =
+                PlayerPrefs.GetInt(LoginStreakKey, 0),
+            loginRewardsClaimed =
+                PlayerPrefs.GetInt(LoginRewardsClaimedKey, 0),
+
+            bossesDefeated =
+                PlayerPrefs.GetInt(BossesDefeatedKey, 0),
+            bestBossLevel =
+                PlayerPrefs.GetInt(BestBossLevelKey, 0),
+
+            selectedArcherSkin =
+                PlayerPrefs.GetInt(SelectedArcherSkinKey, 0),
+            unlockedArcherSkinsMask =
+                PlayerPrefs.GetInt(UnlockedArcherSkinsMaskKey, 1),
+
+            selectedArrow =
+                PlayerPrefs.GetInt(SelectedArrowKey, 0),
+            unlockedArrowsMask =
+                PlayerPrefs.GetInt(UnlockedArrowsMaskKey, 1),
+
+            selectedEffect =
+                PlayerPrefs.GetInt(
+                    SelectedEffectKey,
+                    PlayerPrefs.GetInt(LegacySelectedFruitKey, 0)
+                ),
+            unlockedEffectsMask =
+                PlayerPrefs.GetInt(
+                    UnlockedEffectsMaskKey,
+                    PlayerPrefs.GetInt(LegacyUnlockedFruitsMaskKey, 1)
+                ),
+            effectDataMigrationVersion =
+                PlayerPrefs.GetInt(
+                    EffectDataMigrationVersionKey,
+                    0
+                ),
+            selectedFruit =
+                PlayerPrefs.GetInt(LegacySelectedFruitKey, 0),
+            unlockedFruitsMask =
+                PlayerPrefs.GetInt(LegacyUnlockedFruitsMaskKey, 1),
+            selectedTargetMode =
+                PlayerPrefs.GetInt(SelectedTargetModeKey, 0),
+            selectedTarget =
+                PlayerPrefs.GetInt(SelectedTargetKey, 0),
+            unlockedTargetsMask =
+                PlayerPrefs.GetInt(UnlockedTargetsMaskKey, 15),
+
+            powerUpgradeLevel =
+                PlayerPrefs.GetInt(PowerUpgradeLevelKey, 0),
+            stabilityUpgradeLevel =
+                PlayerPrefs.GetInt(StabilityUpgradeLevelKey, 0),
+            fortuneUpgradeLevel = PlayerPrefs.GetInt(FortuneUpgradeLevelKey, 0),
+            missionsDailyDate = PlayerPrefs.GetString(MissionsDailyDateKey, ""),
+            missionsWeeklyKey = PlayerPrefs.GetString(MissionsWeeklyKeyKey, ""),
+            missionsDailyFruits = PlayerPrefs.GetInt(MissionsDailyFruitsKey, 0),
+            missionsDailyPerfects = PlayerPrefs.GetInt(MissionsDailyPerfectsKey, 0),
+            missionsDailyBosses = PlayerPrefs.GetInt(MissionsDailyBossesKey, 0),
+            missionsDailyGames = PlayerPrefs.GetInt(MissionsDailyGamesKey, 0),
+            missionsDailyClaimedMask = PlayerPrefs.GetInt(MissionsDailyClaimedMaskKey, 0),
+            missionsWeeklyFruits = PlayerPrefs.GetInt(MissionsWeeklyFruitsKey, 0),
+            missionsWeeklyPerfects = PlayerPrefs.GetInt(MissionsWeeklyPerfectsKey, 0),
+            missionsWeeklyBosses = PlayerPrefs.GetInt(MissionsWeeklyBossesKey, 0),
+            missionsWeeklyGames = PlayerPrefs.GetInt(MissionsWeeklyGamesKey, 0),
+            missionsWeeklyClaimedMask = PlayerPrefs.GetInt(MissionsWeeklyClaimedMaskKey, 0),
+            missionsCompletedTotal = PlayerPrefs.GetInt(MissionsCompletedTotalKey, 0),
+            achievementsClaimedV2 = PlayerPrefs.GetString(AchievementsClaimedV2Key, "0"),
+            achievementsRewardsClaimed = PlayerPrefs.GetInt(AchievementsRewardsClaimedKey, 0),
+
+            bronzeChests = PlayerPrefs.GetInt(BronzeChestsKey, 1),
+            silverChests = PlayerPrefs.GetInt(SilverChestsKey, 0),
+            goldChests = PlayerPrefs.GetInt(GoldChestsKey, 0),
+            legendaryChests = PlayerPrefs.GetInt(LegendaryChestsKey, 0),
+
+            bronzeKeys = PlayerPrefs.GetInt(BronzeKeysKey, 1),
+            silverKeys = PlayerPrefs.GetInt(SilverKeysKey, 0),
+            goldKeys = PlayerPrefs.GetInt(GoldKeysKey, 0),
+            legendaryKeys = PlayerPrefs.GetInt(LegendaryKeysKey, 0),
+
+            totalChestsOpenedV2 = PlayerPrefs.GetInt(TotalChestsOpenedV2Key, 0),
+            bestChestRarity = PlayerPrefs.GetInt(BestChestRarityKey, 0),
+
+            duelTrophiesV2 =
+                PlayerPrefs.GetInt(DuelTrophiesV2Key, 0),
+            duelWinsV2 =
+                PlayerPrefs.GetInt(DuelWinsV2Key, 0),
+            duelLossesV2 =
+                PlayerPrefs.GetInt(DuelLossesV2Key, 0),
+            duelMatchesV2 =
+                PlayerPrefs.GetInt(DuelMatchesV2Key, 0),
+            duelBestWinStreakV2 =
+                PlayerPrefs.GetInt(DuelBestWinStreakV2Key, 0),
+            duelCurrentWinStreakV2 =
+                PlayerPrefs.GetInt(DuelCurrentWinStreakV2Key, 0),
+            duelDamageDealtV2 =
+                PlayerPrefs.GetInt(DuelDamageDealtV2Key, 0),
+
+            cosmeticProgressionRewardsMask =
+                PlayerPrefs.GetInt(
+                    CosmeticProgressionRewardsMaskKey,
+                    0
+                ),
+            cosmeticMissionRewardsMask =
+                PlayerPrefs.GetInt(
+                    CosmeticMissionRewardsMaskKey,
+                    0
+                ),
+            cosmeticAchievementRewardsMask =
+                PlayerPrefs.GetString(
+                    CosmeticAchievementRewardsMaskKey,
+                    "0"
+                ),
+            pendingCosmeticRewards =
+                PlayerPrefs.GetString(
+                    PendingCosmeticRewardsKey,
+                    ""
+                ),
+            cosmeticDuplicateCompensationTotal =
+                PlayerPrefs.GetInt(
+                    CosmeticDuplicateCompensationTotalKey,
+                    0
+                )
+        };
+    }
+
+    private static void SaveLegacyPlayerPrefs(SaveData data)
+    {
+        if (data == null)
+            return;
+
+        PlayerPrefs.SetInt(BestScoreKey, data.bestScore);
+        PlayerPrefs.SetInt(HighestLevelKey, data.highestLevel);
+        PlayerPrefs.SetInt(BestComboKey, data.bestCombo);
+        PlayerPrefs.SetInt(CoinsKey, data.coins);
+        PlayerPrefs.SetInt(MusicEnabledKey, data.musicEnabled ? 1 : 0);
+        PlayerPrefs.SetInt(SoundEnabledKey, data.soundEnabled ? 1 : 0);
+        PlayerPrefs.SetInt(VibrationEnabledKey, data.vibrationEnabled ? 1 : 0);
+        PlayerPrefs.SetInt(ScreenShakeEnabledKey, data.screenShakeEnabled ? 1 : 0);
+        PlayerPrefs.SetInt(SelectedBowKey, data.selectedBow);
+        PlayerPrefs.SetInt(UnlockedBowsMaskKey, data.unlockedBowsMask);
+
+        PlayerPrefs.SetInt(TotalGamesKey, data.totalGames);
+        PlayerPrefs.SetInt(TotalShotsKey, data.totalShots);
+        PlayerPrefs.SetInt(TotalHitsKey, data.totalHits);
+        PlayerPrefs.SetInt(TotalMissesKey, data.totalMisses);
+        PlayerPrefs.SetInt(PerfectHitsKey, data.perfectHits);
+        PlayerPrefs.SetInt(AchievementsMaskKey, data.achievementsMask);
+        PlayerPrefs.SetInt(
+            WeatherEffectsEnabledKey,
+            data.weatherEffectsEnabled ? 1 : 0
+        );
+
+        PlayerPrefs.SetString(
+            DailyQuestDateKey,
+            data.dailyQuestDate ?? ""
+        );
+        PlayerPrefs.SetInt(DailyGamesKey, data.dailyGames);
+        PlayerPrefs.SetInt(DailyHitsKey, data.dailyHits);
+        PlayerPrefs.SetInt(DailyPerfectHitsKey, data.dailyPerfectHits);
+        PlayerPrefs.SetInt(DailyBestComboKey, data.dailyBestCombo);
+        PlayerPrefs.SetInt(DailyClaimedMaskKey, data.dailyClaimedMask);
+        PlayerPrefs.SetInt(
+            TutorialCompletedKey,
+            data.tutorialCompleted ? 1 : 0
+        );
+
+        PlayerPrefs.SetInt(TotalStarsKey, data.totalStars);
+        PlayerPrefs.SetInt(CompletedRoundsKey, data.completedRounds);
+        PlayerPrefs.SetInt(QualityLevelKey, data.qualityLevel);
+        PlayerPrefs.SetInt(SelectedWorldKey, data.selectedWorld);
+        PlayerPrefs.SetInt(UnlockedWorldsMaskKey, data.unlockedWorldsMask);
+        PlayerPrefs.SetInt(PlayerXpKey, data.playerXp);
+        PlayerPrefs.SetInt(PlayerRankKey, data.playerRank);
+        PlayerPrefs.SetInt(ChestsOpenedKey, data.chestsOpened);
+
+        PlayerPrefs.SetString(
+            LastLoginRewardDateKey,
+            data.lastLoginRewardDate ?? ""
+        );
+        PlayerPrefs.SetInt(LoginStreakKey, data.loginStreak);
+        PlayerPrefs.SetInt(
+            LoginRewardsClaimedKey,
+            data.loginRewardsClaimed
+        );
+
+        PlayerPrefs.SetInt(BossesDefeatedKey, data.bossesDefeated);
+        PlayerPrefs.SetInt(BestBossLevelKey, data.bestBossLevel);
+        PlayerPrefs.SetInt(
+            SelectedArcherSkinKey,
+            data.selectedArcherSkin
+        );
+        PlayerPrefs.SetInt(
+            UnlockedArcherSkinsMaskKey,
+            data.unlockedArcherSkinsMask
+        );
+
+        PlayerPrefs.SetInt(SelectedArrowKey, data.selectedArrow);
+        PlayerPrefs.SetInt(
+            UnlockedArrowsMaskKey,
+            data.unlockedArrowsMask
+        );
+
+        PlayerPrefs.SetInt(SelectedEffectKey, data.selectedEffect);
+        PlayerPrefs.SetInt(
+            UnlockedEffectsMaskKey,
+            data.unlockedEffectsMask
+        );
+        PlayerPrefs.SetInt(
+            EffectDataMigrationVersionKey,
+            data.effectDataMigrationVersion
+        );
+
+        // Miroir temporaire pour permettre un retour vers un ancien build
+        // sans perdre les effets déjà acquis.
+        PlayerPrefs.SetInt(LegacySelectedFruitKey, data.selectedEffect);
+        PlayerPrefs.SetInt(
+            LegacyUnlockedFruitsMaskKey,
+            data.unlockedEffectsMask
+        );
+        PlayerPrefs.SetInt(SelectedTargetModeKey, data.selectedTargetMode);
+        PlayerPrefs.SetInt(SelectedTargetKey, data.selectedTarget);
+        PlayerPrefs.SetInt(UnlockedTargetsMaskKey, data.unlockedTargetsMask);
+
+        PlayerPrefs.SetInt(
+            PowerUpgradeLevelKey,
+            data.powerUpgradeLevel
+        );
+        PlayerPrefs.SetInt(
+            StabilityUpgradeLevelKey,
+            data.stabilityUpgradeLevel
+        );
+        PlayerPrefs.SetInt(FortuneUpgradeLevelKey, data.fortuneUpgradeLevel);
+        PlayerPrefs.SetString(MissionsDailyDateKey, data.missionsDailyDate ?? "");
+        PlayerPrefs.SetString(MissionsWeeklyKeyKey, data.missionsWeeklyKey ?? "");
+        PlayerPrefs.SetInt(MissionsDailyFruitsKey, data.missionsDailyFruits);
+        PlayerPrefs.SetInt(MissionsDailyPerfectsKey, data.missionsDailyPerfects);
+        PlayerPrefs.SetInt(MissionsDailyBossesKey, data.missionsDailyBosses);
+        PlayerPrefs.SetInt(MissionsDailyGamesKey, data.missionsDailyGames);
+        PlayerPrefs.SetInt(MissionsDailyClaimedMaskKey, data.missionsDailyClaimedMask);
+        PlayerPrefs.SetInt(MissionsWeeklyFruitsKey, data.missionsWeeklyFruits);
+        PlayerPrefs.SetInt(MissionsWeeklyPerfectsKey, data.missionsWeeklyPerfects);
+        PlayerPrefs.SetInt(MissionsWeeklyBossesKey, data.missionsWeeklyBosses);
+        PlayerPrefs.SetInt(MissionsWeeklyGamesKey, data.missionsWeeklyGames);
+        PlayerPrefs.SetInt(MissionsWeeklyClaimedMaskKey, data.missionsWeeklyClaimedMask);
+        PlayerPrefs.SetInt(MissionsCompletedTotalKey, data.missionsCompletedTotal);
+        PlayerPrefs.SetString(AchievementsClaimedV2Key, data.achievementsClaimedV2 ?? "0");
+        PlayerPrefs.SetInt(AchievementsRewardsClaimedKey, data.achievementsRewardsClaimed);
+
+        PlayerPrefs.SetInt(BronzeChestsKey, data.bronzeChests);
+        PlayerPrefs.SetInt(SilverChestsKey, data.silverChests);
+        PlayerPrefs.SetInt(GoldChestsKey, data.goldChests);
+        PlayerPrefs.SetInt(LegendaryChestsKey, data.legendaryChests);
+        PlayerPrefs.SetInt(BronzeKeysKey, data.bronzeKeys);
+        PlayerPrefs.SetInt(SilverKeysKey, data.silverKeys);
+        PlayerPrefs.SetInt(GoldKeysKey, data.goldKeys);
+        PlayerPrefs.SetInt(LegendaryKeysKey, data.legendaryKeys);
+        PlayerPrefs.SetInt(TotalChestsOpenedV2Key, data.totalChestsOpenedV2);
+        PlayerPrefs.SetInt(BestChestRarityKey, data.bestChestRarity);
+        PlayerPrefs.SetInt(
+            DuelTrophiesV2Key,
+            data.duelTrophiesV2
+        );
+        PlayerPrefs.SetInt(DuelWinsV2Key, data.duelWinsV2);
+        PlayerPrefs.SetInt(DuelLossesV2Key, data.duelLossesV2);
+        PlayerPrefs.SetInt(DuelMatchesV2Key, data.duelMatchesV2);
+        PlayerPrefs.SetInt(
+            DuelBestWinStreakV2Key,
+            data.duelBestWinStreakV2
+        );
+        PlayerPrefs.SetInt(
+            DuelCurrentWinStreakV2Key,
+            data.duelCurrentWinStreakV2
+        );
+        PlayerPrefs.SetInt(
+            DuelDamageDealtV2Key,
+            data.duelDamageDealtV2
+        );
+
+        PlayerPrefs.SetInt(
+            CosmeticProgressionRewardsMaskKey,
+            data.cosmeticProgressionRewardsMask
+        );
+        PlayerPrefs.SetInt(
+            CosmeticMissionRewardsMaskKey,
+            data.cosmeticMissionRewardsMask
+        );
+        PlayerPrefs.SetString(
+            CosmeticAchievementRewardsMaskKey,
+            data.cosmeticAchievementRewardsMask ?? "0"
+        );
+        PlayerPrefs.SetString(
+            PendingCosmeticRewardsKey,
+            data.pendingCosmeticRewards ?? ""
+        );
+        PlayerPrefs.SetInt(
+            CosmeticDuplicateCompensationTotalKey,
+            data.cosmeticDuplicateCompensationTotal
+        );
+
+        PlayerPrefs.Save();
+    }
+
+    private static void ResetLegacyPlayerPrefs()
+    {
+        PlayerPrefs.DeleteKey(BestScoreKey);
+        PlayerPrefs.DeleteKey(HighestLevelKey);
+        PlayerPrefs.DeleteKey(BestComboKey);
+        PlayerPrefs.DeleteKey(CoinsKey);
+        PlayerPrefs.DeleteKey(MusicEnabledKey);
+        PlayerPrefs.DeleteKey(SoundEnabledKey);
+        PlayerPrefs.DeleteKey(VibrationEnabledKey);
+        PlayerPrefs.DeleteKey(ScreenShakeEnabledKey);
+        PlayerPrefs.DeleteKey(SelectedBowKey);
+        PlayerPrefs.DeleteKey(UnlockedBowsMaskKey);
+
+        PlayerPrefs.DeleteKey(TotalGamesKey);
+        PlayerPrefs.DeleteKey(TotalShotsKey);
+        PlayerPrefs.DeleteKey(TotalHitsKey);
+        PlayerPrefs.DeleteKey(TotalMissesKey);
+        PlayerPrefs.DeleteKey(PerfectHitsKey);
+        PlayerPrefs.DeleteKey(AchievementsMaskKey);
+        PlayerPrefs.DeleteKey(WeatherEffectsEnabledKey);
+
+        PlayerPrefs.DeleteKey(DailyQuestDateKey);
+        PlayerPrefs.DeleteKey(DailyGamesKey);
+        PlayerPrefs.DeleteKey(DailyHitsKey);
+        PlayerPrefs.DeleteKey(DailyPerfectHitsKey);
+        PlayerPrefs.DeleteKey(DailyBestComboKey);
+        PlayerPrefs.DeleteKey(DailyClaimedMaskKey);
+        PlayerPrefs.DeleteKey(TutorialCompletedKey);
+        PlayerPrefs.DeleteKey(TotalStarsKey);
+        PlayerPrefs.DeleteKey(CompletedRoundsKey);
+        PlayerPrefs.DeleteKey(QualityLevelKey);
+        PlayerPrefs.DeleteKey(SelectedWorldKey);
+        PlayerPrefs.DeleteKey(UnlockedWorldsMaskKey);
+        PlayerPrefs.DeleteKey(PlayerXpKey);
+        PlayerPrefs.DeleteKey(PlayerRankKey);
+        PlayerPrefs.DeleteKey(ChestsOpenedKey);
+
+        PlayerPrefs.DeleteKey(LastLoginRewardDateKey);
+        PlayerPrefs.DeleteKey(LoginStreakKey);
+        PlayerPrefs.DeleteKey(LoginRewardsClaimedKey);
+        PlayerPrefs.DeleteKey(BossesDefeatedKey);
+        PlayerPrefs.DeleteKey(BestBossLevelKey);
+        PlayerPrefs.DeleteKey(SelectedArcherSkinKey);
+        PlayerPrefs.DeleteKey(UnlockedArcherSkinsMaskKey);
+        PlayerPrefs.DeleteKey(SelectedArrowKey);
+        PlayerPrefs.DeleteKey(UnlockedArrowsMaskKey);
+        PlayerPrefs.DeleteKey(SelectedEffectKey);
+        PlayerPrefs.DeleteKey(UnlockedEffectsMaskKey);
+        PlayerPrefs.DeleteKey(EffectDataMigrationVersionKey);
+        PlayerPrefs.DeleteKey(LegacySelectedFruitKey);
+        PlayerPrefs.DeleteKey(LegacyUnlockedFruitsMaskKey);
+        PlayerPrefs.DeleteKey(SelectedTargetModeKey);
+        PlayerPrefs.DeleteKey(SelectedTargetKey);
+        PlayerPrefs.DeleteKey(UnlockedTargetsMaskKey);
+        PlayerPrefs.DeleteKey(PowerUpgradeLevelKey);
+        PlayerPrefs.DeleteKey(StabilityUpgradeLevelKey);
+        PlayerPrefs.DeleteKey(FortuneUpgradeLevelKey);
+        PlayerPrefs.DeleteKey(MissionsDailyDateKey);
+        PlayerPrefs.DeleteKey(MissionsWeeklyKeyKey);
+        PlayerPrefs.DeleteKey(MissionsDailyFruitsKey);
+        PlayerPrefs.DeleteKey(MissionsDailyPerfectsKey);
+        PlayerPrefs.DeleteKey(MissionsDailyBossesKey);
+        PlayerPrefs.DeleteKey(MissionsDailyGamesKey);
+        PlayerPrefs.DeleteKey(MissionsDailyClaimedMaskKey);
+        PlayerPrefs.DeleteKey(MissionsWeeklyFruitsKey);
+        PlayerPrefs.DeleteKey(MissionsWeeklyPerfectsKey);
+        PlayerPrefs.DeleteKey(MissionsWeeklyBossesKey);
+        PlayerPrefs.DeleteKey(MissionsWeeklyGamesKey);
+        PlayerPrefs.DeleteKey(MissionsWeeklyClaimedMaskKey);
+        PlayerPrefs.DeleteKey(MissionsCompletedTotalKey);
+        PlayerPrefs.DeleteKey(AchievementsClaimedV2Key);
+        PlayerPrefs.DeleteKey(AchievementsRewardsClaimedKey);
+        PlayerPrefs.DeleteKey(BronzeChestsKey);
+        PlayerPrefs.DeleteKey(SilverChestsKey);
+        PlayerPrefs.DeleteKey(GoldChestsKey);
+        PlayerPrefs.DeleteKey(LegendaryChestsKey);
+        PlayerPrefs.DeleteKey(BronzeKeysKey);
+        PlayerPrefs.DeleteKey(SilverKeysKey);
+        PlayerPrefs.DeleteKey(GoldKeysKey);
+        PlayerPrefs.DeleteKey(LegendaryKeysKey);
+        PlayerPrefs.DeleteKey(TotalChestsOpenedV2Key);
+        PlayerPrefs.DeleteKey(BestChestRarityKey);
+        PlayerPrefs.DeleteKey(DuelTrophiesV2Key);
+        PlayerPrefs.DeleteKey(DuelWinsV2Key);
+        PlayerPrefs.DeleteKey(DuelLossesV2Key);
+        PlayerPrefs.DeleteKey(DuelMatchesV2Key);
+        PlayerPrefs.DeleteKey(DuelBestWinStreakV2Key);
+        PlayerPrefs.DeleteKey(DuelCurrentWinStreakV2Key);
+        PlayerPrefs.DeleteKey(DuelDamageDealtV2Key);
+        PlayerPrefs.DeleteKey(CosmeticProgressionRewardsMaskKey);
+        PlayerPrefs.DeleteKey(CosmeticMissionRewardsMaskKey);
+        PlayerPrefs.DeleteKey(CosmeticAchievementRewardsMaskKey);
+        PlayerPrefs.DeleteKey(PendingCosmeticRewardsKey);
+        PlayerPrefs.DeleteKey(CosmeticDuplicateCompensationTotalKey);
+        PlayerPrefs.Save();
+    }
+}

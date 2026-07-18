@@ -1,0 +1,5314 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public sealed class GameController : MonoBehaviour
+{
+    public static GameController Instance { get; private set; }
+    public int HudScore
+    {
+        get
+        {
+            return score;
+        }
+    }
+
+    // Niveau réel de la partie en cours.
+    // Le HUD doit lire cette valeur plutôt que le niveau du système
+    // ProgressionManager, qui appartient à une autre boucle de jeu.
+    public int HudLevel
+    {
+        get
+        {
+            return Mathf.Max(
+                1,
+                level
+            );
+        }
+    }
+
+    public int HudLives
+    {
+        get
+        {
+            return Mathf.Max(
+                0,
+                lives
+            );
+        }
+    }
+
+    public int HudMaximumLives
+    {
+        get
+        {
+            return MaxLives;
+        }
+    }
+
+    public int HudCombo
+    {
+        get
+        {
+            return combo;
+        }
+    }
+
+    public int HudBestComboThisRun
+    {
+        get
+        {
+            return bestComboThisRun;
+        }
+    }
+
+    public int HudRank
+    {
+        get
+        {
+            return
+                save != null
+                ? Mathf.Max(
+                    1,
+                    save.playerRank
+                )
+                : 1;
+        }
+    }
+
+    public int HudXp
+    {
+        get
+        {
+            return
+                save != null
+                ? Mathf.Max(
+                    0,
+                    save.playerXp
+                )
+                : 0;
+        }
+    }
+
+    public int HudRequiredXp
+    {
+        get
+        {
+            return GetXpRequiredForRank(
+                HudRank
+            );
+        }
+    }
+
+    public float HudPower
+    {
+        get
+        {
+            return Mathf.Clamp01(
+                charge01
+            );
+        }
+    }
+
+    public bool HudIsPaused
+    {
+        get
+        {
+            return state ==
+                GameFlowState.Paused;
+        }
+    }
+
+    public bool HudIsGameOver
+    {
+        get
+        {
+            return state ==
+                GameFlowState.GameOver;
+        }
+    }
+
+    public bool HudNotificationVisible
+    {
+        get
+        {
+            return
+                Time.unscaledTime <
+                notificationUntil &&
+                !string.IsNullOrEmpty(
+                    notificationText
+                );
+        }
+    }
+
+    public string HudNotificationText
+    {
+        get
+        {
+            return notificationText;
+        }
+    }
+
+    public Color HudNotificationColor
+    {
+        get
+        {
+            return notificationColor;
+        }
+    }
+
+    public float HudNotificationRemaining
+    {
+        get
+        {
+            return Mathf.Max(
+                0f,
+                notificationUntil -
+                Time.unscaledTime
+            );
+        }
+    }
+
+    public bool HudXpGainVisible
+    {
+        get
+        {
+            return
+                Time.unscaledTime <
+                xpFlashUntil;
+        }
+    }
+
+    public int HudLastXpGain
+    {
+        get
+        {
+            return lastXpGain;
+        }
+    }
+
+    public bool HudScoreGainVisible
+    {
+        get
+        {
+            return Time.unscaledTime < scoreFlashUntil;
+        }
+    }
+
+    public int HudLastScoreGain
+    {
+        get
+        {
+            return lastScoreGain;
+        }
+    }
+
+    public void TogglePauseFromHud()
+    {
+        if (state ==
+                GameFlowState.Playing ||
+            state ==
+                GameFlowState.Paused)
+        {
+            TogglePause();
+        }
+    }
+
+    public void ResumeFromHud()
+    {
+        if (state ==
+            GameFlowState.Paused)
+        {
+            TogglePause();
+        }
+    }
+
+    public void RestartFromHud()
+    {
+        if (state ==
+            GameFlowState.GameOver)
+        {
+            Restart();
+        }
+    }
+
+    public void ReturnToMenuFromHud()
+    {
+        ReturnToMenu();
+    }
+
+    private bool generatedSceneCleaned;
+    private enum WeatherType
+    {
+        Clear,
+        Windy,
+        Rain,
+    }
+    private Camera cam;
+    private Transform world;
+    private Transform bowPivot;
+    private Transform arrowSpawn;
+    private Transform arrowContainer;
+    private Transform targetRoot;
+    private Transform fruit;
+    private Transform victim;
+    private Transform victimHeadAnchor;
+    private Transform effectsRoot;
+
+    private Vector3 archerVisualRestPosition =
+        new Vector3(
+            0f,
+            0.10f,
+            0f
+        );
+
+    private Vector3 archerVisualRestScale =
+        Vector3.one * 1.62f;
+
+    private float livingAnimationPhase;
+
+    private SpriteRenderer archerRenderer;
+    private SpriteRenderer victimRenderer;
+    private SpriteRenderer fruitRenderer;
+    private PolygonCollider2D fruitCollider;
+    private SpriteRenderer backgroundRenderer;
+    private SpriteRenderer fruitGlowRenderer;
+
+    private Sprite[] archerFrames;
+    private int currentArcherSkin;
+    private Sprite[] victimFrames;
+    private Sprite[] fruitSprites;
+    private Sprite bowSprite;
+    private Sprite[] bowSprites;
+    private Sprite arrowSprite;
+    private Sprite backgroundSprite;
+    private Sprite sparkSprite;
+    private Sprite fragmentSprite;
+    private Sprite leafSprite;
+    private Sprite fruitHalfLeftSprite;
+    private Sprite fruitHalfRightSprite;
+    private Sprite brokenHeartSprite;
+    private Sprite flashSprite;
+    private Sprite rainDropSprite;
+    private Sprite dustSprite;
+    private Sprite woodSprite;
+    private Sprite juiceSprite;
+    private Sprite fruitGlowSprite;
+    private Sprite chestSprite;
+    private Sprite characterShadowSprite;
+    private AudioClip forestTheme;
+    private AudioSource musicSource;
+    private AudioSource weatherAudioSource;
+    private AudioClip rainLoopClip;
+    private AudioClip windLoopClip;
+    private readonly List<Transform> ambientLeaves = new();
+    private readonly List<Transform> rainDrops = new();
+
+    private Texture2D panel;
+    private Texture2D hudPanel;
+    private Texture2D button;
+    private Texture2D overlay;
+    private Texture2D windIcon;
+    private Texture2D retroCard;
+    private Texture2D retroTitleRibbon;
+    private Texture2D retroButtonBlue;
+    private Texture2D retroButtonRed;
+    private Texture2D pauseIconResume;
+    private Texture2D pauseIconRestart;
+    private Texture2D pauseIconSettings;
+    private Texture2D pauseIconMenu;
+    private Texture2D pauseHudButton;
+
+    private AudioClip perfectClip;
+    private AudioClip comboClip;
+    private AudioClip coinClip;
+
+    private GameObject loadedArrow;
+    private Rigidbody2D loadedArrowBody;
+    private readonly List<Transform> trajectoryDots = new();
+
+    private SaveData save;
+    private GameFlowState state = GameFlowState.Playing;
+
+    private int score;
+    private const int MaxLives = 3;
+    private int lives = MaxLives;
+    private int level = 1;
+    private int combo;
+    private int bestComboThisRun;
+    private int currentFruit;
+
+    private bool heartRestoredAtCheckpoint;
+    private int roundCoins;
+    private int finalRunCoins;
+    private bool runRewardGranted;
+    private bool runWasNewScoreRecord;
+    private bool runWasNewLevelRecord;
+
+    private bool charging;
+    private bool canShoot = true;
+    private float chargeStart;
+    private float charge01;
+
+    // Contrôle tactile mobile :
+    // - la hauteur du doigt oriente l'arbalète ;
+    // - le glissement vers la gauche augmente la puissance ;
+    // - le relâchement déclenche le tir.
+    private Vector2 shotDragStart;
+    private Vector2 shotPointerPosition;
+    private float shotStartAngle;
+    private const float MinimumReleasePower = 0.04f;
+    private const float PowerDragScreenRatio = 0.42f;
+
+    // Correctif 19 : le carreau suit le geste de mise en puissance.
+    // Un glissement vers la gauche fait reculer le carreau dans le même sens.
+    private const float LoadedBoltMaxPullback = 0.58f;
+
+    // La bande située à droite est laissée libre pour le geste système
+    // Android (Retour / affichage de la barre de navigation en paysage).
+    // Seul le DEBUT d'un tir y est refusé : un glissement commencé ailleurs
+    // peut continuer jusque dans cette zone sans être interrompu.
+    private const float AndroidRightGestureZoneRatio = 0.07f;
+    private const float AndroidRightGestureZoneMinPixels = 72f;
+    private const float AndroidRightGestureZoneMaxPixels = 160f;
+
+    private float targetBaseY;
+    private float targetAmplitude;
+    private float targetSpeed;
+    private float targetPhase;
+    private float windStrength;
+
+    private string notificationText = "";
+    private Color notificationColor = Color.white;
+    private float notificationUntil;
+    private Vector3 cameraBasePosition;
+    private float shakeUntil;
+    private float shakeStrength;
+    private float shakeStartedAt;
+    private float shakeDuration;
+    private Vector2 currentShakeOffset;
+    private Vector2 shakeVelocity;
+    private float shakeNoiseSeed;
+    private float slowMotionUntil;
+
+    // V6.0.3 : détente visible de l'arc, ressort amorti et flash au départ.
+    // Le système reste entièrement piloté par script : aucun prefab requis.
+    private Vector3 bowRestLocalPosition;
+    private float bowReleaseStartedAt = -10f;
+    private float bowReleaseDuration = 0.42f;
+    private float bowReleaseStrength;
+    private float bowReleaseSeed;
+    private float bowReleaseBaseLocalAngle;
+
+    private int lastXpGain;
+    private float xpFlashUntil;
+
+    // Correctif 31 : le gain de score est animé directement dans
+    // l'encart SCORE du HUD, et non dans l'effet central du combo.
+    private float scoreFlashUntil;
+    private int lastScoreGain;
+    private bool chestRewardVisible;
+    private int chestCoinReward;
+
+    private WeatherType currentWeather = WeatherType.Clear;
+    private SpriteRenderer fogOverlayRenderer;
+    private string weatherLabel = "CLAIR";
+    private float normalCameraSize = 5f;
+    private float targetCameraSize = 5f;
+    private float victimReactionUntil;
+    private int victimHitCount;
+    private const int MaxVictimHits = 5;
+    private float heartBreakUntil;
+    private int displayedLives = 3;
+    private GUIStyle hudStyle;
+    private GUIStyle centerStyle;
+    private GUIStyle titleStyle;
+    private GUIStyle buttonStyle;
+    private GUIStyle notificationStyle;
+    private bool pointerWasDown;
+    private float blockGameplayInputUntil;
+    private bool pauseSettingsOpen;
+    private bool pauseQuitConfirmationOpen;
+    private bool tutorialVisible;
+    private bool roundSummaryVisible;
+    private int roundSummaryReward;
+    private int roundSummaryLevel;
+
+    private const float MinPower = 9.5f;
+    private const float MaxPower = 24f;
+    private const float ChargeDuration = 1.15f;
+
+    // Correctif 14 : taille visuelle unique du Carreau de Base à toutes les étapes.
+    private const float ArrowVisualScale = 1.35f;
+
+    // V4 Sprint 5 : fruits smaller and resting directly on the victim's head.
+    private const float FruitScaleFactor = 0.60f;
+    private const float FruitHeadGap = 0.002f;
+    private float currentFruitBaseScale = 0.60f;
+
+    private void AcquireSharedSave()
+    {
+        if (GameManager.Instance != null)
+        {
+            save =
+                GameManager.Instance
+                    .GetSharedSave();
+        }
+        else
+        {
+            save =
+                SaveSystem.Load();
+
+            if (save == null)
+                save = new SaveData();
+
+            save.SanitizeForV4();
+        }
+    }
+
+    private void CommitSharedSave()
+    {
+        if (save == null)
+            AcquireSharedSave();
+
+        save.SanitizeForV4();
+
+        if (GameManager.Instance != null)
+        {
+            if (!object.ReferenceEquals(
+                    GameManager.Instance.Save,
+                    save))
+            {
+                GameManager.Instance
+                    .ReplaceSharedSave(
+                        save,
+                        false
+                    );
+            }
+
+            GameManager.Instance
+                .SaveGame();
+
+            save =
+                GameManager.Instance
+                    .GetSharedSave();
+        }
+        else
+        {
+            SaveSystem.Save(
+                save
+            );
+        }
+    }
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        Instance = this;
+
+        // Le GameController est créé uniquement pour démarrer une partie.
+        // L'écran actif devient explicitement le HUD au lieu de passer par
+        // Screen.None, qui pouvait masquer le menu et bloquer sa navigation.
+        if (UIManager.Instance != null)
+            UIManager.Instance.ResetToHUD();
+
+        AcquireSharedSave();
+
+        // Compatibilité des anciennes sauvegardes :
+        // la sélection de monde n'est plus utilisée.
+        save.selectedWorld = 0;
+        DailyQuestSystem.EnsureToday(save);
+        tutorialVisible = !save.tutorialCompleted;
+        roundSummaryVisible = false;
+        chestRewardVisible = false;
+        chestCoinReward = 0;
+        xpFlashUntil = 0f;
+        scoreFlashUntil = 0f;
+        lastScoreGain = 0;
+
+        save.totalGames++;
+        save.dailyGames++;
+        CommitSharedSave();
+
+        Screen.orientation = ScreenOrientation.LandscapeLeft;
+        Application.targetFrameRate = 60;
+        QualitySettings.SetQualityLevel(
+            Mathf.Clamp(save.qualityLevel,0,QualitySettings.names.Length - 1),
+            true
+        );
+
+        LoadAssets();
+        CreateScene();
+        SetupAmbientMusic();
+        StartRound();
+
+        if (UIManager.Instance != null)
+            UIManager.Instance.ResetToHUD();
+    }
+
+    private void OnEnable()
+    {
+        Time.timeScale = 1f;
+
+        if (UIManager.Instance != null)
+            UIManager.Instance.ResetToHUD();
+
+        ResetShotInput(
+            0.25f
+        );
+    }
+
+    private bool IsGameplayInterfaceActive()
+    {
+        // GameController n'existe que pendant une partie.
+        // Son état enabled devient donc la source de vérité.
+        // Cela évite qu'un écran UIManager mal synchronisé bloque
+        // entièrement le HUD et les entrées du gameplay.
+        return
+            enabled &&
+            gameObject.activeInHierarchy;
+    }
+
+    private void ResetShotInput(
+        float blockDuration = 0.18f)
+    {
+        charging = false;
+        charge01 = 0f;
+        pointerWasDown = false;
+
+        shotDragStart =
+            Vector2.zero;
+
+        shotPointerPosition =
+            Vector2.zero;
+
+        if (normalCameraSize > 0f)
+        {
+            targetCameraSize =
+                normalCameraSize;
+        }
+
+        blockGameplayInputUntil =
+            Mathf.Max(
+                blockGameplayInputUntil,
+                Time.unscaledTime +
+                blockDuration
+            );
+
+        SetTrajectoryVisible(
+            false
+        );
+
+        ResetLoadedBoltPullback();
+    }
+
+    private bool IsPointerOverGameplayButton()
+    {
+        Vector2 pointer =
+            GetPointerPositionGUI();
+
+        if (GetPauseButtonRect().Contains(
+                pointer))
+        {
+            return true;
+        }
+
+        if (state ==
+            GameFlowState.Paused)
+        {
+            if (pauseQuitConfirmationOpen)
+            {
+                GetPauseQuitConfirmationRects(
+                    out Rect confirm,
+                    out Rect cancel
+                );
+
+                return
+                    confirm.Contains(pointer) ||
+                    cancel.Contains(pointer);
+            }
+
+            GetPauseButtonRects(
+                out Rect resume,
+                out Rect menu
+            );
+
+            return
+                resume.Contains(pointer) ||
+                menu.Contains(pointer);
+        }
+
+        if (state ==
+            GameFlowState.GameOver)
+        {
+            GetGameOverButtonRects(
+                out Rect retry,
+                out Rect menu
+            );
+
+            return
+                retry.Contains(pointer) ||
+                menu.Contains(pointer);
+        }
+
+        return false;
+    }
+
+    private void Update()
+    {
+        if (!IsGameplayInterfaceActive())
+        {
+            ResetShotInput();
+            return;
+        }
+
+        UpdateScreenShake();
+        UpdateSlowMotion();
+        UpdateAimCamera();
+
+        if (backgroundRenderer != null)
+            FitBackgroundToCamera();
+        AnimateCharacters();
+        HandleMenuButtons();
+
+        if (tutorialVisible || roundSummaryVisible)
+            return;
+
+        if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P))
+            TogglePause();
+
+        if (state != GameFlowState.Playing)
+            return;
+
+        if (Time.unscaledTime < blockGameplayInputUntil)
+            return;
+
+        AnimateTarget();
+
+        if (!canShoot)
+            return;
+
+        if (PointerDownThisFrame() &&
+            loadedArrow != null &&
+            IsShotStartAllowed(PointerPosition()) &&
+            !IsPointerOverGameplayButton())
+        {
+            BeginTouchShot();
+        }
+
+        if (charging && PointerHeld())
+        {
+            UpdateTouchShot();
+        }
+
+        if (charging && PointerUpThisFrame())
+        {
+            ReleaseTouchShot();
+        }
+    }
+
+    private void HandleMenuButtons()
+    {
+        if (!IsGameplayInterfaceActive())
+        {
+            pointerWasDown = false;
+            return;
+        }
+
+        bool pointerDown = Input.GetMouseButton(0) || Input.touchCount > 0;
+        bool pointerReleased = pointerWasDown && !pointerDown;
+        pointerWasDown = pointerDown;
+
+        if (!pointerReleased)
+            return;
+
+        Vector2 pointer = GetPointerPositionGUI();
+
+        if (tutorialVisible)
+        {
+            Rect tutorialButton = GetTutorialButtonRect();
+
+            if (tutorialButton.Contains(pointer))
+            {
+                tutorialVisible = false;
+                save.tutorialCompleted = true;
+                CommitSharedSave();
+                AudioManager.Instance.PlayClick();
+            }
+
+            return;
+        }
+
+        if (roundSummaryVisible)
+        {
+            Rect continueRect = GetRoundSummaryContinueRect();
+
+            if (continueRect.Contains(pointer))
+            {
+                roundSummaryVisible = false;
+                AudioManager.Instance.PlayClick();
+                StartRound();
+            }
+
+            return;
+        }
+
+
+
+
+
+        // Le bouton Pause est désormais géré uniquement par le Canvas HUD.
+    }
+
+    private Vector2 GetPointerPositionGUI()
+    {
+        Vector2 position = Input.touchCount > 0
+            ? Input.GetTouch(0).position
+            : (Vector2)Input.mousePosition;
+
+        position.y = Screen.height - position.y;
+        return position;
+    }
+
+    private Rect GetPauseButtonRect()
+    {
+        Rect safe =
+            GetSafeScreenRect();
+
+        float margin =
+            Mathf.Max(
+                20f,
+                safe.width * 0.018f
+            );
+
+        float size =
+            Mathf.Clamp(
+                safe.height * 0.12f,
+                90f,
+                150f
+            );
+
+        return new Rect(
+            safe.xMax -
+            margin -
+            size,
+            safe.yMax -
+            margin -
+            size,
+            size,
+            size
+        );
+    }
+
+    private void GetPauseButtonRects(
+        out Rect resume,
+        out Rect menu)
+    {
+        float width =
+            Mathf.Min(
+                Screen.width * 0.50f,
+                820f
+            );
+
+        float height =
+            Mathf.Min(
+                Screen.height * 0.70f,
+                720f
+            );
+
+        Rect panelRect =
+            new Rect(
+                (Screen.width - width) * 0.5f,
+                (Screen.height - height) * 0.5f,
+                width,
+                height
+            );
+
+        float buttonWidth =
+            width * 0.72f;
+
+        float buttonHeight =
+            height * 0.16f;
+
+        float x =
+            panelRect.x +
+            (width - buttonWidth) * 0.5f;
+
+        resume =
+            new Rect(
+                x,
+                panelRect.y +
+                height * 0.36f,
+                buttonWidth,
+                buttonHeight
+            );
+
+        menu =
+            new Rect(
+                x,
+                panelRect.y +
+                height * 0.60f,
+                buttonWidth,
+                buttonHeight
+            );
+    }
+
+    private void GetPauseSettingsRects(
+        out Rect soundRect,
+        out Rect vibrationRect,
+        out Rect shakeRect,
+        out Rect closeRect)
+    {
+        float width = Mathf.Min(Screen.width * 0.46f,700f);
+        float height = Screen.height * 0.68f;
+        Rect panelRect = new Rect(
+            (Screen.width - width) * 0.5f,
+            (Screen.height - height) * 0.5f,
+            width,
+            height
+        );
+
+        soundRect = new Rect(
+            panelRect.x + width * 0.14f,
+            panelRect.y + height * 0.25f,
+            width * 0.72f,
+            height * 0.12f
+        );
+        vibrationRect = new Rect(
+            panelRect.x + width * 0.14f,
+            panelRect.y + height * 0.42f,
+            width * 0.72f,
+            height * 0.12f
+        );
+        shakeRect = new Rect(
+            panelRect.x + width * 0.14f,
+            panelRect.y + height * 0.59f,
+            width * 0.72f,
+            height * 0.12f
+        );
+        closeRect = new Rect(
+            panelRect.x + width * 0.29f,
+            panelRect.y + height * 0.78f,
+            width * 0.42f,
+            height * 0.12f
+        );
+    }
+
+    private void GetGameOverButtonRects(
+        out Rect retry,
+        out Rect menu)
+    {
+        Rect safe =
+            GetSafeScreenRect();
+
+        float panelWidth =
+            Mathf.Min(
+                safe.width * 0.72f,
+                1120f
+            );
+
+        float panelHeight =
+            Mathf.Min(
+                safe.height * 0.82f,
+                820f
+            );
+
+        Rect panelRect =
+            new Rect(
+                safe.x +
+                (safe.width - panelWidth) * 0.5f,
+                safe.y +
+                (safe.height - panelHeight) * 0.5f,
+                panelWidth,
+                panelHeight
+            );
+
+        float gap =
+            panelWidth * 0.035f;
+
+        float availableWidth =
+            panelWidth * 0.78f -
+            gap;
+
+        float retryWidth =
+            availableWidth * 0.47f;
+
+        float quitWidth =
+            availableWidth * 0.53f;
+
+        float buttonHeight =
+            Mathf.Clamp(
+                panelHeight * 0.12f,
+                76f,
+                112f
+            );
+
+        float startX =
+            panelRect.x +
+            panelWidth * 0.11f;
+
+        float buttonY =
+            panelRect.yMax -
+            panelHeight * 0.16f;
+
+        retry =
+            new Rect(
+                startX,
+                buttonY,
+                retryWidth,
+                buttonHeight
+            );
+
+        menu =
+            new Rect(
+                startX +
+                retryWidth +
+                gap,
+                buttonY,
+                quitWidth,
+                buttonHeight
+            );
+    }
+
+    private void GetPauseQuitConfirmationRects(
+        out Rect cancelRect,
+        out Rect confirmRect)
+    {
+        float width =
+            Mathf.Min(
+                Screen.width * 0.58f,
+                920f
+            );
+
+        float height =
+            Mathf.Min(
+                Screen.height * 0.64f,
+                650f
+            );
+
+        Rect panelRect =
+            new Rect(
+                (Screen.width - width) * 0.5f,
+                (Screen.height - height) * 0.5f,
+                width,
+                height
+            );
+
+        float cancelWidth =
+            width * 0.34f;
+
+        float confirmWidth =
+            width * 0.38f;
+
+        float buttonHeight =
+            height * 0.17f;
+
+        float buttonY =
+            panelRect.y +
+            height * 0.73f;
+
+        cancelRect =
+            new Rect(
+                panelRect.x +
+                width * 0.08f,
+                buttonY,
+                cancelWidth,
+                buttonHeight
+            );
+
+        confirmRect =
+            new Rect(
+                panelRect.xMax -
+                width * 0.08f -
+                confirmWidth,
+                buttonY,
+                confirmWidth,
+                buttonHeight
+            );
+    }
+
+    private void UpdateScreenShake()
+    {
+        if (cam == null)
+            return;
+
+        float now = Time.unscaledTime;
+        float delta = Mathf.Max(0.0001f, Time.unscaledDeltaTime);
+        Vector2 desiredOffset = Vector2.zero;
+
+        if (now < shakeUntil && shakeDuration > 0f)
+        {
+            float progress = Mathf.Clamp01((now - shakeStartedAt) / shakeDuration);
+            float envelope = 1f - progress;
+            envelope *= envelope;
+
+            float frequency = 31f;
+            float sampleTime = now * frequency;
+            float noiseX = Mathf.PerlinNoise(shakeNoiseSeed, sampleTime) * 2f - 1f;
+            float noiseY = Mathf.PerlinNoise(shakeNoiseSeed + 19.73f, sampleTime) * 2f - 1f;
+            desiredOffset = new Vector2(noiseX, noiseY) * shakeStrength * envelope;
+        }
+
+        currentShakeOffset = Vector2.SmoothDamp(
+            currentShakeOffset,
+            desiredOffset,
+            ref shakeVelocity,
+            now < shakeUntil ? 0.018f : 0.055f,
+            Mathf.Infinity,
+            delta
+        );
+
+        cam.transform.position = cameraBasePosition +
+                                 new Vector3(currentShakeOffset.x,currentShakeOffset.y,0f);
+    }
+
+    private void StartScreenShake(float duration, float strength)
+    {
+        if (save == null || !save.screenShakeEnabled)
+            return;
+
+        duration = Mathf.Max(0.02f,duration);
+        strength = Mathf.Max(0f,strength);
+
+        float now = Time.unscaledTime;
+        float remaining = Mathf.Max(0f,shakeUntil - now);
+        shakeStartedAt = now;
+        shakeDuration = Mathf.Max(duration,remaining);
+        shakeUntil = now + shakeDuration;
+        shakeStrength = Mathf.Max(shakeStrength * 0.72f,strength);
+        shakeNoiseSeed = Random.Range(0f,1000f);
+    }
+
+    private void UpdateSlowMotion()
+    {
+        if (state == GameFlowState.Paused)
+            return;
+
+        if (slowMotionUntil > 0f && Time.unscaledTime >= slowMotionUntil)
+        {
+            slowMotionUntil = 0f;
+            Time.timeScale = 1f;
+        }
+    }
+
+    private void StartPerfectSlowMotion()
+    {
+        Time.timeScale = 0.35f;
+        slowMotionUntil = Time.unscaledTime + 0.28f;
+    }
+
+    private void LoadAssets()
+    {
+        int archerSkin =
+            Mathf.Clamp(save.selectedArcherSkin,0,1);
+
+        currentArcherSkin = archerSkin;
+
+        int evolutionLevel =
+            CharacterEvolutionSystem.GetEvolutionLevel(
+                save,
+                archerSkin
+            );
+
+        // Les deux archers utilisent exactement trois poses :
+        // 0 = statique, 1 = tir/arbalète armée, 2 = relâché/recul.
+        archerFrames = new Sprite[3];
+
+        for (int poseIndex = 0;
+             poseIndex < archerFrames.Length;
+             poseIndex++)
+        {
+            archerFrames[poseIndex] =
+                CharacterEvolutionSystem.LoadFrame(
+                    archerSkin,
+                    evolutionLevel,
+                    poseIndex,
+                    360f
+                );
+        }
+
+        victimFrames = new[]
+        {
+            LoadSprite("Characters/Victims/victim_16bit_0",360f),
+            LoadSprite("Characters/Victims/victim_16bit_1",360f),
+            LoadSprite("Characters/Victims/victim_16bit_2",360f),
+            LoadSprite("Characters/Victims/victim_16bit_3",360f),
+            LoadSprite("Characters/Victims/victim_16bit_4",360f)
+        };
+
+        // Correctif 33 - Phase 3 : les cibles du gameplay suivent désormais
+        // la Collection V2 (10 fruits + 8 légumes). Les légumes sans sprite
+        // installé utilisent temporairement une silhouette fruit de secours.
+        fruitSprites = new[]
+        {
+            LoadSprite("Gameplay/Fruits/fruit_00_apple_red",288f),
+            LoadSprite("Gameplay/Fruits/fruit_01_grapes_purple",288f),
+            LoadSprite("Gameplay/Fruits/fruit_02_pineapple",288f),
+            LoadSprite("Gameplay/Fruits/fruit_04_banana",288f),
+            LoadSprite("Gameplay/Fruits/fruit_05_watermelon_red",288f),
+            LoadSprite("Gameplay/Fruits/fruit_07_peach",288f),
+            LoadSprite("Gameplay/Fruits/fruit_09_lemon",288f),
+            LoadSprite("Gameplay/Fruits/fruit_10_orange",288f),
+            LoadSprite("Gameplay/Fruits/fruit_11_pear_green",288f),
+            LoadSprite("Gameplay/Fruits/fruit_17_strawberry",288f),
+            LoadTargetSpriteWithFallback("Gameplay/Vegetables/vegetable_00_tomato", "Gameplay/Fruits/fruit_00_apple_red"),
+            LoadTargetSpriteWithFallback("Gameplay/Vegetables/vegetable_01_carrot", "Gameplay/Fruits/fruit_04_banana"),
+            LoadTargetSpriteWithFallback("Gameplay/Vegetables/vegetable_02_pepper", "Gameplay/Fruits/fruit_10_orange"),
+            LoadTargetSpriteWithFallback("Gameplay/Vegetables/vegetable_03_cucumber", "Gameplay/Fruits/fruit_04_banana"),
+            LoadTargetSpriteWithFallback("Gameplay/Vegetables/vegetable_04_eggplant", "Gameplay/Fruits/fruit_11_pear_green"),
+            LoadTargetSpriteWithFallback("Gameplay/Vegetables/vegetable_05_onion", "Gameplay/Fruits/fruit_00_apple_red"),
+            LoadTargetSpriteWithFallback("Gameplay/Vegetables/vegetable_06_corn", "Gameplay/Fruits/fruit_02_pineapple"),
+            LoadTargetSpriteWithFallback("Gameplay/Vegetables/vegetable_07_broccoli", "Gameplay/Fruits/fruit_01_grapes_purple")
+        };
+
+        bowSprites = new[]
+        {
+            LoadSprite("Gameplay/bow_hunter",328f),
+            LoadSprite("Gameplay/bow_royal",328f),
+            LoadSprite("Gameplay/bow_frost",328f),
+            LoadSprite("Gameplay/bow_dragon",328f)
+        };
+
+        int bowIndex = Mathf.Clamp(save.selectedBow,0,bowSprites.Length - 1);
+        bowSprite = bowSprites[bowIndex];
+        int arrowIndex = Mathf.Clamp(save.selectedArrow,0,3);
+
+        arrowSprite = LoadSprite(
+            "Gameplay/Arrows/arrow_" + arrowIndex,
+            720f
+        );
+        sparkSprite = LoadSprite("Gameplay/fx_spark",128f);
+        fragmentSprite = LoadSprite("Gameplay/fx_fragment",128f);
+        rainDropSprite = LoadSprite("Environment/rain_drop",64f);
+        dustSprite = LoadSprite("Gameplay/fx_dust",128f);
+        woodSprite = LoadSprite("Gameplay/fx_wood",128f);
+        juiceSprite = LoadSprite("Gameplay/fx_juice",128f);
+        fruitGlowSprite = LoadSprite("Gameplay/fx_fruit_glow",256f);
+        chestSprite = LoadSprite("Gameplay/icon_chest",256f);
+        characterShadowSprite = null;
+        leafSprite = LoadSprite("Environment/leaf",96f);
+        fruitHalfLeftSprite = LoadSprite("Gameplay/fruit_half_left",144f);
+        fruitHalfRightSprite = LoadSprite("Gameplay/fruit_half_right",144f);
+        brokenHeartSprite = LoadSprite("Gameplay/broken_heart",144f);
+        flashSprite = LoadSprite("Gameplay/fx_flash",128f);
+        forestTheme = Resources.Load<AudioClip>("Audio/forest_theme");
+
+        // Version 3 : un seul univers visuel permanent.
+        backgroundSprite =
+            LoadWorldBackground("forest_background");
+
+        panel = Resources.Load<Texture2D>("Textures/UI/panel");
+        button = Resources.Load<Texture2D>("Textures/UI/button");
+        hudPanel = Resources.Load<Texture2D>("Textures/UI/hud_panel");
+        windIcon = Resources.Load<Texture2D>("Textures/Gameplay/icon_wind");
+
+        retroCard =
+            Resources.Load<Texture2D>("Textures/UI/retro_card");
+        retroTitleRibbon =
+            Resources.Load<Texture2D>("Textures/UI/retro_title_ribbon");
+        retroButtonBlue =
+            Resources.Load<Texture2D>("Textures/UI/retro_button_blue");
+        retroButtonRed =
+            Resources.Load<Texture2D>("Textures/UI/retro_button_red");
+
+        pauseIconResume =
+            Resources.Load<Texture2D>("Textures/UI/Icons/icon_play");
+        pauseIconRestart =
+            Resources.Load<Texture2D>("Textures/UI/Icons/icon_restart");
+        pauseIconSettings =
+            Resources.Load<Texture2D>("Textures/UI/Icons/icon_settings");
+        pauseIconMenu =
+            Resources.Load<Texture2D>("Textures/UI/Icons/icon_home");
+        pauseHudButton =
+            Resources.Load<Texture2D>(
+                "Textures/UI/Icons/icon_pause"
+            );
+
+        panel.filterMode = FilterMode.Point;
+        button.filterMode = FilterMode.Point;
+
+        if (hudPanel != null)
+            hudPanel.filterMode = FilterMode.Point;
+
+        if (windIcon != null)
+            windIcon.filterMode = FilterMode.Bilinear;
+
+        SetRetroTextureFilter(retroCard);
+        SetRetroTextureFilter(retroTitleRibbon);
+        SetRetroTextureFilter(retroButtonBlue);
+        SetRetroTextureFilter(retroButtonRed);
+        SetRetroTextureFilter(pauseIconResume);
+        SetRetroTextureFilter(pauseIconRestart);
+        SetRetroTextureFilter(pauseIconSettings);
+        SetRetroTextureFilter(pauseIconMenu);
+        if (pauseHudButton != null)
+        {
+            pauseHudButton.filterMode =
+                FilterMode.Bilinear;
+
+            pauseHudButton.wrapMode =
+                TextureWrapMode.Clamp;
+        }
+
+        overlay = MakeTexture(new Color(0f,0f,0f,0.58f));
+
+        perfectClip = Resources.Load<AudioClip>("Audio/perfect");
+        comboClip = Resources.Load<AudioClip>("Audio/combo");
+        coinClip = Resources.Load<AudioClip>("Audio/coin");
+        rainLoopClip = Resources.Load<AudioClip>("Audio/rain_loop");
+        windLoopClip = Resources.Load<AudioClip>("Audio/wind_loop");
+    }
+
+    private Sprite LoadWorldBackground(string resourceName)
+    {
+        Texture2D texture =
+            Resources.Load<Texture2D>(
+                "Textures/Environment/" + resourceName
+            );
+
+        if (texture == null)
+        {
+            Debug.LogError("Fond introuvable : " + resourceName);
+            return null;
+        }
+
+        texture.filterMode = FilterMode.Bilinear;
+        texture.wrapMode = TextureWrapMode.Clamp;
+
+        return Sprite.Create(
+            texture,
+            new Rect(0,0,texture.width,texture.height),
+            new Vector2(.5f,.5f),
+            153.6f
+        );
+    }
+
+    private Sprite LoadSprite(string path, float pixelsPerUnit)
+    {
+        Texture2D texture = Resources.Load<Texture2D>("Textures/" + path);
+        if (texture == null)
+        {
+            Debug.LogError("Texture introuvable : " + path);
+            return null;
+        }
+
+        bool isFruitTexture =
+            path.StartsWith("Gameplay/fruit_") ||
+            path.StartsWith("Gameplay/Fruits/fruit_");
+
+        texture.filterMode =
+            isFruitTexture
+            ? FilterMode.Point
+            : FilterMode.Bilinear;
+
+        texture.wrapMode = TextureWrapMode.Clamp;
+        texture.anisoLevel = 0;
+
+        return Sprite.Create(
+            texture,
+            new Rect(0,0,texture.width,texture.height),
+            new Vector2(.5f,.5f),
+            pixelsPerUnit
+        );
+    }
+
+    private void FitBackgroundToCamera()
+    {
+        if (cam == null || backgroundRenderer == null ||
+            backgroundRenderer.sprite == null)
+            return;
+
+        float viewportHeight = cam.orthographicSize * 2f;
+        float viewportWidth = viewportHeight * cam.aspect;
+
+        Vector2 spriteSize = backgroundRenderer.sprite.bounds.size;
+
+        float scaleX = viewportWidth / spriteSize.x;
+        float scaleY = viewportHeight / spriteSize.y;
+
+        // Cover the full screen without black/blue borders.
+        float coverScale = Mathf.Max(scaleX, scaleY);
+
+        backgroundRenderer.transform.localScale =
+            new Vector3(coverScale, coverScale, 1f);
+
+        backgroundRenderer.transform.position =
+            new Vector3(cam.transform.position.x, cam.transform.position.y, 0f);
+    }
+
+    private void CreateWeatherObjects()
+    {
+        // Désactivé : aucune pluie, aucun brouillard et aucune ambiance météo.
+        rainDrops.Clear();
+
+        if (weatherAudioSource != null)
+        {
+            weatherAudioSource.Stop();
+            weatherAudioSource.clip = null;
+        }
+    }
+
+    private void SelectWeather()
+    {
+        currentWeather = WeatherType.Clear;
+        weatherLabel = "CLAIR";
+
+        // Le ventStrength reste utilisé uniquement pour la trajectoire.
+        StopWeatherLoop();
+        RefreshWeatherObjects();
+    }
+
+    private void RefreshWeatherObjects()
+    {
+        foreach (Transform drop in rainDrops)
+        {
+            if (drop != null)
+                drop.gameObject.SetActive(false);
+        }
+
+        if (fogOverlayRenderer != null)
+            fogOverlayRenderer.gameObject.SetActive(false);
+    }
+
+    private void PlayWeatherLoop(AudioClip clip, float volume)
+    {
+        StopWeatherLoop();
+    }
+
+    private void StopWeatherLoop()
+    {
+        if (weatherAudioSource != null)
+            weatherAudioSource.Stop();
+    }
+
+    private void UpdateWeather()
+    {
+        // Désactivé : aucun événement météo visuel ou sonore.
+    }
+
+    private void ApplyTimeOfDayTint()
+    {
+        if (backgroundRenderer != null)
+            backgroundRenderer.color = Color.white;
+    }
+
+    private void UpdateAimCamera()
+    {
+        if (cam == null)
+            return;
+
+        // Correctif 23 : aucun zoom ni mouvement de caméra pendant la visée.
+        // La caméra conserve exactement son cadrage normal en permanence.
+        targetCameraSize = normalCameraSize;
+        cam.orthographicSize = normalCameraSize;
+    }
+
+    public void RegisterWorldImpact(Vector2 position, bool woodImpact)
+    {
+        Sprite sprite = woodImpact ? woodSprite : dustSprite;
+        int count = woodImpact ? 7 : 5;
+
+        for (int i = 0; i < count; i++)
+        {
+            GameObject piece = CreateSprite(
+                woodImpact ? "WoodFX" : "DustFX",
+                sprite,
+                effectsRoot,
+                position,
+                Vector3.one * Random.Range(0.22f,0.48f),
+                32
+            );
+
+            Rigidbody2D body = piece.AddComponent<Rigidbody2D>();
+            body.gravityScale = 0.45f;
+            body.linearVelocity = new Vector2(
+                Random.Range(-1.8f,1.8f),
+                Random.Range(0.7f,2.5f)
+            );
+            body.angularVelocity = Random.Range(-260f,260f);
+
+            Destroy(piece,0.48f);
+        }
+
+        Color worldImpactColor =
+            woodImpact
+                ? new Color(
+                    1f,
+                    0.62f,
+                    0.24f,
+                    0.82f
+                )
+                : new Color(
+                    0.78f,
+                    0.76f,
+                    0.70f,
+                    0.74f
+                );
+
+        SpawnImpactRing(
+            position,
+            worldImpactColor,
+            false
+        );
+
+        StartScreenShake(
+            woodImpact ? 0.11f : 0.08f,
+            woodImpact ? 0.052f : 0.036f
+        );
+
+        if (woodImpact)
+            AudioManager.Instance.PlayWoodImpact();
+        else
+            AudioManager.Instance.PlayGroundImpact();
+    }
+
+    private void SetupAmbientMusic()
+    {
+        musicSource = gameObject.AddComponent<AudioSource>();
+        musicSource.clip = forestTheme;
+        musicSource.loop = true;
+        musicSource.volume = 0.22f;
+        musicSource.playOnAwake = false;
+
+        if (save.musicEnabled && forestTheme != null)
+            musicSource.Play();
+    }
+
+    private void CreateAmbientLeaves()
+    {
+        // Désactivé : aucune feuille d'ambiance n'est créée.
+        ambientLeaves.Clear();
+    }
+
+    private void UpdateAmbientLeaves()
+    {
+        // Désactivé : aucune feuille d'ambiance n'est animée.
+    }
+
+    private void CreateScene()
+    {
+        generatedSceneCleaned = false;
+
+        GameObject cameraObject =
+            new GameObject(
+                "Main Camera"
+            );
+        cam = cameraObject.AddComponent<Camera>();
+        cameraObject.AddComponent<AudioListener>();
+        cam.tag = "MainCamera";
+        cam.orthographic = true;
+        cam.orthographicSize = 4.75f;
+        normalCameraSize = cam.orthographicSize;
+        targetCameraSize = normalCameraSize;
+        cam.transform.position = new Vector3(0f,0f,-10f);
+        cameraBasePosition = cam.transform.position;
+        cam.backgroundColor = new Color(0.16f,0.38f,0.48f);
+
+        world = new GameObject("World").transform;
+        GameObject backgroundObject = CreateSprite(
+            "Background",
+            backgroundSprite,
+            world,
+            Vector3.zero,
+            Vector3.one,
+            -100
+        );
+
+        backgroundRenderer = backgroundObject.GetComponent<SpriteRenderer>();
+        FitBackgroundToCamera();
+
+        GameObject ground = new GameObject("Ground");
+        ground.transform.SetParent(world);
+        ground.transform.position = new Vector3(0f,-3.95f,0f);
+        BoxCollider2D groundCollider = ground.AddComponent<BoxCollider2D>();
+        groundCollider.size = new Vector2(18f,1.3f);
+
+        Transform player = new GameObject("Player").transform;
+        player.SetParent(world);
+        player.position = new Vector3(-3.35f,-2.35f,0f);
+
+        GameObject archer =
+            CreateSprite(
+                "Archer",
+                archerFrames[0],
+                player,
+                new Vector3(0f,0.10f,0f),
+                Vector3.one * 1.62f,
+                5
+            );
+        archerRenderer = archer.GetComponent<SpriteRenderer>();
+
+        livingAnimationPhase =
+            Random.Range(
+                0f,
+                Mathf.PI * 2f
+            );
+
+        archerVisualRestPosition =
+            archer.transform.localPosition;
+
+        archerVisualRestScale =
+            archer.transform.localScale;
+
+        bowPivot = new GameObject("BowPivot").transform;
+        bowPivot.SetParent(player);
+        // Correctif 14 : l'arbalète garde exactement la même taille.
+        // Seule sa position est adaptée à la silhouette de Rowan ou Lyra.
+        bowRestLocalPosition = currentArcherSkin == 0
+            ? new Vector3(0.70f,0.54f,0f)   // Rowan
+            : new Vector3(0.62f,0.58f,0f);  // Lyra
+        bowPivot.localPosition = bowRestLocalPosition;
+
+        CreateSprite("Bow", bowSprite, bowPivot, Vector3.zero, Vector3.one, 8);
+
+        arrowSpawn = new GameObject("ArrowSpawn").transform;
+        arrowSpawn.SetParent(bowPivot);
+        // Correctif 21 : le carreau est davantage engagé dans le rail
+        // de l'arbalète au lieu de flotter trop loin devant.
+        // Correctif 23 : le carreau est encore légèrement déplacé vers
+        // la gauche afin d'être mieux engagé dans le rail de l'arbalète.
+        arrowSpawn.localPosition = new Vector3(0.56f,0.02f,0f);
+
+        arrowContainer = new GameObject("ArrowContainer").transform;
+        arrowContainer.SetParent(world);
+
+        effectsRoot = new GameObject("Effects").transform;
+        effectsRoot.SetParent(world);
+
+        targetRoot = new GameObject("TargetRoot").transform;
+        targetRoot.SetParent(world);
+
+        GameObject victimObject =
+            CreateSprite("Victim", victimFrames[0], targetRoot, Vector3.zero, Vector3.one, 5);
+        victim = victimObject.transform;
+        victimRenderer = victimObject.GetComponent<SpriteRenderer>();
+        victim.localScale = Vector3.one * 1.56f;
+
+        // V4 Sprint 5.1:
+        // precise body/head hitboxes instead of one oversized rectangle.
+        BoxCollider2D victimBodyCollider =
+            victimObject.AddComponent<BoxCollider2D>();
+
+        victimBodyCollider.isTrigger = true;
+        victimBodyCollider.size =
+            new Vector2(
+                0.34f,
+                0.86f
+            );
+
+        victimBodyCollider.offset =
+            new Vector2(
+                0.01f,
+                -0.16f
+            );
+
+        GameObject headHitboxObject =
+            new GameObject(
+                "VictimHeadHitbox"
+            );
+
+        headHitboxObject.transform.SetParent(
+            victim,
+            false
+        );
+
+        headHitboxObject.transform.localPosition =
+            new Vector3(
+                0.01f,
+                0.55f,
+                0f
+            );
+
+        CircleCollider2D victimHeadCollider =
+            headHitboxObject.AddComponent<
+                CircleCollider2D
+            >();
+
+        victimHeadCollider.isTrigger = true;
+        // Hitbox légèrement plus généreuse que le dessin visible afin
+        // d'éviter qu'un carreau rapide traverse la tête entre deux frames.
+        victimHeadCollider.radius = 0.195f;
+
+        victimHeadAnchor =
+            new GameObject(
+                "VictimHeadAnchor"
+            ).transform;
+
+        victimHeadAnchor.SetParent(
+            victim,
+            false
+        );
+
+        victimHeadAnchor.localPosition =
+            new Vector3(
+                0.01f,
+                0.78f,
+                0f
+            );
+
+        GameObject glowObject =
+            CreateSprite(
+                "FruitGlow",
+                fruitGlowSprite,
+                targetRoot,
+                Vector3.zero,
+                Vector3.one * 0.72f,
+                8
+            );
+
+        fruitGlowRenderer = glowObject.GetComponent<SpriteRenderer>();
+
+        GameObject fruitObject =
+            CreateSprite(
+                "Fruit",
+                fruitSprites[0],
+                targetRoot,
+                Vector3.zero,
+                Vector3.one * FruitScaleFactor,
+                9
+            );
+        fruit = fruitObject.transform;
+        fruitRenderer = fruitObject.GetComponent<SpriteRenderer>();
+        fruit.localScale =
+            Vector3.one *
+            FruitScaleFactor;
+
+        fruitCollider =
+            fruitObject.AddComponent<
+                PolygonCollider2D
+            >();
+
+        fruitCollider.isTrigger = true;
+
+        RefreshFruitCollider();
+
+        Transform trajectory = new GameObject("Trajectory").transform;
+        trajectory.SetParent(world);
+
+        Sprite dotSprite = CreateSolidSprite(8,8,Color.white,100f);
+        for (int i = 0; i < 16; i++)
+        {
+            GameObject dot = CreateSprite(
+                "Dot_" + i,
+                dotSprite,
+                trajectory,
+                Vector3.zero,
+                new Vector3(0.09f,0.09f,1f),
+                20
+            );
+            trajectoryDots.Add(dot.transform);
+        }
+
+        SetTrajectoryVisible(false);
+    }
+
+    private void AnimateCharacters()
+    {
+        if (archerRenderer != null)
+        {
+            int poseIndex = 0;
+
+            if (charging)
+            {
+                // Correctif 24 : rétablissement de la pose de visée du personnage.
+                // Le zoom reste définitivement désactivé par le Correctif 23.
+                poseIndex = 1;
+                bowPivot.localScale = Vector3.one;
+            }
+            else
+            {
+                float releaseElapsed =
+                    Time.unscaledTime -
+                    bowReleaseStartedAt;
+
+                bool showingReleasePose =
+                    releaseElapsed >= 0f &&
+                    releaseElapsed < bowReleaseDuration;
+
+                poseIndex =
+                    showingReleasePose
+                    ? 2
+                    : 0;
+
+                bowPivot.localScale = Vector3.one;
+            }
+
+            ApplyBowReleaseFeel();
+
+            archerRenderer.sprite =
+                archerFrames[
+                    Mathf.Clamp(
+                        poseIndex,
+                        0,
+                        archerFrames.Length - 1
+                    )
+                ];
+
+            float livingTime =
+                Time.unscaledTime +
+                livingAnimationPhase;
+
+            // Pendant la visée, la respiration visuelle est suspendue afin
+            // d'éviter toute impression de secousse.
+            float breathing =
+                charging
+                ? 0f
+                : Mathf.Sin(
+                    livingTime * 1.85f
+                );
+
+            float windVisual =
+                charging
+                ? 0f
+                : WindManager.Instance != null
+                    ? Mathf.Clamp(
+                        WindManager.Instance.Strength /
+                        7f,
+                        -1f,
+                        1f
+                    )
+                    : 0f;
+
+            archerRenderer.transform.localPosition =
+                archerVisualRestPosition +
+                new Vector3(
+                    -windVisual * 0.012f,
+                    breathing * 0.012f,
+                    0f
+                );
+
+            archerRenderer.transform.localScale =
+                new Vector3(
+                    archerVisualRestScale.x *
+                    (
+                        1f -
+                        breathing * 0.004f
+                    ),
+                    archerVisualRestScale.y *
+                    (
+                        1f +
+                        breathing * 0.007f
+                    ),
+                    archerVisualRestScale.z
+                );
+
+            archerRenderer.transform.localRotation =
+                Quaternion.Euler(
+                    0f,
+                    0f,
+                    -windVisual * 0.45f
+                );
+        }
+
+        if (fruit != null && fruit.gameObject.activeSelf)
+        {
+            float windVisual =
+                WindManager.Instance != null
+                ? Mathf.Clamp(
+                    WindManager.Instance.Strength /
+                    7f,
+                    -1f,
+                    1f
+                )
+                : 0f;
+
+            float baseSway =
+                Mathf.Sin(
+                    Time.unscaledTime * 1.65f +
+                    targetPhase
+                ) * 2.6f;
+
+            float windFlutter =
+                Mathf.Sin(
+                    Time.unscaledTime *
+                    Mathf.Lerp(
+                        3.4f,
+                        7.5f,
+                        Mathf.Abs(
+                            windVisual
+                        )
+                    ) +
+                    targetPhase * 1.7f
+                ) *
+                Mathf.Abs(
+                    windVisual
+                ) *
+                2.2f;
+
+            float windLean =
+                -windVisual * 2.8f;
+
+            fruit.localRotation =
+                Quaternion.Euler(
+                    0f,
+                    0f,
+                    baseSway +
+                    windFlutter +
+                    windLean
+                );
+
+            float shine =
+                1f +
+                Mathf.Max(
+                    0f,
+                    Mathf.Sin(
+                        Time.unscaledTime * 2.4f +
+                        targetPhase
+                    )
+                ) * 0.020f;
+
+            float windCompression =
+                Mathf.Abs(
+                    windVisual
+                ) *
+                Mathf.Max(
+                    0f,
+                    Mathf.Sin(
+                        Time.unscaledTime * 5.8f +
+                        targetPhase
+                    )
+                ) *
+                0.008f;
+
+            fruit.localScale =
+                new Vector3(
+                    currentFruitBaseScale *
+                    shine *
+                    (
+                        1f +
+                        windCompression
+                    ),
+                    currentFruitBaseScale *
+                    shine *
+                    (
+                        1f -
+                        windCompression * 0.70f
+                    ),
+                    1f
+                );
+        }
+
+        if (fruitGlowRenderer != null && fruit != null)
+        {
+            fruitGlowRenderer.transform.localPosition =
+                fruit.localPosition;
+
+            float pulse =
+                currentFruitBaseScale *
+                (
+                    1.34f +
+                    Mathf.Sin(
+                        Time.unscaledTime * 3.8f
+                    ) * 0.045f
+                );
+
+            fruitGlowRenderer.transform.localScale =
+                Vector3.one * pulse;
+
+            Color glowColor =
+                fruitGlowRenderer.color;
+
+            glowColor.a =
+                0.20f +
+                Mathf.Sin(
+                    Time.unscaledTime * 3.8f
+                ) * 0.04f;
+
+            fruitGlowRenderer.color =
+                glowColor;
+
+            fruitGlowRenderer.gameObject.SetActive(
+                fruit.gameObject.activeSelf
+            );
+        }
+
+        if (victimRenderer != null && victim != null)
+        {
+            // Correctif 25 : aucune oscillation, rotation ou animation de visée
+            // n'est appliquée à la victime. Seule l'image de réaction à l'impact
+            // peut changer, sans déplacer le personnage.
+            if (Time.unscaledTime < victimReactionUntil)
+            {
+                float reactionRemaining =
+                    victimReactionUntil -
+                    Time.unscaledTime;
+
+                int reactionFrame =
+                    reactionRemaining > 0.18f
+                    ? 3
+                    : 4;
+
+                victimRenderer.sprite =
+                    victimFrames[
+                        Mathf.Clamp(
+                            reactionFrame,
+                            0,
+                            victimFrames.Length - 1
+                        )
+                    ];
+            }
+            else
+            {
+                victimRenderer.sprite = victimFrames[0];
+            }
+
+            victim.localRotation = Quaternion.identity;
+        }
+    }
+
+    private void StartRound()
+    {
+        state = GameFlowState.Playing;
+        Time.timeScale = 1f;
+        canShoot = true;
+
+        charging = false;
+        charge01 = 0f;
+        shotDragStart = Vector2.zero;
+        shotPointerPosition = Vector2.zero;
+        shotStartAngle = 0f;
+        displayedLives = lives;
+
+        float difficulty = Mathf.Clamp01((level - 1) / 12f);
+        targetBaseY = Mathf.Lerp(-2.55f,-2.20f,difficulty * Random.value);
+        targetAmplitude =
+            level >= 3 ? Mathf.Lerp(0.18f,1.02f,difficulty) : 0f;
+
+        targetSpeed =
+            Mathf.Lerp(0.90f,2.65f,difficulty);
+        targetPhase = Random.value * Mathf.PI * 2f;
+
+        targetRoot.position = new Vector3(
+            Mathf.Lerp(2.35f,3.05f,Random.value),
+            targetBaseY,
+            0f
+        );
+
+        currentFruit = GetRandomUnlockedFruit();
+        fruitRenderer.sprite = fruitSprites[currentFruit];
+        RefreshFruitCollider();
+        fruit.gameObject.SetActive(true);
+        victimRenderer.sprite = victimFrames[0];
+        victim.localScale = Vector3.one * 1.56f;
+
+        currentFruitBaseScale =
+            GetFruitScaleForCurrentSprite();
+
+        fruit.localScale =
+            Vector3.one *
+            currentFruitBaseScale;
+
+        AlignFruitToVictimHead();
+
+        float maximumWind =
+            Mathf.Lerp(0f,6.6f,difficulty);
+        windStrength = level < 3 ? 0f : Random.Range(-maximumWind,maximumWind);
+
+
+        // V5 : météo visuelle, pluie, vent d'ambiance et cycles
+        // jour/nuit supprimés. Le vent physique du gameplay est conservé.
+        currentWeather = WeatherType.Clear;
+        weatherLabel = "CLAIR";
+        StopWeatherLoop();
+
+        if (backgroundRenderer != null)
+            backgroundRenderer.color = Color.white;
+
+        SpawnArrow();
+    }
+
+    private float GetFruitScaleForCurrentSprite()
+    {
+        if (fruitRenderer == null ||
+            fruitRenderer.sprite == null)
+        {
+            return FruitScaleFactor;
+        }
+
+        // Normalize fruits with very different source dimensions so none
+        // visually exceeds the width of the victim's head.
+        float spriteWidth =
+            Mathf.Max(
+                0.001f,
+                fruitRenderer.sprite.bounds.size.x
+            );
+
+        float spriteHeight =
+            Mathf.Max(
+                0.001f,
+                fruitRenderer.sprite.bounds.size.y
+            );
+
+        float largestDimension =
+            Mathf.Max(
+                spriteWidth,
+                spriteHeight
+            );
+
+        float normalizedScale =
+            FruitScaleFactor /
+            Mathf.Max(
+                0.82f,
+                largestDimension
+            );
+
+        return Mathf.Clamp(
+            normalizedScale,
+            0.46f,
+            0.64f
+        );
+    }
+
+    private void RefreshFruitCollider()
+    {
+        if (fruitCollider == null ||
+            fruitRenderer == null ||
+            fruitRenderer.sprite == null)
+        {
+            return;
+        }
+
+        Sprite sprite = fruitRenderer.sprite;
+        int shapeCount = sprite.GetPhysicsShapeCount();
+
+        fruitCollider.offset = Vector2.zero;
+
+        if (shapeCount > 0)
+        {
+            fruitCollider.pathCount = shapeCount;
+
+            List<Vector2> points =
+                new List<Vector2>(32);
+
+            for (int shapeIndex = 0;
+                 shapeIndex < shapeCount;
+                 shapeIndex++)
+            {
+                points.Clear();
+                sprite.GetPhysicsShape(
+                    shapeIndex,
+                    points
+                );
+
+                // Collision à 100 % de la silhouette physique du sprite.
+                // Aucun rétrécissement : toute la forme visible du fruit
+                // peut maintenant être touchée par le carreau.
+                Vector2 center = Vector2.zero;
+
+                for (int pointIndex = 0;
+                     pointIndex < points.Count;
+                     pointIndex++)
+                {
+                    center += points[pointIndex];
+                }
+
+                if (points.Count > 0)
+                    center /= points.Count;
+
+                for (int pointIndex = 0;
+                     pointIndex < points.Count;
+                     pointIndex++)
+                {
+                    points[pointIndex] =
+                        Vector2.Lerp(
+                            center,
+                            points[pointIndex],
+                            1.00f
+                        );
+                }
+
+                fruitCollider.SetPath(
+                    shapeIndex,
+                    points
+                );
+            }
+
+            return;
+        }
+
+        // Sécurité si Unity ne génère pas de forme physique :
+        // création d'une ellipse à huit points d'après les limites du sprite.
+        Bounds bounds = sprite.bounds;
+        Vector2 colliderCenter = bounds.center;
+        float radiusX =
+            Mathf.Max(0.08f,bounds.extents.x * 1.00f);
+        float radiusY =
+            Mathf.Max(0.08f,bounds.extents.y * 1.00f);
+
+        Vector2[] fallback =
+            new Vector2[8];
+
+        for (int index = 0; index < fallback.Length; index++)
+        {
+            float angle =
+                index *
+                Mathf.PI *
+                2f /
+                fallback.Length;
+
+            fallback[index] =
+                colliderCenter +
+                new Vector2(
+                    Mathf.Cos(angle) * radiusX,
+                    Mathf.Sin(angle) * radiusY
+                );
+        }
+
+        fruitCollider.pathCount = 1;
+        fruitCollider.SetPath(0,fallback);
+    }
+
+    private void AlignFruitToVictimHead()
+    {
+        if (fruit == null ||
+            fruitRenderer == null ||
+            fruitRenderer.sprite == null ||
+            victim == null ||
+            victimRenderer == null ||
+            victimRenderer.sprite == null)
+        {
+            return;
+        }
+
+        // Use an explicit head contact point instead of reading texture pixels.
+        // This works even when the sprite texture is not marked Read/Write.
+        float headContactY =
+            victimHeadAnchor != null
+            ? victimHeadAnchor.localPosition.y
+            : 0.78f;
+
+        float fruitBottom =
+            fruitRenderer.sprite.bounds.min.y *
+            Mathf.Abs(
+                fruit.localScale.y
+            );
+
+        fruit.localPosition =
+            new Vector3(
+                victimHeadAnchor != null
+                    ? victimHeadAnchor.localPosition.x
+                    : 0.01f,
+                headContactY -
+                fruitBottom +
+                FruitHeadGap,
+                0f
+            );
+
+        if (fruitGlowRenderer != null)
+        {
+            fruitGlowRenderer.transform.localPosition =
+                fruit.localPosition;
+
+            fruitGlowRenderer.transform.localScale =
+                Vector3.one *
+                currentFruitBaseScale *
+                1.20f;
+        }
+    }
+
+    private int GetRandomUnlockedFruit()
+    {
+        if (fruitSprites == null || fruitSprites.Length == 0)
+            return 0;
+
+        if (CollectionManager.Instance != null)
+        {
+            return Mathf.Clamp(
+                CollectionManager.Instance.GetRandomUnlockedTargetId(currentFruit),
+                0,
+                fruitSprites.Length - 1
+            );
+        }
+
+        if (fruitSprites.Length == 1)
+            return 0;
+
+        int next = Random.Range(0,fruitSprites.Length);
+        if (next == currentFruit)
+            next = (next + Random.Range(1,fruitSprites.Length)) % fruitSprites.Length;
+        return next;
+    }
+
+    private Sprite LoadTargetSpriteWithFallback(string resourcePath, string fallbackPath)
+    {
+        Sprite sprite = LoadSprite(resourcePath,288f);
+        return sprite != null ? sprite : LoadSprite(fallbackPath,288f);
+    }
+
+    private void SpawnArrow()
+    {
+        if (loadedArrow != null)
+            Destroy(loadedArrow);
+
+        loadedArrow = CreateSprite(
+            "Arrow_Loaded",
+            arrowSprite,
+            arrowSpawn,
+            Vector3.zero,
+            Vector3.one * ArrowVisualScale,
+            10
+        );
+
+        loadedArrowBody = loadedArrow.AddComponent<Rigidbody2D>();
+        loadedArrowBody.bodyType = RigidbodyType2D.Kinematic;
+        loadedArrowBody.gravityScale = 1f;
+        loadedArrowBody.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+
+        CircleCollider2D collider =
+            loadedArrow.AddComponent<
+                CircleCollider2D
+            >();
+
+        collider.isTrigger = true;
+        collider.radius = 0.055f;
+
+        if (arrowSprite != null)
+        {
+            collider.offset =
+                new Vector2(
+                    arrowSprite.bounds.max.x -
+                    collider.radius,
+                    arrowSprite.bounds.center.y
+                );
+        }
+
+        TrailRenderer trail = loadedArrow.AddComponent<TrailRenderer>();
+        trail.time = 0.24f;
+        trail.startWidth = 0.090f;
+        trail.endWidth = 0.002f;
+        trail.minVertexDistance = 0.025f;
+        trail.numCornerVertices = 3;
+        trail.numCapVertices = 3;
+        trail.alignment = LineAlignment.View;
+        trail.textureMode = LineTextureMode.Stretch;
+        trail.material = new Material(Shader.Find("Sprites/Default"));
+        // Effet de carreau équipé.
+        Color trailColor =
+            save.selectedEffect == 1 ? new Color(1f,0.32f,0.08f,0.88f) :
+            save.selectedEffect == 2 ? new Color(0.46f,0.88f,1f,0.88f) :
+            save.selectedEffect == 3 ? new Color(0.22f,1f,0.48f,0.88f) :
+            save.selectedEffect == 4 ? new Color(0.92f,0.88f,1f,0.92f) :
+            save.selectedEffect == 5 ? new Color(1f,0.70f,0.12f,0.92f) :
+            Color.white;
+
+        trail.startColor = trailColor;
+        trail.endColor =
+            new Color(trailColor.r,trailColor.g,trailColor.b,0f);
+        trail.sortingOrder = 9;
+        trail.emitting = false;
+
+        loadedArrow.AddComponent<ArrowController>().Configure(this);
+    }
+
+    private bool IsShotStartAllowed(Vector2 screenPosition)
+    {
+#if UNITY_ANDROID && !UNITY_EDITOR
+        float reservedRightWidth =
+            Mathf.Clamp(
+                Screen.width * AndroidRightGestureZoneRatio,
+                AndroidRightGestureZoneMinPixels,
+                AndroidRightGestureZoneMaxPixels
+            );
+
+        // Si Android fournit déjà une Safe Area plus petite, on respecte
+        // également sa limite. La valeur la plus prudente est retenue.
+        Rect safeArea = Screen.safeArea;
+        float rightLimit = Mathf.Min(
+            Screen.width - reservedRightWidth,
+            safeArea.xMax
+        );
+
+        return screenPosition.x < rightLimit;
+#else
+        return true;
+#endif
+    }
+
+    private void BeginTouchShot()
+    {
+        charging = true;
+        chargeStart = Time.time;
+        charge01 = 0f;
+
+        shotDragStart =
+            PointerPosition();
+
+        shotPointerPosition =
+            shotDragStart;
+
+        shotStartAngle =
+            NormalizeAngle(
+                bowPivot.eulerAngles.z
+            );
+
+        // Aucun changement de cadrage pendant la charge.
+        targetCameraSize = normalCameraSize;
+
+        ResetLoadedBoltPullback();
+        SetTrajectoryVisible(false);
+
+        AudioManager.Instance.PlayBowDraw();
+    }
+
+    private void UpdateTouchShot()
+    {
+        shotPointerPosition =
+            PointerPosition();
+
+        AimFromVerticalTouch(
+            shotPointerPosition
+        );
+
+        float requiredDrag =
+            Mathf.Max(
+                120f,
+                Screen.width *
+                PowerDragScreenRatio
+            );
+
+        float horizontalPull =
+            Mathf.Max(
+                0f,
+                shotDragStart.x -
+                shotPointerPosition.x
+            );
+
+        charge01 =
+            Mathf.Clamp01(
+                horizontalPull /
+                requiredDrag
+            );
+
+        UpdateLoadedBoltPullback();
+
+        UpdateTrajectory();
+
+        SetTrajectoryVisible(
+            charge01 >=
+            MinimumReleasePower
+        );
+    }
+
+    private void UpdateLoadedBoltPullback()
+    {
+        if (loadedArrow == null)
+            return;
+
+        loadedArrow.transform.localPosition =
+            new Vector3(
+                -LoadedBoltMaxPullback * charge01,
+                0f,
+                0f
+            );
+    }
+
+    private void ResetLoadedBoltPullback()
+    {
+        if (loadedArrow == null)
+            return;
+
+        loadedArrow.transform.localPosition = Vector3.zero;
+    }
+
+    private void ReleaseTouchShot()
+    {
+        // Une dernière lecture évite de perdre les derniers pixels
+        // du glissement au moment exact du relâchement.
+        shotPointerPosition =
+            PointerPosition();
+
+        AimFromVerticalTouch(
+            shotPointerPosition
+        );
+
+        float requiredDrag =
+            Mathf.Max(
+                120f,
+                Screen.width *
+                PowerDragScreenRatio
+            );
+
+        float horizontalPull =
+            Mathf.Max(
+                0f,
+                shotDragStart.x -
+                shotPointerPosition.x
+            );
+
+        charge01 =
+            Mathf.Clamp01(
+                horizontalPull /
+                requiredDrag
+            );
+
+        UpdateLoadedBoltPullback();
+
+        if (charge01 >=
+            MinimumReleasePower)
+        {
+            Shoot();
+            return;
+        }
+
+        CancelTouchShot();
+    }
+
+    private void CancelTouchShot()
+    {
+        ResetShotInput(
+            0.05f
+        );
+    }
+
+    private void AimAtPointer()
+    {
+        AimFromVerticalTouch(
+            PointerPosition()
+        );
+    }
+
+    private void AimFromVerticalTouch(
+        Vector2 screenPosition)
+    {
+        if (bowPivot == null)
+            return;
+
+        // Visée relative au point de départ du toucher :
+        // - glisser vers le bas augmente l'angle ;
+        // - glisser vers le haut diminue l'angle.
+        float verticalDrag =
+            shotDragStart.y -
+            screenPosition.y;
+
+        float angleDelta =
+            verticalDrag /
+            Mathf.Max(
+                1f,
+                Screen.height
+            ) *
+            120f;
+
+        float angle =
+            Mathf.Clamp(
+                shotStartAngle +
+                angleDelta,
+                -18f,
+                72f
+            );
+
+        bowPivot.rotation =
+            Quaternion.Euler(
+                0f,
+                0f,
+                angle
+            );
+    }
+
+    private static float NormalizeAngle(
+        float angle)
+    {
+        while (angle > 180f)
+            angle -= 360f;
+
+        while (angle < -180f)
+            angle += 360f;
+
+        return angle;
+    }
+
+    private void Shoot()
+    {
+        save.totalShots++;
+
+        charging = false;
+        targetCameraSize = normalCameraSize;
+        canShoot = false;
+        SetTrajectoryVisible(false);
+
+        // V3 : arbalètes et carreaux sont uniquement cosmétiques.
+        float power = Mathf.Lerp(
+            MinPower,
+            MaxPower,
+            charge01
+        );
+
+        loadedArrow.transform.SetParent(arrowContainer,true);
+        loadedArrowBody.bodyType = RigidbodyType2D.Dynamic;
+        loadedArrowBody.linearVelocity = bowPivot.right * power;
+
+        TrailRenderer trail = loadedArrow.GetComponent<TrailRenderer>();
+        if (trail != null)
+            trail.emitting = true;
+
+        loadedArrow.GetComponent<ArrowController>().Launch(
+            windStrength
+        );
+
+        StartBowReleaseFeel(charge01);
+        SpawnBowReleaseFlash(charge01);
+
+        // V6.0.3 : impulsion volontairement perceptible, mais brève.
+        StartScreenShake(
+            Mathf.Lerp(0.10f, 0.16f, charge01),
+            Mathf.Lerp(0.030f, 0.060f, charge01)
+        );
+
+        AudioManager.Instance.PlayShoot();
+
+        loadedArrow = null;
+        loadedArrowBody = null;
+        charge01 = 0f;
+    }
+
+    private void StartBowReleaseFeel(float releasePower)
+    {
+        bowReleaseStartedAt = Time.unscaledTime;
+        bowReleaseDuration = Mathf.Lerp(0.34f, 0.46f, releasePower);
+        bowReleaseStrength = Mathf.Lerp(0.72f, 1f, releasePower);
+        bowReleaseSeed = Random.Range(0f, 1000f);
+        bowReleaseBaseLocalAngle = NormalizeAngle(
+            bowPivot != null
+                ? bowPivot.localEulerAngles.z
+                : 0f
+        );
+    }
+
+    private void ApplyBowReleaseFeel()
+    {
+        if (bowPivot == null)
+            return;
+
+        float elapsed = Time.unscaledTime - bowReleaseStartedAt;
+
+        if (elapsed < 0f || elapsed >= bowReleaseDuration)
+        {
+            bowPivot.localPosition = bowRestLocalPosition;
+
+            // On conserve exactement l'angle de visée utilisé au départ.
+            if (bowReleaseStartedAt > -9f)
+            {
+                bowPivot.localRotation = Quaternion.Euler(
+                    0f,
+                    0f,
+                    bowReleaseBaseLocalAngle
+                );
+            }
+
+            return;
+        }
+
+        float progress = Mathf.Clamp01(elapsed / bowReleaseDuration);
+
+        // Ressort amorti : impact immédiat, léger dépassement, puis stabilisation.
+        float spring = Mathf.Exp(-5.8f * progress);
+        float recoilWave = Mathf.Cos(progress * Mathf.PI * 3.4f);
+        float recoil = spring * recoilWave * bowReleaseStrength;
+
+        // Petite vibration haute fréquence, visible surtout dans les premières images.
+        float vibration =
+            Mathf.Sin(elapsed * 92f + bowReleaseSeed) *
+            Mathf.Exp(-9f * progress) *
+            bowReleaseStrength;
+
+        bowPivot.localPosition = bowRestLocalPosition +
+            new Vector3(
+                -0.255f * recoil,
+                -0.050f * recoil + 0.010f * vibration,
+                0f
+            );
+
+        bowPivot.localRotation = Quaternion.Euler(
+            0f,
+            0f,
+            bowReleaseBaseLocalAngle -
+            8.5f * recoil +
+            0.8f * vibration
+        );
+
+        // AnimateCharacters réinitialise l'échelle de base avant cet appel,
+        // donc cette déformation ne s'accumule pas d'une image à l'autre.
+        Vector3 baseScale = bowPivot.localScale;
+        float squash = 0.075f * recoil + 0.012f * vibration;
+
+        bowPivot.localScale = new Vector3(
+            baseScale.x * (1f - squash),
+            baseScale.y * (1f + squash * 1.35f),
+            baseScale.z
+        );
+    }
+
+    private void SpawnBowReleaseFlash(float releasePower)
+    {
+        if (flashSprite == null || arrowSpawn == null || effectsRoot == null)
+            return;
+
+        float strength = Mathf.Lerp(0.70f, 1f, releasePower);
+
+        GameObject flash = CreateSprite(
+            "BowReleaseFlash",
+            flashSprite,
+            effectsRoot,
+            arrowSpawn.position,
+            Vector3.one * Mathf.Lerp(0.42f, 0.68f, strength),
+            35
+        );
+
+        SpriteRenderer renderer = flash.GetComponent<SpriteRenderer>();
+        if (renderer != null)
+        {
+            renderer.color = new Color(
+                1f,
+                0.88f,
+                0.48f,
+                0.82f
+            );
+        }
+
+        StartCoroutine(AnimateBowReleaseFlash(flash.transform));
+    }
+
+    private IEnumerator AnimateBowReleaseFlash(Transform flash)
+    {
+        const float duration = 0.12f;
+        float startedAt = Time.unscaledTime;
+
+        while (flash != null &&
+               Time.unscaledTime - startedAt < duration)
+        {
+            float progress =
+                (Time.unscaledTime - startedAt) / duration;
+
+            flash.localScale = Vector3.one *
+                Mathf.Lerp(0.38f, 1.05f, progress);
+
+            flash.Rotate(
+                0f,
+                0f,
+                720f * Time.unscaledDeltaTime
+            );
+
+            SpriteRenderer renderer =
+                flash.GetComponent<SpriteRenderer>();
+
+            if (renderer != null)
+            {
+                Color color = renderer.color;
+                color.a = 0.82f * (1f - progress);
+                renderer.color = color;
+            }
+
+            yield return null;
+        }
+
+        if (flash != null)
+            Destroy(flash.gameObject);
+    }
+
+    private void AnimateTarget()
+    {
+        if (targetRoot == null)
+            return;
+
+        // Correctif 25 : la victime ne se déplace plus, même pendant la visée.
+        // Sa position verticale reste verrouillée sur la valeur du début de manche.
+        targetRoot.position =
+            new Vector3(
+                targetRoot.position.x,
+                targetBaseY,
+                0f
+            );
+    }
+
+    private void UpdateTrajectory()
+    {
+        // V3 : arbalètes et carreaux sont uniquement cosmétiques.
+        float power = Mathf.Lerp(
+            MinPower,
+            MaxPower,
+            charge01
+        );
+
+        Vector2 velocity = bowPivot.right * power;
+        Vector2 start = arrowSpawn.position;
+        Vector2 effectiveAcceleration =
+            Physics2D.gravity + Vector2.right * windStrength;
+
+        for (int i = 0; i < trajectoryDots.Count; i++)
+        {
+            float time = (i + 1) * 0.105f;
+            trajectoryDots[i].position =
+                start + velocity * time + 0.5f * effectiveAcceleration * time * time;
+        }
+    }
+
+    private void SetTrajectoryVisible(bool visible)
+    {
+        foreach (Transform dot in trajectoryDots)
+            dot.gameObject.SetActive(visible);
+    }
+
+    // Compatibilité avec ArrowController V3.
+    // Les boss sont entièrement désactivés en V4.
+    public bool IsBossRound()
+    {
+        return false;
+    }
+
+    public void RegisterBossHit(Vector2 impactPoint)
+    {
+        RegisterWorldImpact(impactPoint,false);
+    }
+
+    public bool IsFruit(Collider2D collider) =>
+        collider != null && collider.transform == fruit;
+
+    public bool IsVictim(Collider2D collider)
+    {
+        if (collider == null ||
+            victim == null)
+        {
+            return false;
+        }
+
+        Transform hitTransform =
+            collider.transform;
+
+        return hitTransform == victim ||
+               hitTransform.IsChildOf(
+                   victim
+               );
+    }
+
+    private int GetXpRequiredForRank(int rank)
+    {
+        return 250 + Mathf.Max(0,rank - 1) * 90;
+    }
+
+    private void AddPlayerXp(int amount)
+    {
+        if (amount <= 0)
+            return;
+
+        lastXpGain = amount;
+        xpFlashUntil = Time.unscaledTime + 1.10f;
+        save.playerXp += amount;
+
+        int required = GetXpRequiredForRank(save.playerRank);
+
+        while (save.playerXp >= required)
+        {
+            save.playerXp -= required;
+            save.playerRank++;
+            required = GetXpRequiredForRank(save.playerRank);
+
+            ShowNotification(
+                "RANG " + save.playerRank + " !",
+                new Color(0.38f,0.92f,1f)
+            );
+
+            AudioManager.Instance.Vibrate();
+        }
+    }
+
+    private void SpawnPremiumFruitFx(Vector2 position, bool perfect)
+    {
+        int juiceCount = perfect ? 16 : 9;
+
+        for (int i = 0; i < juiceCount; i++)
+        {
+            CreateEffectPiece(
+                juiceSprite,
+                position,
+                perfect ? 2.2f : 1.6f,
+                perfect ? 5.4f : 4.0f,
+                perfect ? 0.72f : 0.54f
+            );
+        }
+    }
+
+    public void RegisterHit(float normalizedDistance, Vector2 impactPoint)
+    {
+        if (state != GameFlowState.Playing || canShoot)
+            return;
+
+        bool perfect = normalizedDistance <= 0.30f;
+
+        save.totalHits++;
+        save.dailyHits++;
+
+        if (perfect)
+        {
+            save.perfectHits++;
+            save.dailyPerfectHits++;
+            MissionSystem.AddProgress(save,MissionProgressType.Perfects);
+        }
+
+        combo++;
+        bestComboThisRun = Mathf.Max(
+            bestComboThisRun,
+            combo
+        );
+
+        if (combo > save.bestCombo)
+            save.bestCombo = combo;
+
+        if (combo > save.dailyBestCombo)
+            save.dailyBestCombo = combo;
+
+        float multiplier =
+            GetScoreMultiplier(
+                combo
+            );
+
+        int basePoints = 100;
+        int perfectBonus =
+            perfect
+            ? 50
+            : 0;
+
+        int earned =
+            Mathf.RoundToInt(
+                (
+                    basePoints +
+                    perfectBonus
+                ) *
+                multiplier
+            );
+
+        score += earned;
+
+        // Correctif 31 : transmet le gain au panneau SCORE du HUD.
+        lastScoreGain = earned;
+        scoreFlashUntil = Time.unscaledTime + 1.10f;
+
+        // Correctif 29 :
+        // L'effet complet (+points / parfait / combo) n'apparaît plus au
+        // point d'impact au-dessus de la victime. Il est placé au centre de
+        // la caméra et devient l'unique message de combo affiché.
+        Vector2 comboDisplayPosition =
+            cam != null
+                ? new Vector2(
+                    cam.transform.position.x,
+                    cam.transform.position.y + 0.18f
+                )
+                : impactPoint;
+
+        FloatingScoreFx.Spawn(
+            comboDisplayPosition,
+            perfect,
+            combo,
+            effectsRoot
+        );
+
+        int xpGain = perfect
+            ? 35 + level * 3
+            : 18 + level * 2;
+
+        AddPlayerXp(xpGain);
+
+        fruit.gameObject.SetActive(false);
+        SpawnFruitSplit(impactPoint);
+
+        SpawnImpactEffect(impactPoint, perfect);
+        SaveProgress();
+
+        // Le deuxième message ShowNotification a été supprimé :
+        // FloatingScoreFx est maintenant le seul affichage central du combo.
+
+        if (perfect)
+        {
+            AudioManager.Instance.PlayClip(perfectClip);
+            AudioManager.Instance.Vibrate();
+            StartScreenShake(0.28f,0.14f);
+            StartPerfectSlowMotion();
+            SpawnFlash(impactPoint);
+        }
+        else if (combo >= 2)
+        {
+            if (combo >= 10)
+                AudioManager.Instance.PlayLegendary();
+            else
+                AudioManager.Instance.PlayClip(comboClip);
+        }
+
+        if (!perfect)
+        {
+            StartScreenShake(
+                combo >= 5 ? 0.14f : 0.11f,
+                combo >= 5 ? 0.062f : 0.048f
+            );
+        }
+
+        AudioManager.Instance.PlayHit();
+        StartCoroutine(NextRound());
+    }
+
+    public void RegisterVictimHit()
+    {
+        if (state != GameFlowState.Playing || canShoot)
+            return;
+
+        victimHitCount++;
+        save.totalMisses++;
+        combo = 0;
+        victimReactionUntil = Time.unscaledTime + 0.65f;
+
+        AudioManager.Instance.PlayMiss();
+        AudioManager.Instance.Vibrate();
+
+        ClearResolvedArrows();
+
+        ShowNotification(
+            "VICTIME TOUCHÉE " +
+            victimHitCount +
+            "/" +
+            MaxVictimHits,
+            new Color(
+                1f,
+                0.30f,
+                0.22f
+            )
+        );
+
+        if (victimHitCount >= MaxVictimHits)
+        {
+            state = GameFlowState.GameOver;
+            canShoot = false;
+
+            ResetShotInput(
+                0.30f
+            );
+
+            if (UIManager.Instance != null)
+                UIManager.Instance.ShowGameOver();
+
+            FinalizeRunReward();
+            SaveProgress();
+            AudioManager.Instance.PlayGameOver();
+            return;
+        }
+
+        // Toucher la victime ne retire pas une vie classique :
+        // ce danger possède désormais sa propre limite de 5 impacts.
+        StartCoroutine(RetryRound());
+    }
+
+    public void RegisterMiss()
+    {
+        if (state != GameFlowState.Playing || canShoot)
+            return;
+
+        save.totalMisses++;
+
+        int lostCombo =
+            combo;
+
+        combo = 0;
+        displayedLives = lives;
+        lives--;
+        heartBreakUntil = Time.unscaledTime + 1.10f;
+        victimReactionUntil = Time.unscaledTime + 0.65f;
+        AudioManager.Instance.PlayMiss();
+        AudioManager.Instance.PlayHeartBreak();
+        AudioManager.Instance.Vibrate();
+        StartScreenShake(0.18f,0.075f);
+
+        ClearResolvedArrows();
+
+        if (lostCombo > 0)
+        {
+            ShowNotification(
+                "COMBO x" +
+                lostCombo +
+                " PERDU",
+                new Color(
+                    1f,
+                    0.25f,
+                    0.18f
+                )
+            );
+        }
+        else
+        {
+            ShowNotification(
+                "TIR RATÉ",
+                new Color(
+                    1f,
+                    0.42f,
+                    0.35f
+                )
+            );
+        }
+
+        if (lives <= 0)
+        {
+            state = GameFlowState.GameOver;
+            canShoot = false;
+
+            ResetShotInput(
+                0.30f
+            );
+
+            if (UIManager.Instance != null)
+                UIManager.Instance.ShowGameOver();
+            FinalizeRunReward();
+            SaveProgress();
+            AudioManager.Instance.PlayGameOver();
+            return;
+        }
+
+        StartCoroutine(RetryRound());
+    }
+
+    public bool CheckNearMiss(Vector2 arrowPosition)
+    {
+        if (victim == null || state != GameFlowState.Playing)
+            return false;
+
+        Vector2 headPosition =
+            victimHeadAnchor != null
+            ? (Vector2)victimHeadAnchor.position
+            : (Vector2)victim.position +
+              new Vector2(
+                  0f,
+                  0.78f
+              );
+
+        float distance = Vector2.Distance(arrowPosition,headPosition);
+
+        return distance < 0.58f && distance > 0.25f;
+    }
+
+    public void RegisterNearMiss()
+    {
+        victimReactionUntil = Time.unscaledTime + 0.75f;
+        AudioManager.Instance.PlayNearMiss();
+        ShowNotification(
+            "TOUT PRÈS !",
+            new Color(1f,0.72f,0.32f)
+        );
+    }
+
+    private float GetScoreMultiplier(
+        int currentCombo)
+    {
+        if (currentCombo >= 11)
+            return 2.5f;
+
+        if (currentCombo >= 8)
+            return 2.0f;
+
+        if (currentCombo >= 5)
+            return 1.5f;
+
+        if (currentCombo >= 3)
+            return 1.2f;
+
+        return 1.0f;
+    }
+
+    private string GetComboRank(int currentCombo, bool perfect)
+    {
+        if (perfect && currentCombo >= 10)
+            return "LÉGENDAIRE";
+
+        if (perfect)
+            return "PARFAIT";
+
+        if (currentCombo >= 10)
+            return "LÉGENDAIRE";
+
+        if (currentCombo >= 7)
+            return "INCROYABLE";
+
+        if (currentCombo >= 5)
+            return "EXCELLENT";
+
+        if (currentCombo >= 3)
+            return "SUPER";
+
+        return "BON TIR";
+    }
+
+    private Color GetComboColor(int currentCombo)
+    {
+        if (currentCombo >= 10)
+            return new Color(1f,0.52f,0.14f);
+
+        if (currentCombo >= 7)
+            return new Color(0.88f,0.38f,1f);
+
+        if (currentCombo >= 5)
+            return new Color(0.30f,0.86f,1f);
+
+        return new Color(0.45f,1f,0.52f);
+    }
+
+    private void SpawnFlash(Vector2 position)
+    {
+        GameObject flash = CreateSprite(
+            "PerfectFlash",
+            flashSprite,
+            effectsRoot,
+            position,
+            Vector3.one * 1.35f,
+            40
+        );
+
+        StartCoroutine(AnimateFlash(flash.transform));
+    }
+
+    private IEnumerator AnimateFlash(Transform flash)
+    {
+        float duration = 0.26f;
+        float start = Time.unscaledTime;
+
+        while (flash != null && Time.unscaledTime - start < duration)
+        {
+            float t = (Time.unscaledTime - start) / duration;
+            flash.localScale = Vector3.one * Mathf.Lerp(0.45f,2.15f,t);
+
+            SpriteRenderer renderer = flash.GetComponent<SpriteRenderer>();
+            if (renderer != null)
+            {
+                Color color = renderer.color;
+                color.a = 1f - t;
+                renderer.color = color;
+            }
+
+            yield return null;
+        }
+
+        if (flash != null)
+            Destroy(flash.gameObject);
+    }
+
+    private void SpawnFruitSplit(Vector2 position)
+    {
+        Sprite source =
+            fruitRenderer != null
+            ? fruitRenderer.sprite
+            : null;
+
+        if (source == null ||
+            source.texture == null)
+        {
+            return;
+        }
+
+        const int columns = 3;
+        const int rows = 2;
+
+        Rect sourceRect = source.rect;
+
+        float fragmentWidth =
+            sourceRect.width / columns;
+
+        float fragmentHeight =
+            sourceRect.height / rows;
+
+        Color fruitColor =
+            GetFruitParticleColor();
+
+        int fragmentIndex = 0;
+
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0;
+                 column < columns;
+                 column++)
+            {
+                Rect fragmentRect =
+                    new Rect(
+                        sourceRect.x +
+                        column * fragmentWidth,
+                        sourceRect.y +
+                        row * fragmentHeight,
+                        fragmentWidth,
+                        fragmentHeight
+                    );
+
+                Sprite fragmentSprite =
+                    Sprite.Create(
+                        source.texture,
+                        fragmentRect,
+                        new Vector2(0.5f,0.5f),
+                        source.pixelsPerUnit,
+                        0u,
+                        SpriteMeshType.FullRect
+                    );
+
+                float horizontalDirection =
+                    column - 1f;
+
+                float verticalDirection =
+                    row == 0 ? -0.20f : 0.65f;
+
+                Vector2 velocity =
+                    new Vector2(
+                        horizontalDirection *
+                        Random.Range(1.8f,3.2f) +
+                        Random.Range(-0.55f,0.55f),
+                        Random.Range(2.5f,4.8f) +
+                        verticalDirection
+                    );
+
+                CreateFruitFragment(
+                    fragmentSprite,
+                    position,
+                    velocity,
+                    fragmentIndex,
+                    fruitColor
+                );
+
+                fragmentIndex++;
+            }
+        }
+
+        SpawnFruitJuiceBurst(
+            position,
+            fruitColor,
+            18
+        );
+
+        SpawnFruitLeaves(
+            position,
+            4
+        );
+    }
+
+    private void CreateFruitFragment(
+        Sprite fragmentSprite,
+        Vector2 position,
+        Vector2 velocity,
+        int fragmentIndex,
+        Color fruitColor)
+    {
+        GameObject fragment =
+            CreateSprite(
+                "FruitFragment_" +
+                fragmentIndex,
+                fragmentSprite,
+                effectsRoot,
+                position +
+                Random.insideUnitCircle * 0.10f,
+                Vector3.one *
+                Random.Range(0.88f,1.05f),
+                31
+            );
+
+        SpriteRenderer renderer =
+            fragment.GetComponent<SpriteRenderer>();
+
+        if (renderer != null)
+            renderer.color = Color.white;
+
+        Rigidbody2D body =
+            fragment.AddComponent<Rigidbody2D>();
+
+        body.gravityScale =
+            Random.Range(0.72f,0.95f);
+
+        body.linearVelocity =
+            velocity;
+
+        body.angularVelocity =
+            Random.Range(-520f,520f);
+
+        StartCoroutine(
+            FadeFruitFragment(
+                fragment,
+                fragmentSprite,
+                1.20f +
+                Random.Range(0f,0.28f)
+            )
+        );
+    }
+
+    private IEnumerator FadeFruitFragment(
+        GameObject fragment,
+        Sprite runtimeSprite,
+        float lifetime)
+    {
+        float start =
+            Time.unscaledTime;
+
+        Vector3 initialScale =
+            fragment != null
+            ? fragment.transform.localScale
+            : Vector3.one;
+
+        while (fragment != null &&
+               Time.unscaledTime - start <
+               lifetime)
+        {
+            float progress =
+                (Time.unscaledTime - start) /
+                lifetime;
+
+            if (progress > 0.58f)
+            {
+                float fadeProgress =
+                    Mathf.InverseLerp(
+                        0.58f,
+                        1f,
+                        progress
+                    );
+
+                SpriteRenderer renderer =
+                    fragment.GetComponent<SpriteRenderer>();
+
+                if (renderer != null)
+                {
+                    Color color =
+                        renderer.color;
+
+                    color.a =
+                        1f - fadeProgress;
+
+                    renderer.color =
+                        color;
+                }
+
+                fragment.transform.localScale =
+                    Vector3.Lerp(
+                        initialScale,
+                        initialScale * 0.54f,
+                        fadeProgress
+                    );
+            }
+
+            yield return null;
+        }
+
+        if (fragment != null)
+            Destroy(fragment);
+
+        if (runtimeSprite != null)
+            Destroy(runtimeSprite);
+    }
+
+    private void SpawnFruitJuiceBurst(
+        Vector2 position,
+        Color fruitColor,
+        int count)
+    {
+        if (juiceSprite == null)
+            return;
+
+        for (int i = 0; i < count; i++)
+        {
+            GameObject drop =
+                CreateSprite(
+                    "FruitJuice",
+                    juiceSprite,
+                    effectsRoot,
+                    position +
+                    Random.insideUnitCircle *
+                    0.12f,
+                    Vector3.one *
+                    Random.Range(0.18f,0.42f),
+                    33
+                );
+
+            SpriteRenderer renderer =
+                drop.GetComponent<SpriteRenderer>();
+
+            if (renderer != null)
+            {
+                renderer.color =
+                    new Color(
+                        fruitColor.r,
+                        fruitColor.g,
+                        fruitColor.b,
+                        Random.Range(0.72f,1f)
+                    );
+            }
+
+            Rigidbody2D body =
+                drop.AddComponent<Rigidbody2D>();
+
+            body.gravityScale =
+                Random.Range(0.45f,0.78f);
+
+            float angle =
+                Random.Range(
+                    12f,
+                    168f
+                ) * Mathf.Deg2Rad;
+
+            float speed =
+                Random.Range(
+                    2.3f,
+                    6.2f
+                );
+
+            body.linearVelocity =
+                new Vector2(
+                    Mathf.Cos(angle),
+                    Mathf.Sin(angle)
+                ) * speed;
+
+            body.angularVelocity =
+                Random.Range(
+                    -650f,
+                    650f
+                );
+
+            Destroy(
+                drop,
+                Random.Range(0.50f,0.82f)
+            );
+        }
+    }
+
+    private void SpawnFruitLeaves(
+        Vector2 position,
+        int count)
+    {
+        if (leafSprite == null)
+            return;
+
+        for (int i = 0; i < count; i++)
+        {
+            GameObject leaf =
+                CreateSprite(
+                    "FruitLeaf",
+                    leafSprite,
+                    effectsRoot,
+                    position,
+                    Vector3.one *
+                    Random.Range(0.20f,0.40f),
+                    32
+                );
+
+            Rigidbody2D body =
+                leaf.AddComponent<Rigidbody2D>();
+
+            body.gravityScale =
+                Random.Range(0.40f,0.66f);
+
+            body.linearVelocity =
+                new Vector2(
+                    Random.Range(-3.4f,3.4f),
+                    Random.Range(2.1f,5.0f)
+                );
+
+            body.angularVelocity =
+                Random.Range(-520f,520f);
+
+            Destroy(
+                leaf,
+                Random.Range(0.75f,1.10f)
+            );
+        }
+    }
+
+    private Color GetFruitParticleColor()
+    {
+        switch (currentFruit)
+        {
+            case 0:
+                return new Color(
+                    0.92f,
+                    0.10f,
+                    0.08f
+                );
+
+            case 1:
+                return new Color(
+                    1f,
+                    0.48f,
+                    0.05f
+                );
+
+            case 2:
+                return new Color(
+                    0.72f,
+                    0.86f,
+                    0.12f
+                );
+
+            case 3:
+                return new Color(
+                    0.52f,
+                    0.10f,
+                    0.62f
+                );
+
+            case 4:
+                return new Color(
+                    0.32f,
+                    0.76f,
+                    0.20f
+                );
+
+            default:
+                return new Color(
+                    0.96f,
+                    0.12f,
+                    0.18f
+                );
+        }
+    }
+
+    private void SpawnImpactEffect(Vector2 position, bool perfect)
+    {
+        EquippedArrowEffect equippedEffect =
+            ArrowEffectSelection.Current;
+
+        Color elementalColor =
+            ArrowEffectSelection.GetColor();
+
+        int comboBonus =
+            Mathf.Clamp(
+                combo / 3,
+                0,
+                6
+            );
+
+        int fragmentCount =
+            (perfect ? 11 : 6) +
+            comboBonus;
+
+        int sparkCount =
+            (perfect ? 12 : 4) +
+            comboBonus * 2;
+
+        for (int i = 0; i < fragmentCount; i++)
+        {
+            CreateEffectPieceTinted(
+                fragmentSprite,
+                position,
+                1.45f,
+                perfect ? 4.8f : 3.8f,
+                perfect ? 0.70f : 0.55f,
+                Color.Lerp(
+                    Color.white,
+                    elementalColor,
+                    0.36f
+                ),
+                Random.Range(0.34f,0.72f),
+                0.70f
+            );
+        }
+
+        for (int i = 0; i < sparkCount; i++)
+        {
+            CreateEffectPieceTinted(
+                sparkSprite,
+                position,
+                1.9f,
+                perfect ? 6.2f : 4.9f,
+                perfect ? 0.58f : 0.42f,
+                elementalColor,
+                Random.Range(0.24f,0.58f),
+                equippedEffect == EquippedArrowEffect.Ice
+                    ? 0.18f
+                    : 0.42f
+            );
+        }
+
+        SpawnElementalImpactBurst(
+            position,
+            equippedEffect,
+            elementalColor,
+            perfect
+        );
+
+        SpawnImpactRing(
+            position,
+            elementalColor,
+            perfect
+        );
+    }
+
+    private void SpawnElementalImpactBurst(
+        Vector2 position,
+        EquippedArrowEffect effect,
+        Color color,
+        bool perfect)
+    {
+        int count;
+        float minimumSpeed;
+        float maximumSpeed;
+        float lifetime;
+        float gravity;
+
+        switch (effect)
+        {
+            case EquippedArrowEffect.Fire:
+                count = perfect ? 24 : 14;
+                minimumSpeed = 1.8f;
+                maximumSpeed = perfect ? 7.0f : 5.3f;
+                lifetime = 0.82f;
+                gravity = -0.12f;
+                break;
+
+            case EquippedArrowEffect.Ice:
+                count = perfect ? 16 : 9;
+                minimumSpeed = 1.1f;
+                maximumSpeed = perfect ? 4.5f : 3.4f;
+                lifetime = 0.88f;
+                gravity = 0.12f;
+                break;
+
+            case EquippedArrowEffect.Poison:
+                count = perfect ? 20 : 12;
+                minimumSpeed = 1.05f;
+                maximumSpeed = perfect ? 4.8f : 3.6f;
+                lifetime = 1.02f;
+                gravity = 0.28f;
+                break;
+
+
+
+            default:
+                count = perfect ? 12 : 7;
+                minimumSpeed = 1.5f;
+                maximumSpeed = perfect ? 5.4f : 4.1f;
+                lifetime = 0.58f;
+                gravity = 0.35f;
+                break;
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            Sprite particleSprite =
+                effect == EquippedArrowEffect.Ice
+                    ? fragmentSprite
+                    : sparkSprite;
+
+            Color particleColor =
+                Color.Lerp(
+                    color,
+                    Color.white,
+                    Random.Range(0.0f,0.42f)
+                );
+
+            CreateEffectPieceTinted(
+                particleSprite,
+                position,
+                minimumSpeed,
+                maximumSpeed,
+                lifetime * Random.Range(0.76f,1.16f),
+                particleColor,
+                effect == EquippedArrowEffect.Spark
+                    ? Random.Range(0.16f,0.34f)
+                    : Random.Range(0.26f,0.60f),
+                gravity
+            );
+        }
+    }
+
+    private void SpawnImpactRing(
+        Vector2 position,
+        Color color,
+        bool perfect)
+    {
+        GameObject ring = CreateSprite(
+            perfect
+                ? "PerfectImpactRing"
+                : "ImpactRing",
+            flashSprite,
+            effectsRoot,
+            position,
+            Vector3.one * (perfect ? 0.62f : 0.38f),
+            39
+        );
+
+        SpriteRenderer renderer =
+            ring.GetComponent<SpriteRenderer>();
+
+        if (renderer != null)
+        {
+            Color ringColor =
+                Color.Lerp(
+                    color,
+                    Color.white,
+                    perfect ? 0.58f : 0.26f
+                );
+
+            ringColor.a =
+                perfect ? 0.92f : 0.58f;
+
+            renderer.color = ringColor;
+        }
+
+        StartCoroutine(
+            AnimateImpactRing(
+                ring.transform,
+                perfect
+            )
+        );
+
+        if (perfect)
+        {
+            GameObject secondRing = CreateSprite(
+                "PerfectImpactRingOuter",
+                flashSprite,
+                effectsRoot,
+                position,
+                Vector3.one * 0.30f,
+                38
+            );
+
+            SpriteRenderer secondRenderer =
+                secondRing.GetComponent<SpriteRenderer>();
+
+            if (secondRenderer != null)
+            {
+                Color outerColor =
+                    Color.Lerp(
+                        color,
+                        Color.white,
+                        0.76f
+                    );
+
+                outerColor.a = 0.70f;
+                secondRenderer.color = outerColor;
+            }
+
+            StartCoroutine(
+                AnimateImpactRingDelayed(
+                    secondRing.transform,
+                    0.055f
+                )
+            );
+        }
+    }
+
+    private IEnumerator AnimateImpactRing(
+        Transform ring,
+        bool perfect)
+    {
+        float duration =
+            perfect ? 0.42f : 0.28f;
+
+        float start =
+            Time.unscaledTime;
+
+        Vector3 startScale =
+            ring != null
+                ? ring.localScale
+                : Vector3.one;
+
+        float targetMultiplier =
+            perfect ? 4.2f : 3.0f;
+
+        while (
+            ring != null &&
+            Time.unscaledTime - start < duration
+        )
+        {
+            float t =
+                (Time.unscaledTime - start) /
+                duration;
+
+            float eased =
+                1f -
+                Mathf.Pow(
+                    1f - t,
+                    3f
+                );
+
+            ring.localScale =
+                startScale *
+                Mathf.Lerp(
+                    1f,
+                    targetMultiplier,
+                    eased
+                );
+
+            SpriteRenderer renderer =
+                ring.GetComponent<SpriteRenderer>();
+
+            if (renderer != null)
+            {
+                Color current =
+                    renderer.color;
+
+                current.a =
+                    Mathf.Lerp(
+                        current.a,
+                        0f,
+                        t
+                    );
+
+                renderer.color = current;
+            }
+
+            yield return null;
+        }
+
+        if (ring != null)
+            Destroy(ring.gameObject);
+    }
+
+    private IEnumerator AnimateImpactRingDelayed(
+        Transform ring,
+        float delay)
+    {
+        yield return new WaitForSecondsRealtime(delay);
+        yield return AnimateImpactRing(ring,true);
+    }
+
+    private void CreateEffectPiece(
+        Sprite sprite,
+        Vector2 position,
+        float minimumSpeed,
+        float maximumSpeed,
+        float lifetime)
+    {
+        CreateEffectPieceTinted(
+            sprite,
+            position,
+            minimumSpeed,
+            maximumSpeed,
+            lifetime,
+            Color.white,
+            Random.Range(0.35f,0.68f),
+            0.65f
+        );
+    }
+
+    private void CreateEffectPieceTinted(
+        Sprite sprite,
+        Vector2 position,
+        float minimumSpeed,
+        float maximumSpeed,
+        float lifetime,
+        Color color,
+        float scale,
+        float gravity)
+    {
+        GameObject piece = CreateSprite(
+            "ImpactFX",
+            sprite,
+            effectsRoot,
+            position,
+            Vector3.one * scale,
+            30
+        );
+
+        SpriteRenderer renderer =
+            piece.GetComponent<SpriteRenderer>();
+
+        if (renderer != null)
+            renderer.color = color;
+
+        Rigidbody2D body =
+            piece.AddComponent<Rigidbody2D>();
+
+        body.gravityScale = gravity;
+
+        float angle =
+            Random.Range(
+                12f,
+                168f
+            ) *
+            Mathf.Deg2Rad;
+
+        float speed =
+            Random.Range(
+                minimumSpeed,
+                maximumSpeed
+            );
+
+        body.linearVelocity =
+            new Vector2(
+                Mathf.Cos(angle),
+                Mathf.Sin(angle)
+            ) *
+            speed;
+
+        body.angularVelocity =
+            Random.Range(
+                -520f,
+                520f
+            );
+
+        Destroy(piece,lifetime);
+    }
+
+    private void ShowNotification(string text, Color color)
+    {
+        notificationText = text;
+        notificationColor = color;
+        notificationUntil = Time.unscaledTime + 1.35f;
+    }
+
+    private IEnumerator NextRound()
+    {
+        // Correctif 33 - Phase 3 : la disparition est déclenchée dès la fin
+        // du tir réussi, avant même le délai de changement de niveau. Cela
+        // rend l'effet visible et supprime aussi les anciens carreaux ratés.
+        ClearResolvedArrows();
+
+        yield return new WaitForSeconds(0.85f);
+
+        score += 250;
+        level++;
+
+        MissionSystem.AddProgress(
+            save,
+            MissionProgressType.Levels
+        );
+
+        int completedLevel = level - 1;
+
+        // Tous les 10 niveaux terminés : +1 coeur automatique si le combo
+        // actuel est au moins de 5 et si les vies ne sont pas déjà au maximum.
+        if (completedLevel > 0 &&
+            completedLevel % 10 == 0 &&
+            combo >= 5 &&
+            lives < MaxLives)
+        {
+            lives++;
+            displayedLives = lives;
+
+            ShowNotification(
+                "COEUR RÉCUPÉRÉ !",
+                new Color(1f,0.30f,0.36f)
+            );
+
+            AudioManager.Instance.Vibrate();
+        }
+
+        SaveProgress();
+        StartRound();
+    }
+
+    private IEnumerator RetryRound()
+    {
+        yield return new WaitForSeconds(0.85f);
+        StartRetryAttempt();
+    }
+
+    // Après un tir raté, on conserve exactement la même cible et le même
+    // niveau. Seul un nouveau carreau est préparé. Le fruit ne sera remplacé
+    // qu'après avoir été touché, lorsque NextRound() augmente le niveau.
+    private void StartRetryAttempt()
+    {
+        if (state == GameFlowState.GameOver)
+            return;
+
+        state = GameFlowState.Playing;
+        Time.timeScale = 1f;
+        canShoot = true;
+
+        charging = false;
+        charge01 = 0f;
+        shotDragStart = Vector2.zero;
+        shotPointerPosition = Vector2.zero;
+        shotStartAngle = 0f;
+        displayedLives = lives;
+
+        // La cible actuelle reste visible et conserve son fruit, sa position,
+        // son mouvement et le vent du niveau en cours.
+        if (fruit != null)
+            fruit.gameObject.SetActive(true);
+
+        SpawnArrow();
+    }
+
+    private void EvaluateAchievements()
+    {
+        UnlockAchievement(0, save.totalHits >= 1);
+        UnlockAchievement(1, save.totalHits >= 10);
+        UnlockAchievement(2, save.perfectHits >= 1);
+        UnlockAchievement(3, save.bestCombo >= 5);
+        UnlockAchievement(4, save.bestScore >= 1000);
+        UnlockAchievement(5, save.highestLevel >= 10);
+        UnlockAchievement(6, (save.unlockedBowsMask & 0b1111) == 0b1111);
+        UnlockAchievement(7, save.totalShots >= 100);
+    }
+
+    private void UnlockAchievement(int achievementIndex, bool condition)
+    {
+        if (!condition)
+            return;
+
+        int bit = 1 << achievementIndex;
+        save.achievementsMask |= bit;
+    }
+
+    private void ApplyCosmeticProgressionUnlocks()
+    {
+        // Version 3.1 :
+        // les objets cosmétiques sont maintenant achetés
+        // avec des pièces depuis la Collection.
+        // Le premier modèle de chaque catégorie reste gratuit.
+        save.unlockedBowsMask |= 1;
+        save.unlockedArrowsMask |= 1;
+        save.unlockedArcherSkinsMask |= 1;
+        save.unlockedEffectsMask |= 1;
+    }
+
+    private void FinalizeRunReward()
+    {
+        if (runRewardGranted)
+            return;
+
+        runRewardGranted = true;
+
+        int levelsReached =
+            Mathf.Max(
+                1,
+                level
+            );
+
+        finalRunCoins =
+            GetCoinsForDistance(
+                levelsReached
+            );
+
+        runWasNewScoreRecord =
+            score >
+            save.bestScore;
+
+        runWasNewLevelRecord =
+            levelsReached >
+            save.highestLevel;
+
+        if (runWasNewScoreRecord ||
+            runWasNewLevelRecord)
+        {
+            finalRunCoins += 15;
+        }
+
+        save.coins +=
+            finalRunCoins;
+
+        save.totalRunRewardCoinsV4 +=
+            finalRunCoins;
+
+        save.bestRunRewardCoinsV4 =
+            Mathf.Max(
+                save.bestRunRewardCoinsV4,
+                finalRunCoins
+            );
+    }
+
+    private int GetCoinsForDistance(
+        int levelsReached)
+    {
+        if (levelsReached >= 100)
+            return 200;
+
+        if (levelsReached >= 50)
+            return 90;
+
+        if (levelsReached >= 30)
+            return 50;
+
+        if (levelsReached >= 20)
+            return 30;
+
+        if (levelsReached >= 10)
+            return 12;
+
+        return Mathf.Max(
+            1,
+            levelsReached
+        );
+    }
+
+    private void SaveProgress()
+    {
+        if (score > save.bestScore)
+            save.bestScore = score;
+
+        if (level > save.highestLevel)
+            save.highestLevel = level;
+
+        // Les fruits ne sont plus des récompenses. Le masque historique des
+        // fruits est désormais utilisé par la collection d'effets V5.
+        ApplyCosmeticProgressionUnlocks();
+
+        if (CollectionManager.Instance != null)
+            CollectionManager.Instance.RefreshTargetUnlocks();
+
+        EvaluateAchievements();
+
+        // La sauvegarde centrale est écrite avant que GameManager ne demande
+        // aux récompenses et à la collection de relire les nouvelles valeurs.
+        CommitSharedSave();
+    }
+
+    private void TogglePause()
+    {
+        if (state == GameFlowState.GameOver)
+            return;
+
+        if (state == GameFlowState.Paused)
+        {
+            state = GameFlowState.Playing;
+            pauseSettingsOpen = false;
+            pauseQuitConfirmationOpen = false;
+            Time.timeScale = 1f;
+
+            ResetShotInput(
+                0.28f
+            );
+
+            if (UIManager.Instance != null)
+                UIManager.Instance.ShowHUD();
+        }
+        else
+        {
+            state = GameFlowState.Paused;
+            Time.timeScale = 0f;
+
+            ResetShotInput(
+                0.28f
+            );
+
+            if (UIManager.Instance != null)
+                UIManager.Instance.ShowPause();
+        }
+    }
+
+    private void Restart()
+    {
+        AcquireSharedSave();
+
+        Time.timeScale = 1f;
+        targetCameraSize = normalCameraSize;
+        pauseSettingsOpen = false;
+        pauseQuitConfirmationOpen = false;
+        slowMotionUntil = 0f;
+        StopAllCoroutines();
+
+        ClearGeneratedArrowsAndEffects();
+
+        score = 0;
+        lives = MaxLives;
+        level = 1;
+        combo = 0;
+        bestComboThisRun = 0;
+        roundCoins = 0;
+        finalRunCoins = 0;
+        runRewardGranted = false;
+        runWasNewScoreRecord = false;
+        runWasNewLevelRecord = false;
+        state = GameFlowState.Playing;
+        canShoot = true;
+
+        ResetShotInput(
+            0.30f
+        );
+
+        if (UIManager.Instance != null)
+            UIManager.Instance.ShowHUD();
+        notificationText = "";
+        notificationUntil = 0f;
+        roundSummaryVisible = false;
+        heartBreakUntil = 0f;
+        victimReactionUntil = 0f;
+        victimHitCount = 0;
+
+        StartRound();
+    }
+
+    private void ReturnToMenu()
+    {
+        SaveProgress();
+        Time.timeScale = 1f;
+        StopAllCoroutines();
+
+        pauseSettingsOpen = false;
+        pauseQuitConfirmationOpen = false;
+
+        ResetShotInput(
+            0.30f
+        );
+
+        enabled = false;
+        CleanupGeneratedScene();
+
+        if (UIManager.Instance != null)
+            UIManager.Instance.ResetToMainMenu();
+
+        MainMenuController menu =
+            FindFirstObjectByType<
+                MainMenuController
+            >();
+
+        if (menu == null)
+        {
+            GameObject host =
+                new GameObject(
+                    "MainMenuController"
+                );
+
+            menu =
+                host.AddComponent<
+                    MainMenuController
+                >();
+        }
+
+        menu.ForceShow();
+
+        Destroy(gameObject);
+    }
+
+    private void ClearResolvedArrows()
+    {
+        // Nettoyage principal du conteneur de tirs.
+        if (arrowContainer != null)
+        {
+            for (int i = arrowContainer.childCount - 1; i >= 0; i--)
+            {
+                GameObject arrowObject = arrowContainer.GetChild(i).gameObject;
+                if (arrowObject == null)
+                    continue;
+
+                arrowObject.SetActive(false);
+                Destroy(arrowObject);
+            }
+        }
+
+        // Sécurité supplémentaire : un carreau planté peut avoir été
+        // reparenté hors d'ArrowContainer. On efface donc tous les carreaux
+        // déjà lancés, sans toucher au carreau chargé du prochain tir.
+#if UNITY_2023_1_OR_NEWER
+        ArrowController[] arrows = FindObjectsByType<ArrowController>(FindObjectsSortMode.None);
+#else
+        ArrowController[] arrows = FindObjectsOfType<ArrowController>();
+#endif
+        foreach (ArrowController arrow in arrows)
+        {
+            if (arrow == null || arrow.gameObject == loadedArrow)
+                continue;
+
+            arrow.gameObject.SetActive(false);
+            Destroy(arrow.gameObject);
+        }
+    }
+
+    private void ClearGeneratedArrowsAndEffects()
+    {
+        if (loadedArrow != null)
+        {
+            loadedArrow.SetActive(false);
+            Destroy(loadedArrow);
+            loadedArrow = null;
+            loadedArrowBody = null;
+        }
+
+        if (arrowContainer != null)
+        {
+            for (int i = arrowContainer.childCount - 1; i >= 0; i--)
+            {
+                GameObject arrowObject = arrowContainer.GetChild(i).gameObject;
+                arrowObject.SetActive(false);
+                Destroy(arrowObject);
+            }
+        }
+
+        if (effectsRoot != null)
+        {
+            for (int i = effectsRoot.childCount - 1; i >= 0; i--)
+                Destroy(effectsRoot.GetChild(i).gameObject);
+        }
+
+        SetTrajectoryVisible(false);
+    }
+
+    private void CleanupGeneratedScene()
+    {
+        if (generatedSceneCleaned)
+            return;
+
+        generatedSceneCleaned = true;
+
+        StopWeatherLoop();
+        StopAllCoroutines();
+
+        if (loadedArrow != null)
+            Destroy(loadedArrow);
+
+        if (cam != null)
+            Destroy(cam.gameObject);
+
+        if (world != null)
+            Destroy(world.gameObject);
+
+        cam = null;
+        world = null;
+        loadedArrow = null;
+        loadedArrowBody = null;
+        arrowContainer = null;
+        effectsRoot = null;
+        targetRoot = null;
+        fruit = null;
+        victim = null;
+        bowPivot = null;
+        arrowSpawn = null;
+
+        trajectoryDots.Clear();
+    }
+
+    private void OnGUI()
+    {
+        if (!IsGameplayInterfaceActive())
+            return;
+
+        EnsureStyles();
+
+        // Seuls le tutoriel et le résumé de manche restent provisoirement
+        // en IMGUI. HUD, Pause, confirmation et Game Over sont exclusivement
+        // affichés par HUDController sur un Canvas Unity.
+
+        if (tutorialVisible)
+            DrawTutorial();
+
+        if (roundSummaryVisible)
+            DrawRoundSummary();
+
+        // Pause et Game Over sont désormais affichés par le Canvas HUD.
+    }
+
+    private Rect GetSafeScreenRect()
+    {
+        Rect safe = Screen.safeArea;
+
+        if (safe.width <= 0f || safe.height <= 0f)
+            return new Rect(0f,0f,Screen.width,Screen.height);
+
+        return new Rect(
+            safe.x,
+            Screen.height - safe.yMax,
+            safe.width,
+            safe.height
+        );
+    }
+
+    private Rect GetTutorialButtonRect()
+    {
+        Rect safe = GetSafeScreenRect();
+        float width = Mathf.Min(safe.width * 0.34f,520f);
+        float height = safe.height * 0.10f;
+
+        return new Rect(
+            safe.x + (safe.width - width) * 0.5f,
+            safe.y + safe.height * 0.72f,
+            width,
+            height
+        );
+    }
+
+    private void DrawTutorial()
+    {
+        GUI.color = new Color(0f,0f,0f,0.70f);
+        GUI.DrawTexture(
+            new Rect(0f,0f,Screen.width,Screen.height),
+            Texture2D.whiteTexture
+        );
+        GUI.color = Color.white;
+
+        Rect safe = GetSafeScreenRect();
+        float width = Mathf.Min(safe.width * 0.62f,900f);
+        float height = safe.height * 0.54f;
+
+        Rect panelRect = new Rect(
+            safe.x + (safe.width - width) * 0.5f,
+            safe.y + safe.height * 0.14f,
+            width,
+            height
+        );
+
+        DrawPanel(panelRect);
+
+        RetroGUI.Label(
+            new Rect(
+                panelRect.x,
+                panelRect.y + height * 0.06f,
+                width,
+                height * 0.16f
+            ),
+            "COMMENT JOUER",
+            titleStyle
+        );
+
+        GUIStyle tutorialStyle = new GUIStyle(centerStyle);
+        tutorialStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.032f);
+        tutorialStyle.alignment = TextAnchor.MiddleCenter;
+
+        string tutorialText =
+            "1. MAINTIENS POUR CHARGER\n\n" +
+            "2. DÉPLACE TON DOIGT POUR VISER\n\n" +
+            "3. RELÂCHE POUR TIRER\n\n" +
+            "TOUCHE LE FRUIT, PAS LE PERSONNAGE !";
+
+        RetroGUI.Label(
+            new Rect(
+                panelRect.x + width * 0.08f,
+                panelRect.y + height * 0.24f,
+                width * 0.84f,
+                height * 0.44f
+            ),
+            tutorialText,
+            tutorialStyle
+        );
+
+        DrawButton(GetTutorialButtonRect(),"COMMENCER");
+    }
+
+    private void ShowRoundSummary()
+    {
+        canShoot = false;
+        charging = false;
+        SetTrajectoryVisible(false);
+
+        roundSummaryVisible = true;
+        roundSummaryLevel = level - 1;
+        roundSummaryReward = 0;
+
+        save.levelsCompletedV4++;
+
+        heartRestoredAtCheckpoint = lives < MaxLives;
+
+        if (heartRestoredAtCheckpoint)
+        {
+            lives = Mathf.Min(MaxLives,lives + 1);
+            displayedLives = lives;
+            save.heartsRecoveredV4++;
+        }
+
+        // Récompenses de palier conservées sans étoiles ni boss.
+        if (save.levelsCompletedV4 % 4 == 0)
+        {
+            ChestSystem.AddChest(
+                save,
+                ChestRarity.Bronze,
+                1
+            );
+        }
+
+        if (save.levelsCompletedV4 % 2 == 0)
+        {
+            ChestSystem.AddKey(
+                save,
+                ChestRarity.Bronze,
+                1
+            );
+        }
+
+        chestRewardVisible = false;
+        chestCoinReward = 0;
+
+        SaveProgress();
+    }
+
+    private Rect GetRoundSummaryContinueRect()
+    {
+        Rect safe =
+            GetSafeScreenRect();
+
+        float width =
+            Mathf.Min(
+                safe.width * 0.30f,
+                520f
+            );
+
+        float height =
+            safe.height * 0.095f;
+
+        return new Rect(
+            safe.x +
+            (safe.width - width) * 0.5f,
+            safe.y +
+            safe.height * 0.825f,
+            width,
+            height
+        );
+    }
+
+    private void DrawRetroPauseOverlay()
+    {
+        // Stub de compatibilité.
+        // L'ancien écran Pause n'est plus dessiné.
+    }
+
+    private void DrawRetroPausePanel(
+        Rect rect)
+    {
+        // Stub de compatibilité.
+        // Le panneau Pause est désormais un Canvas Unity.
+    }
+
+    private void DrawRetroPauseButton(
+        Rect rect,
+        string label,
+        Texture2D icon,
+        bool destructive,
+        bool blue = false)
+    {
+        // Cette fonction reste utilisée par le résumé de manche.
+        // Elle dessine uniquement le bouton demandé, sans restaurer
+        // l'ancien menu Pause complet.
+        Texture2D background =
+            destructive
+            ? retroButtonRed
+            : retroButtonBlue;
+
+        if (background != null)
+        {
+            GUI.DrawTexture(
+                rect,
+                background,
+                ScaleMode.StretchToFill
+            );
+        }
+        else
+        {
+            GUI.Box(
+                rect,
+                GUIContent.none,
+                buttonStyle
+            );
+        }
+
+        float padding =
+            rect.height * 0.14f;
+
+        if (icon != null)
+        {
+            float iconSize =
+                rect.height * 0.58f;
+
+            GUI.DrawTexture(
+                new Rect(
+                    rect.x + padding,
+                    rect.y +
+                    (rect.height - iconSize) *
+                    0.5f,
+                    iconSize,
+                    iconSize
+                ),
+                icon,
+                ScaleMode.ScaleToFit
+            );
+        }
+
+        GUIStyle labelStyle =
+            new GUIStyle(
+                buttonStyle
+            );
+
+        labelStyle.alignment =
+            TextAnchor.MiddleCenter;
+
+        labelStyle.fontSize =
+            Mathf.Clamp(
+                Mathf.RoundToInt(
+                    rect.height * 0.28f
+                ),
+                18,
+                34
+            );
+
+        labelStyle.fontStyle =
+            FontStyle.Bold;
+
+        labelStyle.normal.textColor =
+            Color.white;
+
+        Rect labelRect =
+            rect;
+
+        if (icon != null)
+        {
+            labelRect.x +=
+                rect.height * 0.36f;
+
+            labelRect.width -=
+                rect.height * 0.36f;
+        }
+
+        RetroGUI.Label(
+            labelRect,
+            label,
+            labelStyle
+        );
+    }
+
+    private void DrawRoundSummary()
+    {
+        DrawRetroPauseOverlay();
+
+        Rect safe =
+            GetSafeScreenRect();
+
+        float width =
+            Mathf.Min(
+                safe.width * 0.90f,
+                1380f
+            );
+
+        float height =
+            safe.height * 0.88f;
+
+        Rect panelRect =
+            new Rect(
+                safe.x +
+                (safe.width - width) * 0.5f,
+                safe.y +
+                (safe.height - height) * 0.5f,
+                width,
+                height
+            );
+
+        DrawRetroPausePanel(
+            panelRect
+        );
+
+        Rect titleRect =
+            new Rect(
+                panelRect.x +
+                panelRect.width * 0.17f,
+                panelRect.y +
+                panelRect.height * 0.025f,
+                panelRect.width * 0.66f,
+                panelRect.height * 0.14f
+            );
+
+        GUI.DrawTexture(
+            titleRect,
+            retroTitleRibbon != null
+                ? retroTitleRibbon
+                : panel,
+            ScaleMode.StretchToFill
+        );
+
+        GUIStyle checkpointTitle =
+            new GUIStyle(titleStyle);
+
+        checkpointTitle.fontSize =
+            Mathf.RoundToInt(
+                Screen.height * 0.060f
+            );
+
+        checkpointTitle.normal.textColor =
+            new Color(
+                1f,
+                0.78f,
+                0.18f
+            );
+
+        RetroGUI.Label(
+            titleRect,
+            "PALIER  " +
+            roundSummaryLevel,
+            checkpointTitle
+        );
+
+        GUIStyle congratulationsStyle =
+            new GUIStyle(centerStyle);
+
+        congratulationsStyle.fontSize =
+            Mathf.RoundToInt(
+                Screen.height * 0.030f
+            );
+
+        congratulationsStyle.normal.textColor =
+            Color.white;
+
+        RetroGUI.Label(
+            new Rect(
+                panelRect.x +
+                panelRect.width * 0.12f,
+                panelRect.y +
+                panelRect.height * 0.165f,
+                panelRect.width * 0.76f,
+                panelRect.height * 0.09f
+            ),
+            "FÉLICITATIONS !  TU AS ATTEINT LE PALIER " +
+            roundSummaryLevel +
+            " !",
+            congratulationsStyle
+        );
+
+        GUIStyle sectionStyle =
+            new GUIStyle(centerStyle);
+
+        sectionStyle.fontSize =
+            Mathf.RoundToInt(
+                Screen.height * 0.026f
+            );
+
+        sectionStyle.normal.textColor =
+            new Color(
+                1f,
+                0.72f,
+                0.16f
+            );
+
+        RetroGUI.Label(
+            new Rect(
+                panelRect.x +
+                panelRect.width * 0.17f,
+                panelRect.y +
+                panelRect.height * 0.245f,
+                panelRect.width * 0.66f,
+                panelRect.height * 0.07f
+            ),
+            "RÉCOMPENSES DU PALIER",
+            sectionStyle
+        );
+
+        float cardsY =
+            panelRect.y +
+            panelRect.height * 0.315f;
+
+        float cardsHeight =
+            panelRect.height * 0.365f;
+
+        float cardGap =
+            panelRect.width * 0.025f;
+
+        float cardWidth =
+            (
+                panelRect.width * 0.78f -
+                cardGap * 2f
+            ) /
+            3f;
+
+        float cardsStartX =
+            panelRect.x +
+            panelRect.width * 0.11f;
+
+        Rect coinsCard =
+            new Rect(
+                cardsStartX,
+                cardsY,
+                cardWidth,
+                cardsHeight
+            );
+
+        Rect livesCard =
+            new Rect(
+                cardsStartX +
+                cardWidth +
+                cardGap,
+                cardsY,
+                cardWidth,
+                cardsHeight
+            );
+
+        Rect bonusCard =
+            new Rect(
+                cardsStartX +
+                (cardWidth + cardGap) * 2f,
+                cardsY,
+                cardWidth,
+                cardsHeight
+            );
+
+        DrawCheckpointRewardCard(
+            coinsCard,
+            "PIÈCES",
+            "●",
+            "+" +
+            roundSummaryReward,
+            new Color(
+                1f,
+                0.78f,
+                0.18f
+            ),
+            true
+        );
+
+        DrawCheckpointRewardCard(
+            livesCard,
+            "VIES",
+            "♥",
+            heartRestoredAtCheckpoint
+                ? "+1 COEUR"
+                : "DÉJÀ AU MAXIMUM",
+            heartRestoredAtCheckpoint
+                ? new Color(
+                    1f,
+                    0.25f,
+                    0.28f
+                )
+                : new Color(
+                    0.78f,
+                    0.78f,
+                    0.78f
+                ),
+            false
+        );
+
+        string bonusText =
+            chestRewardVisible
+            ? "+" +
+              chestCoinReward +
+              " PIÈCES"
+            : "AUCUN BONUS";
+
+        DrawCheckpointRewardCard(
+            bonusCard,
+            "BONUS",
+            "◆",
+            bonusText,
+            chestRewardVisible
+                ? new Color(
+                    1f,
+                    0.62f,
+                    0.18f
+                )
+                : new Color(
+                    0.58f,
+                    0.58f,
+                    0.58f
+                ),
+            false
+        );
+
+        if (chestRewardVisible &&
+            chestSprite != null)
+        {
+            Rect chestIconRect =
+                new Rect(
+                    bonusCard.x +
+                    bonusCard.width * 0.29f,
+                    bonusCard.y +
+                    bonusCard.height * 0.24f,
+                    bonusCard.width * 0.42f,
+                    bonusCard.height * 0.38f
+                );
+
+            GUI.DrawTexture(
+                chestIconRect,
+                chestSprite.texture,
+                ScaleMode.ScaleToFit,
+                true
+            );
+        }
+
+        RetroGUI.Label(
+            new Rect(
+                panelRect.x +
+                panelRect.width * 0.17f,
+                panelRect.y +
+                panelRect.height * 0.700f,
+                panelRect.width * 0.66f,
+                panelRect.height * 0.065f
+            ),
+            "PROGRESSION",
+            sectionStyle
+        );
+
+        Rect progressionRect =
+            new Rect(
+                panelRect.x +
+                panelRect.width * 0.11f,
+                panelRect.y +
+                panelRect.height * 0.755f,
+                panelRect.width * 0.78f,
+                panelRect.height * 0.075f
+            );
+
+        GUI.DrawTexture(
+            progressionRect,
+            retroCard != null
+                ? retroCard
+                : panel,
+            ScaleMode.StretchToFill
+        );
+
+        Rect fillBackground =
+            new Rect(
+                progressionRect.x +
+                progressionRect.width * 0.26f,
+                progressionRect.y +
+                progressionRect.height * 0.28f,
+                progressionRect.width * 0.58f,
+                progressionRect.height * 0.44f
+            );
+
+        GUI.color =
+            new Color(
+                0.04f,
+                0.08f,
+                0.05f,
+                1f
+            );
+
+        GUI.DrawTexture(
+            fillBackground,
+            Texture2D.whiteTexture
+        );
+
+        GUI.color =
+            new Color(
+                0.18f,
+                0.62f,
+                0.12f,
+                1f
+            );
+
+        GUI.DrawTexture(
+            new Rect(
+                fillBackground.x,
+                fillBackground.y,
+                fillBackground.width,
+                fillBackground.height
+            ),
+            Texture2D.whiteTexture
+        );
+
+        GUI.color =
+            Color.white;
+
+        GUIStyle progressStyle =
+            new GUIStyle(centerStyle);
+
+        progressStyle.fontSize =
+            Mathf.RoundToInt(
+                Screen.height * 0.020f
+            );
+
+        progressStyle.normal.textColor =
+            Color.white;
+
+        RetroGUI.Label(
+            new Rect(
+                progressionRect.x +
+                progressionRect.width * 0.025f,
+                progressionRect.y,
+                progressionRect.width * 0.23f,
+                progressionRect.height
+            ),
+            "PALIER " +
+            roundSummaryLevel +
+            " TERMINÉ",
+            progressStyle
+        );
+
+        RetroGUI.Label(
+            fillBackground,
+            roundSummaryLevel +
+            " / " +
+            roundSummaryLevel,
+            progressStyle
+        );
+
+        DrawRetroPauseButton(
+            GetRoundSummaryContinueRect(),
+            "CONTINUER",
+            pauseIconResume,
+            false,
+            true
+        );
+    }
+
+    private void DrawCheckpointRewardCard(
+        Rect cardRect,
+        string title,
+        string icon,
+        string value,
+        Color accentColor,
+        bool largeIcon)
+    {
+        GUI.DrawTexture(
+            cardRect,
+            retroCard != null
+                ? retroCard
+                : panel,
+            ScaleMode.StretchToFill
+        );
+
+        GUIStyle cardTitle =
+            new GUIStyle(centerStyle);
+
+        cardTitle.fontSize =
+            Mathf.RoundToInt(
+                Screen.height * 0.025f
+            );
+
+        cardTitle.normal.textColor =
+            Color.white;
+
+        RetroGUI.Label(
+            new Rect(
+                cardRect.x,
+                cardRect.y +
+                cardRect.height * 0.045f,
+                cardRect.width,
+                cardRect.height * 0.15f
+            ),
+            title,
+            cardTitle
+        );
+
+        GUIStyle iconStyle =
+            new GUIStyle(centerStyle);
+
+        iconStyle.fontSize =
+            Mathf.RoundToInt(
+                Screen.height *
+                (
+                    largeIcon
+                    ? 0.080f
+                    : 0.070f
+                )
+            );
+
+        iconStyle.normal.textColor =
+            accentColor;
+
+        RetroGUI.Label(
+            new Rect(
+                cardRect.x,
+                cardRect.y +
+                cardRect.height * 0.20f,
+                cardRect.width,
+                cardRect.height * 0.42f
+            ),
+            icon,
+            iconStyle
+        );
+
+        GUIStyle valueStyle =
+            new GUIStyle(centerStyle);
+
+        valueStyle.fontSize =
+            Mathf.RoundToInt(
+                Screen.height * 0.027f
+            );
+
+        valueStyle.normal.textColor =
+            accentColor;
+
+        RetroGUI.Label(
+            new Rect(
+                cardRect.x +
+                cardRect.width * 0.08f,
+                cardRect.y +
+                cardRect.height * 0.68f,
+                cardRect.width * 0.84f,
+                cardRect.height * 0.22f
+            ),
+            value,
+            valueStyle
+        );
+    }
+
+    private void SetRetroTextureFilter(Texture2D texture)
+    {
+        if (texture == null)
+            return;
+
+        texture.filterMode = FilterMode.Point;
+        texture.wrapMode = TextureWrapMode.Clamp;
+        texture.anisoLevel = 0;
+    }
+
+    private void DrawPanel(Rect rect)
+    {
+        Texture2D texture =
+            hudPanel != null && rect.height < Screen.height * 0.16f
+            ? hudPanel
+            : panel;
+
+        GUI.DrawTexture(rect,texture,ScaleMode.StretchToFill);
+    }
+
+    private void DrawButton(Rect rect,string label)
+    {
+        GUI.DrawTexture(rect,button,ScaleMode.StretchToFill);
+        RetroGUI.Label(rect,label,buttonStyle);
+    }
+
+    private void EnsureStyles()
+    {
+        if (hudStyle != null)
+            return;
+
+        RetroGUI.EnsureInitialized();
+
+        hudStyle =
+            RetroGUI.CreateStyle(
+                Mathf.RoundToInt(
+                    Screen.height * 0.034f
+                ),
+                TextAnchor.MiddleLeft,
+                Color.white
+            );
+
+        centerStyle =
+            RetroGUI.CreateStyle(
+                Mathf.RoundToInt(
+                    Screen.height * 0.032f
+                ),
+                TextAnchor.MiddleCenter,
+                Color.white
+            );
+
+        titleStyle =
+            RetroGUI.CreateStyle(
+                Mathf.RoundToInt(
+                    Screen.height * 0.066f
+                ),
+                TextAnchor.MiddleCenter,
+                new Color(
+                    1f,
+                    0.76f,
+                    0.18f
+                )
+            );
+
+        buttonStyle =
+            RetroGUI.CreateStyle(
+                Mathf.RoundToInt(
+                    Screen.height * 0.035f
+                ),
+                TextAnchor.MiddleCenter,
+                new Color(
+                    0.96f,
+                    0.95f,
+                    0.85f
+                )
+            );
+
+        notificationStyle =
+            RetroGUI.CreateStyle(
+                Mathf.RoundToInt(
+                    Screen.height * 0.048f
+                ),
+                TextAnchor.MiddleCenter,
+                Color.white
+            );
+    }
+
+    private Vector2 PointerPosition()
+    {
+        if (Input.touchCount > 0)
+        {
+            return Input.GetTouch(0).position;
+        }
+
+        return Input.mousePosition;
+    }
+
+    private bool PointerDownThisFrame()
+    {
+        return
+            Input.GetMouseButtonDown(0) ||
+            (
+                Input.touchCount > 0 &&
+                Input.GetTouch(0).phase ==
+                TouchPhase.Began
+            );
+    }
+
+    private bool PointerHeld()
+    {
+        if (Input.touchCount > 0)
+        {
+            TouchPhase phase =
+                Input.GetTouch(0).phase;
+
+            return
+                phase == TouchPhase.Began ||
+                phase == TouchPhase.Moved ||
+                phase == TouchPhase.Stationary;
+        }
+
+        return Input.GetMouseButton(0);
+    }
+
+    private bool PointerUpThisFrame()
+    {
+        return Input.GetMouseButtonUp(0) ||
+               (Input.touchCount > 0 &&
+               (Input.GetTouch(0).phase == TouchPhase.Ended ||
+                Input.GetTouch(0).phase == TouchPhase.Canceled));
+    }
+
+    private GameObject CreateSprite(
+        string name,
+        Sprite sprite,
+        Transform parent,
+        Vector3 localPosition,
+        Vector3 scale,
+        int sortingOrder)
+    {
+        GameObject gameObject = new GameObject(name);
+        gameObject.transform.SetParent(parent);
+        gameObject.transform.localPosition = localPosition;
+        gameObject.transform.localRotation = Quaternion.identity;
+        gameObject.transform.localScale = scale;
+
+        SpriteRenderer renderer = gameObject.AddComponent<SpriteRenderer>();
+        renderer.sprite = sprite;
+        renderer.sortingOrder = sortingOrder;
+
+        return gameObject;
+    }
+
+    private Sprite CreateSolidSprite(
+        int width,
+        int height,
+        Color color,
+        float pixelsPerUnit)
+    {
+        Texture2D texture =
+            new Texture2D(width,height,TextureFormat.RGBA32,false);
+
+        Color[] pixels = new Color[width * height];
+        for (int i = 0; i < pixels.Length; i++)
+            pixels[i] = color;
+
+        texture.SetPixels(pixels);
+        texture.Apply();
+        texture.filterMode = FilterMode.Point;
+
+        return Sprite.Create(
+            texture,
+            new Rect(0,0,width,height),
+            new Vector2(.5f,.5f),
+            pixelsPerUnit
+        );
+    }
+
+    private Texture2D MakeTexture(Color color)
+    {
+        Texture2D texture = new Texture2D(1,1);
+        texture.SetPixel(0,0,color);
+        texture.Apply();
+        return texture;
+    }
+    private void OnDisable()
+    {
+        if (Instance != this)
+            return;
+
+        charging = false;
+        charge01 = 0f;
+        pointerWasDown = false;
+        Time.timeScale = 1f;
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            CleanupGeneratedScene();
+            Instance = null;
+        }
+
+        Time.timeScale = 1f;
+    }
+
+}

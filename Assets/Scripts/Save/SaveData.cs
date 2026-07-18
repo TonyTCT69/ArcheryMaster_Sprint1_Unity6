@@ -1,0 +1,255 @@
+[System.Serializable]
+public sealed class SaveData
+{
+    // Save System V2 — versionnement et diagnostic.
+    public int saveSchemaVersion = 2;
+    public string lastSavedUtc = "";
+
+    public int bestScore = 0;
+    public int highestLevel = 1;
+    public int bestCombo = 0;
+    public int coins = 0;
+    public bool musicEnabled = true;
+    public bool soundEnabled = true;
+    public bool vibrationEnabled = true;
+    public bool screenShakeEnabled = true;
+    public int selectedBow = 0;
+    public int unlockedBowsMask = 1;
+
+    public int totalGames = 0;
+    public int totalShots = 0;
+    public int totalHits = 0;
+    public int totalMisses = 0;
+    public int perfectHits = 0;
+    public int achievementsMask = 0;
+    public bool weatherEffectsEnabled = true;
+
+    public string dailyQuestDate = "";
+    public int dailyGames = 0;
+    public int dailyHits = 0;
+    public int dailyPerfectHits = 0;
+    public int dailyBestCombo = 0;
+    public int dailyClaimedMask = 0;
+
+    public bool tutorialCompleted = false;
+
+    public int totalStars = 0;
+    public int completedRounds = 0;
+    public int qualityLevel = 2;
+    public int selectedWorld = 0;
+    public int unlockedWorldsMask = 1;
+
+    public int playerXp = 0;
+    public int playerRank = 1;
+    public int chestsOpened = 0;
+
+    public string lastLoginRewardDate = "";
+    public int loginStreak = 0;
+    public int loginRewardsClaimed = 0;
+
+    public int bossesDefeated = 0;
+    public int bestBossLevel = 0;
+
+    public int selectedArcherSkin = 0;
+    public int unlockedArcherSkinsMask = 3;
+
+    // Progression visuelle des deux héros (1 à 5).
+    public int rowanEvolutionLevel = 1;
+    public int lyraEvolutionLevel = 1;
+
+    public int selectedArrow = 0;
+    public int unlockedArrowsMask = 1;
+
+    // Effets de carreau — données dédiées.
+    public int selectedEffect = 0;
+    public int unlockedEffectsMask = 1;
+    public int effectDataMigrationVersion = 0;
+
+    // Anciens champs conservés uniquement pour la migration des sauvegardes
+    // créées avant la séparation Effets / Fruits.
+    public int selectedFruit = 0;
+    public int unlockedFruitsMask = 1;
+
+    // Correctif 33 - Collection V2 des cibles.
+    // 0 = Mixte, 1 = Fruits, 2 = Légumes.
+    public int selectedTargetMode = 0;
+    public int selectedTarget = 0;
+    // Les quatre premiers fruits sont disponibles au démarrage.
+    public int unlockedTargetsMask = 15;
+
+    public int economyVersion = 0;
+
+    // V4 Sprint 8 — cosmetic reward progression.
+    public int cosmeticProgressionRewardsMask = 0;
+    public int cosmeticMissionRewardsMask = 0;
+    public string cosmeticAchievementRewardsMask = "0";
+    public string pendingCosmeticRewards = "";
+    public int cosmeticDuplicateCompensationTotal = 0;
+    public int totalRunRewardCoinsV4 = 0;
+    public int bestRunRewardCoinsV4 = 0;
+    public int simplifiedProgressionVersion = 11;
+
+    public int powerUpgradeLevel = 0;
+    public int stabilityUpgradeLevel = 0;
+    public int fortuneUpgradeLevel = 0;
+
+    public string missionsDailyDate = "";
+    public string missionsWeeklyKey = "";
+    public int missionsDailyFruits = 0;
+    public int missionsDailyPerfects = 0;
+    public int missionsDailyBosses = 0;
+    public int missionsDailyGames = 0;
+    public int missionsDailyClaimedMask = 0;
+    public int missionsWeeklyFruits = 0;
+    public int missionsWeeklyPerfects = 0;
+    public int missionsWeeklyBosses = 0;
+    public int missionsWeeklyGames = 0;
+    public int missionsWeeklyClaimedMask = 0;
+    public int missionsCompletedTotal = 0;
+
+    public string achievementsClaimedV2 = "0";
+    public int achievementsRewardsClaimed = 0;
+
+    public int bronzeChests = 1;
+    public int silverChests = 0;
+    public int goldChests = 0;
+    public int legendaryChests = 0;
+
+    public int bronzeKeys = 1;
+    public int silverKeys = 0;
+    public int goldKeys = 0;
+    public int legendaryKeys = 0;
+
+    public int totalChestsOpenedV2 = 0;
+    public int bestChestRarity = 0;
+
+    public int duelTrophiesV2 = 0;
+    public int duelWinsV2 = 0;
+    public int duelLossesV2 = 0;
+    public int duelMatchesV2 = 0;
+    public int duelBestWinStreakV2 = 0;
+    public int duelCurrentWinStreakV2 = 0;
+    public int duelDamageDealtV2 = 0;
+    // V4 progression
+    public int levelsCompletedV4 = 0;
+    public int heartsRecoveredV4 = 0;
+    public bool v4MigrationApplied = false;
+
+    public void SanitizeForV4()
+    {
+        // Legacy systems removed from gameplay/UI in V4.
+        totalStars = 0;
+        completedRounds = 0;
+        selectedWorld = 0;
+        unlockedWorldsMask = 1;
+        bossesDefeated = 0;
+        bestBossLevel = 0;
+        missionsDailyBosses = 0;
+        missionsWeeklyBosses = 0;
+        duelTrophiesV2 = 0;
+        duelWinsV2 = 0;
+        duelLossesV2 = 0;
+        duelMatchesV2 = 0;
+        duelBestWinStreakV2 = 0;
+        duelCurrentWinStreakV2 = 0;
+        duelDamageDealtV2 = 0;
+
+        unlockedBowsMask |= 1;
+        unlockedArrowsMask |= 1;
+        // Rowan et Lyra sont tous les deux disponibles dès le départ.
+        unlockedArcherSkinsMask |= 3;
+        // Migration 1 : anciennes données "fruit" utilisées comme effets.
+        if (effectDataMigrationVersion < 1)
+        {
+            unlockedEffectsMask |= unlockedFruitsMask;
+            if (selectedEffect == 0 && selectedFruit > 0)
+                selectedEffect = selectedFruit;
+
+            effectDataMigrationVersion = 1;
+        }
+
+        // Migration 2 : ancien catalogue de 4 effets vers les 4 effets définitifs.
+        // Ancien ordre :
+        // 0 Étincelle, 1 Braise, 2 Givre, 3 Émeraude, 4 Foudre, 5 Dragon.
+        // Nouvel ordre :
+        // 0 Étincelle, 1 Glace, 2 Poison, 3 Feu.
+        if (effectDataMigrationVersion < 2)
+        {
+            int oldMask = unlockedEffectsMask;
+            int newMask = 1; // Étincelle toujours disponible.
+
+            if ((oldMask & (1 << 2)) != 0)
+                newMask |= 1 << 1; // Givre -> Glace.
+
+            if ((oldMask & (1 << 3)) != 0)
+                newMask |= 1 << 2; // Émeraude -> Poison.
+
+            if ((oldMask & ((1 << 1) | (1 << 5))) != 0)
+                newMask |= 1 << 3; // Braise ou Dragon -> Feu.
+
+            // Foudre est fusionnée avec Étincelle.
+            if ((oldMask & (1 << 4)) != 0)
+                newMask |= 1 << 0;
+
+            switch (selectedEffect)
+            {
+                case 1:
+                case 5:
+                    selectedEffect = 3;
+                    break;
+
+                case 2:
+                    selectedEffect = 1;
+                    break;
+
+                case 3:
+                    selectedEffect = 2;
+                    break;
+
+                case 4:
+                    selectedEffect = 0;
+                    break;
+
+                default:
+                    selectedEffect = 0;
+                    break;
+            }
+
+            unlockedEffectsMask = newMask;
+            effectDataMigrationVersion = 2;
+        }
+
+        unlockedEffectsMask &= 0x0F;
+        unlockedEffectsMask |= 1;
+        selectedEffect = UnityEngine.Mathf.Clamp(selectedEffect,0,3);
+
+        // Miroir de compatibilité. Le jeu n'utilise plus ces champs.
+        unlockedFruitsMask = unlockedEffectsMask;
+        selectedFruit = selectedEffect;
+
+        selectedTargetMode = UnityEngine.Mathf.Clamp(selectedTargetMode,0,2);
+        selectedTarget = UnityEngine.Mathf.Clamp(selectedTarget,0,17);
+        unlockedTargetsMask |= 0x0F;
+
+        selectedBow = UnityEngine.Mathf.Clamp(selectedBow,0,3);
+        selectedArrow = UnityEngine.Mathf.Clamp(selectedArrow,0,3);
+        selectedArcherSkin = UnityEngine.Mathf.Clamp(selectedArcherSkin,0,1);
+        rowanEvolutionLevel = UnityEngine.Mathf.Clamp(rowanEvolutionLevel,1,5);
+        lyraEvolutionLevel = UnityEngine.Mathf.Clamp(lyraEvolutionLevel,1,5);
+        selectedEffect = UnityEngine.Mathf.Clamp(selectedEffect,0,3);
+        selectedFruit = selectedEffect;
+
+        if (pendingCosmeticRewards == null)
+            pendingCosmeticRewards = "";
+
+        if (string.IsNullOrEmpty(
+                cosmeticAchievementRewardsMask))
+        {
+            cosmeticAchievementRewardsMask = "0";
+        }
+
+        economyVersion = 8;
+        v4MigrationApplied = true;
+    }
+
+}
