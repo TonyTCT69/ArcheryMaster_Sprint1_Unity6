@@ -71,7 +71,8 @@ public sealed class MainMenuController : MonoBehaviour
             HandlePlay,
             HandleProfile,
             HandleOpenCollection,
-            HandleSettings
+            HandleSettings,
+            HandleQuit
         );
     }
 
@@ -242,6 +243,25 @@ public sealed class MainMenuController : MonoBehaviour
 #else
         Application.Quit();
 #endif
+    }
+
+    private void HandleQuit()
+    {
+        if (transitionRunning ||
+            Time.unscaledTime < inputBlockedUntil ||
+            (quitDialog != null && quitDialog.IsOpen) ||
+            (profileMenu != null && profileMenu.IsOpen))
+        {
+            return;
+        }
+
+        PlayClick();
+
+        if (quitDialog != null)
+        {
+            quitDialog.Open();
+            inputBlockedUntil = Time.unscaledTime + 0.20f;
+        }
     }
 
     private void HandlePlay()

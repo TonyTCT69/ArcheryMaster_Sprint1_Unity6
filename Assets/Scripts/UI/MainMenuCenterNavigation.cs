@@ -3,7 +3,7 @@ using UnityEngine.Events;
 using UnityEngine.UI;
 
 /// <summary>
-/// Builds the approved four-button navigation column.
+/// Builds the approved five-button navigation column.
 /// </summary>
 public sealed class MainMenuCenterNavigation : MonoBehaviour
 {
@@ -17,7 +17,8 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         UnityAction onPlay,
         UnityAction onCharacters,
         UnityAction onCollection,
-        UnityAction onSettings)
+        UnityAction onSettings,
+        UnityAction onQuit)
     {
         view = menuView;
 
@@ -33,6 +34,7 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         CreateNavigationButton("CharactersButton", "PERSONNAGES", onCharacters);
         CreateNavigationButton("CollectionButton", "COLLECTION", onCollection);
         CreateNavigationButton("SettingsButton", "PARAMÈTRES", onSettings);
+        CreateNavigationButton("QuitButton", "QUITTER", onQuit);
         UpdateResponsiveLayout(true);
     }
 
@@ -151,7 +153,7 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         float width = aspect >= 2f ? 600f : aspect <= 1.7f ? 520f : 560f;
         float height = aspect >= 2f ? 108f : 116f;
         float spacing = aspect >= 2f ? 12f : 14f;
-        float columnHeight = height * 4f + spacing * 3f;
+        float columnHeight = height * 5f + spacing * 4f;
 
         columnRect.sizeDelta = new Vector2(width, columnHeight);
         columnRect.anchoredPosition = new Vector2(0f, -105f);

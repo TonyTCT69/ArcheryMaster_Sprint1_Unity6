@@ -37,7 +37,18 @@ public sealed class MainMenuView : MonoBehaviour
     private int displayedCoins = -1;
     private int displayedXp = -1;
     private int displayedRank = -1;
-    private float nextToolbarRefresh;
+    private GameManager subscribedGameManager;
+
+    private void OnEnable()
+    {
+        SubscribeToSaveChanges();
+        RefreshToolbar();
+    }
+
+    private void OnDisable()
+    {
+        UnsubscribeFromSaveChanges();
+    }
 
     public void Build()
     {
@@ -78,26 +89,8 @@ public sealed class MainMenuView : MonoBehaviour
 
         UpdateSafeArea();
         UpdateResponsiveLayout();
-        RefreshToolbar(true);
-    }
-
-    private void Update()
-    {
-        if (Root == null ||
-            !Root.activeSelf)
-        {
-            return;
-        }
-
-        if (Time.unscaledTime >=
-            nextToolbarRefresh)
-        {
-            nextToolbarRefresh =
-                Time.unscaledTime +
-                0.25f;
-
-            RefreshToolbar(false);
-        }
+        SubscribeToSaveChanges();
+        RefreshToolbar();
     }
 
     public void SetVisible(bool visible)
@@ -131,7 +124,7 @@ public sealed class MainMenuView : MonoBehaviour
 
         UpdateSafeArea();
         UpdateResponsiveLayout();
-        RefreshToolbar(true);
+        RefreshToolbar();
     }
 
     public void ShowLoading(bool visible)
@@ -403,8 +396,12 @@ public sealed class MainMenuView : MonoBehaviour
         rankTextLayout.preferredWidth = 125f;
     }
 
-    private void RefreshToolbar(
-        bool force)
+    public void RefreshToolbar()
+    {
+        RefreshToolbar(true);
+    }
+
+    private void RefreshToolbar(bool force)
     {
         if (coinsValueText == null || expValueText == null ||
             rankValueText == null || expBarFill == null)
@@ -428,7 +425,7 @@ public sealed class MainMenuView : MonoBehaviour
         int requiredXp = GameServicesV2.IsInitialized
             ? GameServicesV2.Progression.GetRequiredExperience(rank)
             : 250 + Mathf.Max(0,rank - 1) * 90;
-        xp = Mathf.Clamp(xp,0,requiredXp);
+        requiredXp = Mathf.Max(0,requiredXp);
 
         if (!force &&
             coins == displayedCoins &&
@@ -446,9 +443,37 @@ public sealed class MainMenuView : MonoBehaviour
         coinsValueText.text =
             coins.ToString();
         expValueText.text = "EXP " + xp + " / " + requiredXp;
-        expBarFill.fillAmount = requiredXp > 0 ? xp/(float)requiredXp : 0f;
+        expBarFill.fillAmount = requiredXp > 0
+            ? Mathf.Clamp01(xp / (float)requiredXp)
+            : 0f;
         rankValueText.text = "RANG " + rank;
 
+    }
+
+    private void SubscribeToSaveChanges()
+    {
+        GameManager manager = GameManager.Instance;
+
+        if (manager == null || manager == subscribedGameManager)
+            return;
+
+        UnsubscribeFromSaveChanges();
+        subscribedGameManager = manager;
+        subscribedGameManager.SaveChanged += HandleSaveChanged;
+    }
+
+    private void UnsubscribeFromSaveChanges()
+    {
+        if (subscribedGameManager == null)
+            return;
+
+        subscribedGameManager.SaveChanged -= HandleSaveChanged;
+        subscribedGameManager = null;
+    }
+
+    private void HandleSaveChanged(SaveData save)
+    {
+        RefreshToolbar(false);
     }
 
     private static GameObject CreateGroup(Transform parent,string name,float width)
