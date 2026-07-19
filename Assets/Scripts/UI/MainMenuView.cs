@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using TMPro;
 
 public sealed class MainMenuView : MonoBehaviour
 {
@@ -27,11 +28,16 @@ public sealed class MainMenuView : MonoBehaviour
 
     private Texture2D backgroundTexture;
     private Texture2D logoTexture;
-    private Texture2D coinTexture;
+    private Sprite coinSprite;
 
-    private Text coinsValueText;
+    private TextMeshProUGUI coinsValueText;
+    private TextMeshProUGUI expValueText;
+    private TextMeshProUGUI rankValueText;
+    private Image expBarFill;
     private int displayedCoins = -1;
-    private float nextCoinsRefresh;
+    private int displayedXp = -1;
+    private int displayedRank = -1;
+    private float nextToolbarRefresh;
 
     public void Build()
     {
@@ -67,12 +73,12 @@ public sealed class MainMenuView : MonoBehaviour
         CreateReadabilityOverlay();
         CreateSafeArea();
         CreateLogo();
-        CreateCoinsDisplay();
+        CreateToolbar();
         CreateLoadingOverlay();
 
         UpdateSafeArea();
         UpdateResponsiveLayout();
-        RefreshCoins(true);
+        RefreshToolbar(true);
     }
 
     private void Update()
@@ -83,28 +89,14 @@ public sealed class MainMenuView : MonoBehaviour
             return;
         }
 
-        if (CoinsPanelRect != null)
-        {
-            CoinsPanelRect.localScale =
-                Vector3.Lerp(
-                    CoinsPanelRect.localScale,
-                    Vector3.one,
-                    1f -
-                    Mathf.Exp(
-                        -12f *
-                        Time.unscaledDeltaTime
-                    )
-                );
-        }
-
         if (Time.unscaledTime >=
-            nextCoinsRefresh)
+            nextToolbarRefresh)
         {
-            nextCoinsRefresh =
+            nextToolbarRefresh =
                 Time.unscaledTime +
                 0.25f;
 
-            RefreshCoins(false);
+            RefreshToolbar(false);
         }
     }
 
@@ -139,7 +131,7 @@ public sealed class MainMenuView : MonoBehaviour
 
         UpdateSafeArea();
         UpdateResponsiveLayout();
-        RefreshCoins(true);
+        RefreshToolbar(true);
     }
 
     public void ShowLoading(bool visible)
@@ -165,13 +157,12 @@ public sealed class MainMenuView : MonoBehaviour
     {
         backgroundTexture = Resources.Load<Texture2D>("Textures/Menu/MainMenuBackground");
         logoTexture = Resources.Load<Texture2D>("Textures/Menu/MainTitlePanel");
-        coinTexture = Resources.Load<Texture2D>(
+        coinSprite = Resources.Load<Sprite>(
             "Textures/UI/Icons/icon_coin"
         );
 
         ConfigureTexture(backgroundTexture);
         ConfigureTexture(logoTexture);
-        ConfigureTexture(coinTexture);
     }
 
     private void CreateBackground()
@@ -253,12 +244,9 @@ public sealed class MainMenuView : MonoBehaviour
         LogoRect.pivot = new Vector2(0.5f,1f);
     }
 
-    private void CreateCoinsDisplay()
+    private void CreateToolbar()
     {
-        GameObject panel =
-            new GameObject(
-                "CoinsDisplay"
-            );
+        GameObject panel = new GameObject("MainMenuToolbar");
 
         panel.transform.SetParent(
             safeAreaRect,
@@ -268,13 +256,7 @@ public sealed class MainMenuView : MonoBehaviour
         Image background =
             panel.AddComponent<Image>();
 
-        background.color =
-            new Color(
-                0.055f,
-                0.075f,
-                0.10f,
-                0.92f
-            );
+        background.color = new Color(0.12f,0.065f,0.025f,0.98f);
 
         background.raycastTarget =
             false;
@@ -282,34 +264,14 @@ public sealed class MainMenuView : MonoBehaviour
         CoinsPanelRect =
             background.rectTransform;
 
-        CoinsPanelRect.anchorMin =
-            new Vector2(
-                0f,
-                1f
-            );
-
-        CoinsPanelRect.anchorMax =
-            new Vector2(
-                0f,
-                1f
-            );
-
-        CoinsPanelRect.pivot =
-            new Vector2(
-                0f,
-                1f
-            );
+        CoinsPanelRect.anchorMin = new Vector2(1f,1f);
+        CoinsPanelRect.anchorMax = new Vector2(1f,1f);
+        CoinsPanelRect.pivot = new Vector2(1f,1f);
 
         Outline border =
             panel.AddComponent<Outline>();
 
-        border.effectColor =
-            new Color(
-                0.78f,
-                0.53f,
-                0.20f,
-                1f
-            );
+        border.effectColor = new Color(0.92f,0.63f,0.16f,1f);
 
         border.effectDistance =
             new Vector2(
@@ -317,87 +279,57 @@ public sealed class MainMenuView : MonoBehaviour
                 -2f
             );
 
-        GameObject iconObject =
-            new GameObject(
-                "CoinIcon"
-            );
+        HorizontalLayoutGroup toolbarLayout = panel.AddComponent<HorizontalLayoutGroup>();
+        toolbarLayout.padding = new RectOffset(18,18,12,12);
+        toolbarLayout.spacing = 18f;
+        toolbarLayout.childAlignment = TextAnchor.MiddleCenter;
+        toolbarLayout.childControlWidth = true;
+        toolbarLayout.childControlHeight = true;
+        toolbarLayout.childForceExpandWidth = false;
+        toolbarLayout.childForceExpandHeight = true;
+
+        GameObject coinsGroup = CreateGroup(panel.transform,"CoinsGroup",210f);
+        ConfigureHorizontal(coinsGroup,8f);
+
+        GameObject iconObject = new GameObject("CoinIcon");
 
         iconObject.transform.SetParent(
-            panel.transform,
+            coinsGroup.transform,
             false
         );
 
-        RawImage icon =
-            iconObject.AddComponent<RawImage>();
-
-        icon.texture =
-            coinTexture;
+        Image icon = iconObject.AddComponent<Image>();
+        icon.sprite = coinSprite;
+        icon.preserveAspect = true;
 
         icon.raycastTarget =
             false;
 
-        RectTransform iconRect =
-            icon.rectTransform;
-
-        iconRect.anchorMin =
-            new Vector2(
-                0f,
-                0.5f
-            );
-
-        iconRect.anchorMax =
-            new Vector2(
-                0f,
-                0.5f
-            );
-
-        iconRect.pivot =
-            new Vector2(
-                0f,
-                0.5f
-            );
-
-        iconRect.anchoredPosition =
-            new Vector2(
-                14f,
-                0f
-            );
-
-        iconRect.sizeDelta =
-            new Vector2(
-                72f,
-                72f
-            );
+        LayoutElement iconLayout = iconObject.AddComponent<LayoutElement>();
+        iconLayout.preferredWidth = 58f;
+        iconLayout.preferredHeight = 58f;
 
         GameObject valueObject =
             new GameObject(
                 "Value"
             );
 
-        valueObject.transform.SetParent(
-            panel.transform,
-            false
-        );
+        valueObject.transform.SetParent(coinsGroup.transform,false);
 
         coinsValueText =
-            valueObject.AddComponent<Text>();
+            valueObject.AddComponent<TextMeshProUGUI>();
 
         coinsValueText.text =
             "0";
 
-        coinsValueText.font =
-            Resources.GetBuiltinResource<Font>(
-                "LegacyRuntime.ttf"
-            );
-
         coinsValueText.fontSize =
-            34;
+            32;
 
         coinsValueText.fontStyle =
-            FontStyle.Bold;
+            FontStyles.Bold;
 
         coinsValueText.alignment =
-            TextAnchor.MiddleLeft;
+            TextAlignmentOptions.MidlineLeft;
 
         coinsValueText.color =
             new Color(
@@ -410,38 +342,72 @@ public sealed class MainMenuView : MonoBehaviour
         coinsValueText.raycastTarget =
             false;
 
-        RectTransform valueRect =
-            coinsValueText.rectTransform;
+        LayoutElement valueLayout = valueObject.AddComponent<LayoutElement>();
+        valueLayout.preferredWidth = 125f;
 
-        valueRect.anchorMin =
-            new Vector2(
-                0f,
-                0f
-            );
+        GameObject expGroup = CreateGroup(panel.transform,"ExpGroup",300f);
+        VerticalLayoutGroup expLayout = expGroup.AddComponent<VerticalLayoutGroup>();
+        expLayout.spacing = 3f;
+        expLayout.childAlignment = TextAnchor.MiddleCenter;
+        expLayout.childControlWidth = true;
+        expLayout.childControlHeight = true;
+        expLayout.childForceExpandWidth = true;
+        expLayout.childForceExpandHeight = false;
 
-        valueRect.anchorMax =
-            new Vector2(
-                1f,
-                1f
-            );
+        expValueText = CreateToolbarText(expGroup.transform,"ExpLabel",25f,TextAlignmentOptions.Center);
+        LayoutElement expTextLayout = expValueText.gameObject.AddComponent<LayoutElement>();
+        expTextLayout.preferredHeight = 31f;
 
-        valueRect.offsetMin =
-            new Vector2(
-                96f,
-                0f
-            );
+        GameObject barBackgroundObject = new GameObject("ExpBarBackground");
+        barBackgroundObject.transform.SetParent(expGroup.transform,false);
+        Image barBackground = barBackgroundObject.AddComponent<Image>();
+        barBackground.color = new Color(0.025f,0.035f,0.045f,1f);
+        barBackground.raycastTarget = false;
+        Outline barBorder = barBackgroundObject.AddComponent<Outline>();
+        barBorder.effectColor = new Color(0.88f,0.58f,0.12f,1f);
+        barBorder.effectDistance = new Vector2(2f,-2f);
+        LayoutElement barLayout = barBackgroundObject.AddComponent<LayoutElement>();
+        barLayout.preferredHeight = 24f;
 
-        valueRect.offsetMax =
-            new Vector2(
-                -18f,
-                0f
-            );
+        GameObject fillObject = new GameObject("ExpBarFill");
+        fillObject.transform.SetParent(barBackgroundObject.transform,false);
+        expBarFill = fillObject.AddComponent<Image>();
+        expBarFill.color = new Color(0.08f,0.55f,0.95f,1f);
+        expBarFill.type = Image.Type.Filled;
+        expBarFill.fillMethod = Image.FillMethod.Horizontal;
+        expBarFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+        expBarFill.fillAmount = 0f;
+        expBarFill.raycastTarget = false;
+        RectTransform fillRect = expBarFill.rectTransform;
+        fillRect.anchorMin = Vector2.zero;
+        fillRect.anchorMax = Vector2.one;
+        fillRect.offsetMin = new Vector2(4f,4f);
+        fillRect.offsetMax = new Vector2(-4f,-4f);
+
+        GameObject rankGroup = CreateGroup(panel.transform,"RankGroup",190f);
+        ConfigureHorizontal(rankGroup,8f);
+        GameObject rankIconObject = new GameObject("RankIcon");
+        rankIconObject.transform.SetParent(rankGroup.transform,false);
+        Image rankIcon = rankIconObject.AddComponent<Image>();
+        rankIcon.color = new Color(0.96f,0.68f,0.16f,1f);
+        rankIcon.raycastTarget = false;
+        Outline rankOutline = rankIconObject.AddComponent<Outline>();
+        rankOutline.effectColor = new Color(0.28f,0.12f,0.015f,1f);
+        rankOutline.effectDistance = new Vector2(2f,-2f);
+        LayoutElement rankIconLayout = rankIconObject.AddComponent<LayoutElement>();
+        rankIconLayout.preferredWidth = 42f;
+        rankIconLayout.preferredHeight = 42f;
+        rankValueText = CreateToolbarText(rankGroup.transform,"RankLevelText",27f,TextAlignmentOptions.MidlineLeft);
+        rankValueText.fontStyle = FontStyles.Bold;
+        LayoutElement rankTextLayout = rankValueText.gameObject.AddComponent<LayoutElement>();
+        rankTextLayout.preferredWidth = 125f;
     }
 
-    private void RefreshCoins(
+    private void RefreshToolbar(
         bool force)
     {
-        if (coinsValueText == null)
+        if (coinsValueText == null || expValueText == null ||
+            rankValueText == null || expBarFill == null)
             return;
 
         SaveData save =
@@ -457,25 +423,70 @@ public sealed class MainMenuView : MonoBehaviour
             )
             : 0;
 
+        int xp = save != null ? Mathf.Max(0,save.playerXp) : 0;
+        int rank = save != null ? Mathf.Max(1,save.playerRank) : 1;
+        int requiredXp = GameServicesV2.IsInitialized
+            ? GameServicesV2.Progression.GetRequiredExperience(rank)
+            : 250 + Mathf.Max(0,rank - 1) * 90;
+        xp = Mathf.Clamp(xp,0,requiredXp);
+
         if (!force &&
-            coins ==
-            displayedCoins)
+            coins == displayedCoins &&
+            xp == displayedXp &&
+            rank == displayedRank)
         {
             return;
         }
 
         displayedCoins =
             coins;
+        displayedXp = xp;
+        displayedRank = rank;
 
         coinsValueText.text =
             coins.ToString();
+        expValueText.text = "EXP " + xp + " / " + requiredXp;
+        expBarFill.fillAmount = requiredXp > 0 ? xp/(float)requiredXp : 0f;
+        rankValueText.text = "RANG " + rank;
 
-        if (CoinsPanelRect != null)
-        {
-            CoinsPanelRect.localScale =
-                Vector3.one *
-                1.06f;
-        }
+    }
+
+    private static GameObject CreateGroup(Transform parent,string name,float width)
+    {
+        GameObject group = new GameObject(name);
+        group.transform.SetParent(parent,false);
+        LayoutElement layout = group.AddComponent<LayoutElement>();
+        layout.preferredWidth = width;
+        layout.flexibleWidth = 0f;
+        return group;
+    }
+
+    private static HorizontalLayoutGroup ConfigureHorizontal(GameObject group,float spacing)
+    {
+        HorizontalLayoutGroup layout = group.AddComponent<HorizontalLayoutGroup>();
+        layout.spacing = spacing;
+        layout.childAlignment = TextAnchor.MiddleCenter;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = false;
+        layout.childForceExpandHeight = true;
+        return layout;
+    }
+
+    private static TextMeshProUGUI CreateToolbarText(
+        Transform parent,string name,float size,TextAlignmentOptions alignment)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(parent,false);
+        TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
+        text.fontSize = size;
+        text.fontStyle = FontStyles.Bold;
+        text.alignment = alignment;
+        text.color = new Color(1f,0.88f,0.62f,1f);
+        text.raycastTarget = false;
+        text.textWrappingMode = TextWrappingModes.NoWrap;
+        text.overflowMode = TextOverflowModes.Ellipsis;
+        return text;
     }
 
     private void CreateLoadingOverlay()
@@ -712,35 +723,10 @@ public sealed class MainMenuView : MonoBehaviour
                 : -20f
             );
 
-        float settingsSize =
-            veryWide ? 190f : tabletLike ? 170f : 200f;
-
-        float coinsHeight =
-            settingsSize * 0.52f;
-
-        CoinsPanelRect.sizeDelta =
-            new Vector2(
-                veryWide
-                    ? 245f
-                    : tabletLike
-                        ? 215f
-                        : 235f,
-                coinsHeight
-            );
-
-        CoinsPanelRect.anchoredPosition =
-            new Vector2(
-                (
-                    veryWide
-                    ? 38f
-                    : 46f
-                ) +
-                settingsSize +
-                22f,
-                veryWide
-                    ? -50f
-                    : -58f
-            );
+        float toolbarScale = tabletLike ? 0.64f : veryWide ? 0.78f : 0.70f;
+        CoinsPanelRect.sizeDelta = new Vector2(772f,94f);
+        CoinsPanelRect.localScale = Vector3.one * toolbarScale;
+        CoinsPanelRect.anchoredPosition = new Vector2(-32f,-28f);
 
     }
 
