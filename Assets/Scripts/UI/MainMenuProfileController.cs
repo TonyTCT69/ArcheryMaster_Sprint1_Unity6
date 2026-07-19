@@ -63,7 +63,10 @@ public sealed class MainMenuProfileController : MonoBehaviour
         Stretch(backdrop.rectTransform);
 
         group = root.AddComponent<CanvasGroup>();
-        group.alpha = 0f;
+        // This group controls interaction only. Fading it also fades the complete
+        // approved artwork (panel, cards, ribbons and buttons) and lets the scene
+        // show through every element at once.
+        group.alpha = 1f;
         group.interactable = false;
         group.blocksRaycasts = false;
 
@@ -71,6 +74,7 @@ public sealed class MainMenuProfileController : MonoBehaviour
         panel.transform.SetParent(root.transform, false);
         RawImage artwork = panel.AddComponent<RawImage>();
         artwork.texture = Resources.Load<Texture2D>("Textures/UI/character_menu_v2_1");
+        artwork.color = Color.white;
         // The artwork catches clicks inside the panel. Child hit areas remain
         // interactive, while the full-screen backdrop absorbs outside clicks.
         artwork.raycastTarget = true;
@@ -178,7 +182,6 @@ public sealed class MainMenuProfileController : MonoBehaviour
         {
             elapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(elapsed / 0.20f);
-            group.alpha = t;
             panelRect.localScale = Vector3.Lerp(
                 new Vector3(PanelScale * 0.90f, PanelScale * 0.90f, 1f),
                 new Vector3(PanelScale, PanelScale, 1f),
@@ -198,14 +201,13 @@ public sealed class MainMenuProfileController : MonoBehaviour
         {
             elapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(elapsed / 0.14f);
-            group.alpha = 1f - t;
             panelRect.localScale = Vector3.Lerp(
                 new Vector3(PanelScale, PanelScale, 1f),
                 new Vector3(PanelScale * 0.96f, PanelScale * 0.96f, 1f), t);
             yield return null;
         }
         group.blocksRaycasts = false;
-        group.alpha = 0f;
+        group.alpha = 1f;
         panelRect.localScale = new Vector3(PanelScale, PanelScale, 1f);
         root.SetActive(false);
         IsOpen = false;
