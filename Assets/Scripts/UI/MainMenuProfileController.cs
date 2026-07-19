@@ -58,7 +58,7 @@ public sealed class MainMenuProfileController : MonoBehaviour
         root.transform.SetParent(view.Root.transform, false);
 
         Image backdrop = root.AddComponent<Image>();
-        backdrop.color = Color.black;
+        backdrop.color = Color.clear;
         backdrop.raycastTarget = true;
         Stretch(backdrop.rectTransform);
 

@@ -1095,21 +1095,6 @@ public sealed class CollectionMenuController : MonoBehaviour
         button.onClick.AddListener(
             Close
         );
-
-        Text label =
-            CreateText(
-                rect,
-                "Label",
-                "RETOUR",
-                24,
-                FontStyle.Bold,
-                TextAnchor.MiddleCenter,
-                Color.white
-            );
-
-        Stretch(
-            label.rectTransform
-        );
     }
 
     private void SelectTab(
