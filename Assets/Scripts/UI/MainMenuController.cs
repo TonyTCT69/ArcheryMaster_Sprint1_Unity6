@@ -125,9 +125,17 @@ public sealed class MainMenuController : MonoBehaviour
 
     private void HandleCharacters()
     {
-#if UNITY_EDITOR
-        Debug.Log("Le menu Personnages est temporairement désactivé.");
-#endif
+        if (transitionRunning ||
+            Time.unscaledTime < inputBlockedUntil ||
+            (quitDialog != null && quitDialog.IsOpen))
+        {
+            return;
+        }
+
+        PlayClick();
+
+        if (CharacterMenuController.Instance != null)
+            CharacterMenuController.Instance.Open();
     }
 
     private void HandleOpenCollection()
