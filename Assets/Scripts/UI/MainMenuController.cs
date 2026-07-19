@@ -9,6 +9,7 @@ public sealed class MainMenuController : MonoBehaviour
     private MainMenuAnimator animator;
     private MainMenuQuitDialog quitDialog;
     private MainMenuCenterNavigation centerNavigation;
+    private StatisticsMenuController statisticsMenu;
     private bool transitionRunning;
     private float inputBlockedUntil;
 
@@ -61,6 +62,17 @@ public sealed class MainMenuController : MonoBehaviour
             HandleOpenCollection,
             HandleSettings,
             HandleQuit
+        );
+
+        statisticsMenu =
+            gameObject.AddComponent<StatisticsMenuController>();
+        statisticsMenu.Initialize(view);
+
+        MainMenuStatisticsShortcut statisticsShortcut =
+            gameObject.AddComponent<MainMenuStatisticsShortcut>();
+        statisticsShortcut.Initialize(
+            view,
+            HandleOpenStatistics
         );
     }
 
@@ -163,11 +175,28 @@ public sealed class MainMenuController : MonoBehaviour
         transitionRunning = true;
     }
 
+    private void HandleOpenStatistics()
+    {
+        if (transitionRunning ||
+            Time.unscaledTime < inputBlockedUntil ||
+            (quitDialog != null && quitDialog.IsOpen) ||
+            (statisticsMenu != null && statisticsMenu.IsOpen))
+        {
+            return;
+        }
+
+        PlayClick();
+
+        if (statisticsMenu != null)
+            statisticsMenu.Open();
+    }
+
     private void HandleBackButton(
         bool menuVisible)
     {
         if (!menuVisible ||
             transitionRunning ||
+            (statisticsMenu != null && statisticsMenu.IsOpen) ||
             Time.unscaledTime <
             inputBlockedUntil)
         {

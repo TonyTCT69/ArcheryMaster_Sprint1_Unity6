@@ -63,6 +63,17 @@ public sealed class GameController : MonoBehaviour
         }
     }
 
+    public int HudEarnedXpThisRun
+    {
+        get
+        {
+            return Mathf.Max(
+                0,
+                earnedXpThisRun
+            );
+        }
+    }
+
     public int HudRank
     {
         get
@@ -416,6 +427,7 @@ public sealed class GameController : MonoBehaviour
     private float bowReleaseBaseLocalAngle;
 
     private int lastXpGain;
+    private int earnedXpThisRun;
     private float xpFlashUntil;
 
     // Correctif 31 : le gain de score est animé directement dans
@@ -549,6 +561,7 @@ public sealed class GameController : MonoBehaviour
         roundSummaryVisible = false;
         chestRewardVisible = false;
         chestCoinReward = 0;
+        earnedXpThisRun = 0;
         xpFlashUntil = 0f;
         scoreFlashUntil = 0f;
         lastScoreGain = 0;
@@ -2876,6 +2889,7 @@ public sealed class GameController : MonoBehaviour
             return;
 
         lastXpGain = amount;
+        earnedXpThisRun += amount;
         xpFlashUntil = Time.unscaledTime + 1.10f;
         save.playerXp += amount;
 
@@ -4286,6 +4300,7 @@ public sealed class GameController : MonoBehaviour
         combo = 0;
         lastProcessedLifeRecoveryCombo = 0;
         bestComboThisRun = 0;
+        earnedXpThisRun = 0;
         roundCoins = 0;
         finalRunCoins = 0;
         runRewardGranted = false;

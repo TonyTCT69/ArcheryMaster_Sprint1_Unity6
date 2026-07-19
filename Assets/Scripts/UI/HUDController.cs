@@ -38,6 +38,7 @@ public sealed class HUDController : MonoBehaviour
 
     private Text gameOverScoreValue;
     private Text gameOverComboValue;
+    private Text gameOverEarnedXpValue;
 
     private Rect lastSafeArea;
     private Vector2 lastScreenSize;
@@ -1103,7 +1104,7 @@ public sealed class HUDController : MonoBehaviour
                 "GameOverPanel",
                 new Vector2(
                     920f,
-                    700f
+                    740f
                 )
             );
 
@@ -1118,7 +1119,7 @@ public sealed class HUDController : MonoBehaviour
                 "SCORE",
                 new Vector2(
                     0f,
-                    130f
+                    145f
                 )
             );
 
@@ -1128,7 +1129,17 @@ public sealed class HUDController : MonoBehaviour
                 "COMBO MAX",
                 new Vector2(
                     0f,
-                    15f
+                    45f
+                )
+            );
+
+        gameOverEarnedXpValue =
+            CreateStatLine(
+                panel,
+                "EXP GAGNÉE",
+                new Vector2(
+                    0f,
+                    -55f
                 )
             );
 
@@ -1144,7 +1155,7 @@ public sealed class HUDController : MonoBehaviour
             "REJOUER",
             new Vector2(
                 -175f,
-                -235f
+                -265f
             ),
             new Color(
                 0.16f,
@@ -1162,7 +1173,7 @@ public sealed class HUDController : MonoBehaviour
             "QUITTER",
             new Vector2(
                 175f,
-                -235f
+                -265f
             ),
             new Color(
                 0.20f,
@@ -1651,7 +1662,12 @@ public sealed class HUDController : MonoBehaviour
 
             gameOverComboValue.text =
                 gameplay.HudBestComboThisRun
-                    .ToString();
+                    .ToString("N0");
+
+            gameOverEarnedXpValue.text =
+                "+" +
+                gameplay.HudEarnedXpThisRun
+                    .ToString("N0");
         }
 
         pauseButton.gameObject.SetActive(
