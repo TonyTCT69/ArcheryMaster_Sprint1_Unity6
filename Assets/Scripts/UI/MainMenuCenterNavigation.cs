@@ -156,7 +156,7 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         float columnHeight = height * 5f + spacing * 4f;
 
         columnRect.sizeDelta = new Vector2(width, columnHeight);
-        columnRect.anchoredPosition = new Vector2(0f, -105f);
+        columnRect.anchoredPosition = new Vector2(0f, -120f);
 
         VerticalLayoutGroup layout = columnRect.GetComponent<VerticalLayoutGroup>();
         if (layout != null)

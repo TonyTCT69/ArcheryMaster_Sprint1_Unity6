@@ -17,15 +17,12 @@ public sealed class HUDController : MonoBehaviour
 
     private Text scoreValue;
     private Text levelValue;
-    private Text rankValue;
-    private Text xpValue;
     private Text livesValue;
     private Text powerValue;
     private Text notificationText;
     private Text xpGainText;
     private Text scoreGainText;
 
-    private Image xpFill;
     private Image powerFill;
     private Image pauseImage;
     private Button pauseButton;
@@ -40,7 +37,6 @@ public sealed class HUDController : MonoBehaviour
     private GameObject pauseQuitConfirmationOverlay;
 
     private Text gameOverScoreValue;
-    private Text gameOverRankValue;
     private Text gameOverComboValue;
 
     private Rect lastSafeArea;
@@ -48,22 +44,18 @@ public sealed class HUDController : MonoBehaviour
 
     private Texture2D pauseTexture;
 
-    private float displayedXpFill;
     private float displayedPowerFill;
 
     private CanvasGroup rootCanvasGroup;
     private RectTransform scorePanelRect;
     private RectTransform levelPanelRect;
-    private RectTransform rankPanelRect;
     private RectTransform livesPanelRect;
     private RectTransform powerBarRect;
     private RectTransform pauseButtonRect;
 
     private int previousScore = -1;
-    private int previousRank = -1;
     private int previousLives = -1;
     private float scorePulse;
-    private float rankPulse;
     private float livesPulse;
     private float powerPulse;
     private bool hudWasVisible;
@@ -139,10 +131,8 @@ public sealed class HUDController : MonoBehaviour
 
         if (!visible)
         {
-            displayedXpFill = 0f;
             displayedPowerFill = 0f;
             previousScore = -1;
-            previousRank = -1;
             previousLives = -1;
             return;
         }
@@ -295,162 +285,6 @@ public sealed class HUDController : MonoBehaviour
             new Vector2(18f, 0f);
         scoreValue.rectTransform.offsetMax =
             new Vector2(-6f, 0f);
-
-        RectTransform rank =
-            CreatePanel(
-                "RankPanel"
-            );
-
-        rankPanelRect = rank;
-
-        rankValue =
-            CreateText(
-                rank,
-                "RankValue",
-                "RANG 1",
-                30,
-                FontStyle.Bold,
-                TextAnchor.MiddleLeft,
-                Color.white
-            );
-
-        rankValue.rectTransform.anchorMin =
-            new Vector2(
-                0f,
-                0.66f
-            );
-
-        rankValue.rectTransform.anchorMax =
-            new Vector2(
-                1f,
-                1f
-            );
-
-        rankValue.rectTransform.offsetMin =
-            new Vector2(
-                28f,
-                0f
-            );
-
-        rankValue.rectTransform.offsetMax =
-            new Vector2(
-                -28f,
-                -4f
-            );
-
-        GameObject xpBackgroundObject =
-            new GameObject(
-                "XpBackground"
-            );
-
-        xpBackgroundObject.transform.SetParent(
-            rank,
-            false
-        );
-
-        Image xpBackground =
-            xpBackgroundObject.AddComponent<
-                Image
-            >();
-
-        xpBackground.color =
-            new Color(
-                0.04f,
-                0.07f,
-                0.10f,
-                1f
-            );
-
-        RectTransform xpBackgroundRect =
-            xpBackground.rectTransform;
-
-        xpBackgroundRect.anchorMin =
-            new Vector2(
-                0f,
-                0f
-            );
-
-        xpBackgroundRect.anchorMax =
-            new Vector2(
-                1f,
-                0.46f
-            );
-
-        xpBackgroundRect.offsetMin =
-            new Vector2(
-                28f,
-                18f
-            );
-
-        xpBackgroundRect.offsetMax =
-            new Vector2(
-                -28f,
-                -10f
-            );
-
-        GameObject xpFillObject =
-            new GameObject(
-                "XpFill"
-            );
-
-        xpFillObject.transform.SetParent(
-            xpBackgroundObject.transform,
-            false
-        );
-
-        xpFill =
-            xpFillObject.AddComponent<
-                Image
-            >();
-
-        xpFill.color =
-            new Color(
-                0.35f,
-                0.78f,
-                0.16f,
-                1f
-            );
-
-        xpFill.type =
-            Image.Type.Simple;
-
-        RectTransform xpFillRect =
-            xpFill.rectTransform;
-
-        xpFillRect.anchorMin =
-            new Vector2(
-                0f,
-                0f
-            );
-
-        xpFillRect.anchorMax =
-            new Vector2(
-                0f,
-                1f
-            );
-
-        xpFillRect.offsetMin =
-            Vector2.zero;
-
-        xpFillRect.offsetMax =
-            Vector2.zero;
-
-        displayedXpFill = 0f;
-
-        xpValue =
-            CreateText(
-                xpBackgroundObject.transform,
-                "XpValue",
-                "0 / 100 EXP",
-                20,
-                FontStyle.Bold,
-                TextAnchor.MiddleCenter,
-                Color.white
-            );
-
-        Stretch(
-            xpValue.rectTransform
-        );
 
         RectTransform lives =
             CreatePanel(
@@ -1012,7 +846,7 @@ public sealed class HUDController : MonoBehaviour
             );
 
         xpObject.transform.SetParent(
-            rankPanelRect,
+            safeAreaRect,
             false
         );
 
@@ -1288,23 +1122,13 @@ public sealed class HUDController : MonoBehaviour
                 )
             );
 
-        gameOverRankValue =
-            CreateStatLine(
-                panel,
-                "RANG",
-                new Vector2(
-                    0f,
-                    35f
-                )
-            );
-
         gameOverComboValue =
             CreateStatLine(
                 panel,
                 "COMBO MAX",
                 new Vector2(
                     0f,
-                    -60f
+                    15f
                 )
             );
 
@@ -1825,10 +1649,6 @@ public sealed class HUDController : MonoBehaviour
                 gameplay.HudScore
                     .ToString();
 
-            gameOverRankValue.text =
-                gameplay.HudRank
-                    .ToString();
-
             gameOverComboValue.text =
                 gameplay.HudBestComboThisRun
                     .ToString();
@@ -1935,9 +1755,6 @@ public sealed class HUDController : MonoBehaviour
         int currentScore =
             gameplay.HudScore;
 
-        int currentRank =
-            gameplay.HudRank;
-
         int currentLives =
             gameplay.HudLives;
 
@@ -1947,12 +1764,6 @@ public sealed class HUDController : MonoBehaviour
             scorePulse = 1f;
         }
 
-        if (previousRank >= 0 &&
-            currentRank != previousRank)
-        {
-            rankPulse = 1f;
-        }
-
         if (previousLives >= 0 &&
             currentLives != previousLives)
         {
@@ -1960,7 +1771,6 @@ public sealed class HUDController : MonoBehaviour
         }
 
         previousScore = currentScore;
-        previousRank = currentRank;
         previousLives = currentLives;
 
         scoreValue.text =
@@ -1969,45 +1779,6 @@ public sealed class HUDController : MonoBehaviour
 
         if (levelValue != null)
             levelValue.text = gameplay.HudLevel.ToString();
-
-        rankValue.text =
-            "RANG " +
-            gameplay.HudRank;
-
-        int required =
-            Mathf.Max(
-                1,
-                gameplay.HudRequiredXp
-            );
-
-        xpValue.text =
-            gameplay.HudXp +
-            " / " +
-            required +
-            " EXP";
-
-        float targetXpFill =
-            Mathf.Clamp01(
-                gameplay.HudXp /
-                (float)required
-            );
-
-        displayedXpFill =
-            Mathf.MoveTowards(
-                displayedXpFill,
-                targetXpFill,
-                Time.unscaledDeltaTime *
-                2.8f
-            );
-
-        RectTransform xpFillRect =
-            xpFill.rectTransform;
-
-        xpFillRect.anchorMax =
-            new Vector2(
-                displayedXpFill,
-                1f
-            );
 
         livesValue.text =
             "♥  x" +
@@ -2273,13 +2044,6 @@ public sealed class HUDController : MonoBehaviour
                 delta * 4.8f
             );
 
-        rankPulse =
-            Mathf.MoveTowards(
-                rankPulse,
-                0f,
-                delta * 3.8f
-            );
-
         livesPulse =
             Mathf.MoveTowards(
                 livesPulse,
@@ -2298,12 +2062,6 @@ public sealed class HUDController : MonoBehaviour
             scorePanelRect,
             scorePulse,
             0.10f
-        );
-
-        ApplyPanelPulse(
-            rankPanelRect,
-            rankPulse,
-            0.075f
         );
 
         ApplyPanelPulse(
@@ -2472,9 +2230,6 @@ public sealed class HUDController : MonoBehaviour
         if (scorePanelRect != null)
             scorePanelRect.localScale = value;
 
-        if (rankPanelRect != null)
-            rankPanelRect.localScale = value;
-
         if (livesPanelRect != null)
             livesPanelRect.localScale = value;
 
@@ -2613,11 +2368,6 @@ public sealed class HUDController : MonoBehaviour
                 "LevelPanel"
             );
 
-        RectTransform rank =
-            FindRect(
-                "RankPanel"
-            );
-
         RectTransform lives =
             FindRect(
                 "LivesPanel"
@@ -2674,10 +2424,6 @@ public sealed class HUDController : MonoBehaviour
             totalWidth *
             0.245f;
 
-        float rankWidth =
-            totalWidth -
-            sideWidth * 2f;
-
         score.sizeDelta =
             new Vector2(
                 sideWidth,
@@ -2696,20 +2442,6 @@ public sealed class HUDController : MonoBehaviour
             level.anchoredPosition = new Vector2(margin, 34f);
         }
 
-        rank.sizeDelta =
-            new Vector2(
-                rankWidth,
-                panelHeight
-            );
-
-        rank.anchoredPosition =
-            new Vector2(
-                margin +
-                sideWidth +
-                gap,
-                -margin
-            );
-
         lives.sizeDelta =
             new Vector2(
                 sideWidth,
@@ -2719,10 +2451,8 @@ public sealed class HUDController : MonoBehaviour
         lives.anchoredPosition =
             new Vector2(
                 margin +
-                sideWidth +
-                gap +
-                rankWidth +
-                gap,
+                totalWidth -
+                sideWidth,
                 -margin
             );
 
@@ -2772,26 +2502,27 @@ public sealed class HUDController : MonoBehaviour
                 18f
             );
 
-        // Les gains restent à l'intérieur de leurs encarts respectifs.
+        // Le gain d'EXP reste une notification temporaire, sans recréer de
+        // jauge ni de panneau de rang permanent.
         xpGain.anchorMin =
-            new Vector2(0.5f, 0.46f);
+            new Vector2(0.5f, 1f);
 
         xpGain.anchorMax =
-            new Vector2(0.5f, 0.46f);
+            new Vector2(0.5f, 1f);
 
         xpGain.pivot =
-            new Vector2(0.5f, 0f);
+            new Vector2(0.5f, 1f);
 
         xpGain.sizeDelta =
             new Vector2(
-                rankWidth - 56f,
+                520f,
                 wide ? 34f : 36f
             );
 
         xpGain.anchoredPosition =
             new Vector2(
                 0f,
-                3f
+                -margin - 12f
             );
     }
 

@@ -8,7 +8,6 @@ public sealed class MainMenuController : MonoBehaviour
     private MainMenuView view;
     private MainMenuAnimator animator;
     private MainMenuQuitDialog quitDialog;
-    private MainMenuProfileController profileMenu;
     private MainMenuCenterNavigation centerNavigation;
     private bool transitionRunning;
     private float inputBlockedUntil;
@@ -52,24 +51,13 @@ public sealed class MainMenuController : MonoBehaviour
             HandleConfirmedQuit
         );
 
-        profileMenu =
-            gameObject.AddComponent<
-                MainMenuProfileController
-            >();
-
-        profileMenu.Initialize(
-            view,
-            HandleOpenCollection,
-            HandleSettings
-        );
-
         centerNavigation =
             gameObject.AddComponent<MainMenuCenterNavigation>();
 
         centerNavigation.Initialize(
             view,
             HandlePlay,
-            HandleProfile,
+            HandleCharacters,
             HandleOpenCollection,
             HandleSettings,
             HandleQuit
@@ -135,32 +123,11 @@ public sealed class MainMenuController : MonoBehaviour
             animator.ForceVisible();
     }
 
-    private void HandleProfile()
+    private void HandleCharacters()
     {
-        if (transitionRunning ||
-            Time.unscaledTime <
-            inputBlockedUntil ||
-            (
-                quitDialog != null &&
-                quitDialog.IsOpen
-            ) ||
-            (
-                profileMenu != null &&
-                profileMenu.IsOpen
-            ))
-        {
-            return;
-        }
-
-        PlayClick();
-
-        if (profileMenu != null)
-        {
-            profileMenu.Open();
-
-            inputBlockedUntil =
-                Time.unscaledTime + 0.20f;
-        }
+#if UNITY_EDITOR
+        Debug.Log("Le menu Personnages est temporairement désactivé.");
+#endif
     }
 
     private void HandleOpenCollection()
@@ -205,14 +172,6 @@ public sealed class MainMenuController : MonoBehaviour
             return;
         }
 
-        // The character overlay has its own explicit RETOUR control. Android's
-        // system Back key must not close it or open another dialog above it.
-        if (profileMenu != null &&
-            profileMenu.IsOpen)
-        {
-            return;
-        }
-
         if (quitDialog != null &&
             quitDialog.IsOpen)
         {
@@ -249,8 +208,7 @@ public sealed class MainMenuController : MonoBehaviour
     {
         if (transitionRunning ||
             Time.unscaledTime < inputBlockedUntil ||
-            (quitDialog != null && quitDialog.IsOpen) ||
-            (profileMenu != null && profileMenu.IsOpen))
+            (quitDialog != null && quitDialog.IsOpen))
         {
             return;
         }
@@ -272,10 +230,6 @@ public sealed class MainMenuController : MonoBehaviour
             (
                 quitDialog != null &&
                 quitDialog.IsOpen
-            ) ||
-            (
-                profileMenu != null &&
-                profileMenu.IsOpen
             ))
         {
             return;
@@ -306,10 +260,6 @@ public sealed class MainMenuController : MonoBehaviour
             (
                 quitDialog != null &&
                 quitDialog.IsOpen
-            ) ||
-            (
-                profileMenu != null &&
-                profileMenu.IsOpen
             ))
         {
             return;
