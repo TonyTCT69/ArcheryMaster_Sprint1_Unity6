@@ -284,6 +284,18 @@ public sealed class HUDController : MonoBehaviour
                 "SCORE"
             );
 
+        // Dedicated normalized zones keep the permanent total and temporary
+        // gain readable together at every panel size.
+        scoreValue.resizeTextForBestFit = true;
+        scoreValue.resizeTextMinSize = 24;
+        scoreValue.resizeTextMaxSize = 38;
+        scoreValue.rectTransform.anchorMax =
+            new Vector2(0.70f, 0.65f);
+        scoreValue.rectTransform.offsetMin =
+            new Vector2(18f, 0f);
+        scoreValue.rectTransform.offsetMax =
+            new Vector2(-6f, 0f);
+
         RectTransform rank =
             CreatePanel(
                 "RankPanel"
@@ -945,6 +957,10 @@ public sealed class HUDController : MonoBehaviour
         scoreGainText.alignment =
             TextAnchor.MiddleCenter;
 
+        scoreGainText.resizeTextForBestFit = true;
+        scoreGainText.resizeTextMinSize = 20;
+        scoreGainText.resizeTextMaxSize = 27;
+
         scoreGainText.color =
             new Color(
                 1f,
@@ -968,21 +984,27 @@ public sealed class HUDController : MonoBehaviour
 
         scoreGainRect.anchorMin =
             new Vector2(
-                0.5f,
+                0.70f,
                 0f
             );
 
         scoreGainRect.anchorMax =
             new Vector2(
-                0.5f,
-                0f
+                1f,
+                0.65f
             );
 
         scoreGainRect.pivot =
             new Vector2(
                 0.5f,
-                0f
+                0.5f
             );
+
+        scoreGainRect.offsetMin =
+            new Vector2(6f, 0f);
+
+        scoreGainRect.offsetMax =
+            new Vector2(-18f, 0f);
 
         GameObject xpObject =
             new GameObject(
@@ -2617,10 +2639,6 @@ public sealed class HUDController : MonoBehaviour
             xpGainText
                 .rectTransform;
 
-        RectTransform scoreGain =
-            scoreGainText
-                .rectTransform;
-
         float aspect =
             Screen.height > 0
             ? Screen.width /
@@ -2753,18 +2771,6 @@ public sealed class HUDController : MonoBehaviour
             );
 
         // Les gains restent à l'intérieur de leurs encarts respectifs.
-        scoreGain.sizeDelta =
-            new Vector2(
-                sideWidth - 36f,
-                40f
-            );
-
-        scoreGain.anchoredPosition =
-            new Vector2(
-                0f,
-                10f
-            );
-
         xpGain.sizeDelta =
             new Vector2(
                 rankWidth - 56f,
