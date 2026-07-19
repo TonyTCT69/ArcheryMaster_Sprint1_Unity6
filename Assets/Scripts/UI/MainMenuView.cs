@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
-using TMPro;
 
 public sealed class MainMenuView : MonoBehaviour
 {
@@ -30,9 +29,9 @@ public sealed class MainMenuView : MonoBehaviour
     private Texture2D logoTexture;
     private Sprite coinSprite;
 
-    private TextMeshProUGUI coinsValueText;
-    private TextMeshProUGUI expValueText;
-    private TextMeshProUGUI rankValueText;
+    private Text coinsValueText;
+    private Text expValueText;
+    private Text rankValueText;
     private Image expBarFill;
     private int displayedCoins = -1;
     private int displayedXp = -1;
@@ -310,19 +309,24 @@ public sealed class MainMenuView : MonoBehaviour
         valueObject.transform.SetParent(coinsGroup.transform,false);
 
         coinsValueText =
-            valueObject.AddComponent<TextMeshProUGUI>();
+            valueObject.AddComponent<Text>();
 
         coinsValueText.text =
             "0";
+
+        coinsValueText.font =
+            Resources.GetBuiltinResource<Font>(
+                "LegacyRuntime.ttf"
+            );
 
         coinsValueText.fontSize =
             32;
 
         coinsValueText.fontStyle =
-            FontStyles.Bold;
+            FontStyle.Bold;
 
         coinsValueText.alignment =
-            TextAlignmentOptions.MidlineLeft;
+            TextAnchor.MiddleLeft;
 
         coinsValueText.color =
             new Color(
@@ -347,7 +351,7 @@ public sealed class MainMenuView : MonoBehaviour
         expLayout.childForceExpandWidth = true;
         expLayout.childForceExpandHeight = false;
 
-        expValueText = CreateToolbarText(expGroup.transform,"ExpLabel",25f,TextAlignmentOptions.Center);
+        expValueText = CreateToolbarText(expGroup.transform,"ExpLabel",25,TextAnchor.MiddleCenter);
         LayoutElement expTextLayout = expValueText.gameObject.AddComponent<LayoutElement>();
         expTextLayout.preferredHeight = 31f;
 
@@ -365,6 +369,7 @@ public sealed class MainMenuView : MonoBehaviour
         GameObject fillObject = new GameObject("ExpBarFill");
         fillObject.transform.SetParent(barBackgroundObject.transform,false);
         expBarFill = fillObject.AddComponent<Image>();
+        expBarFill.sprite = CreateRuntimeUiSprite();
         expBarFill.color = new Color(0.08f,0.55f,0.95f,1f);
         expBarFill.type = Image.Type.Filled;
         expBarFill.fillMethod = Image.FillMethod.Horizontal;
@@ -390,8 +395,8 @@ public sealed class MainMenuView : MonoBehaviour
         LayoutElement rankIconLayout = rankIconObject.AddComponent<LayoutElement>();
         rankIconLayout.preferredWidth = 42f;
         rankIconLayout.preferredHeight = 42f;
-        rankValueText = CreateToolbarText(rankGroup.transform,"RankLevelText",27f,TextAlignmentOptions.MidlineLeft);
-        rankValueText.fontStyle = FontStyles.Bold;
+        rankValueText = CreateToolbarText(rankGroup.transform,"RankLevelText",27,TextAnchor.MiddleLeft);
+        rankValueText.fontStyle = FontStyle.Bold;
         LayoutElement rankTextLayout = rankValueText.gameObject.AddComponent<LayoutElement>();
         rankTextLayout.preferredWidth = 125f;
     }
@@ -448,6 +453,22 @@ public sealed class MainMenuView : MonoBehaviour
             : 0f;
         rankValueText.text = "RANG " + rank;
 
+#if UNITY_EDITOR
+        Debug.Log(
+            "[Toolbar] Coins source = SaveData.coins = " + coins +
+            "; Current XP = SaveData.playerXp = " + xp +
+            "; XP required = " + requiredXp +
+            "; Rank = SaveData.playerRank = " + rank +
+            "; Refresh called from = " +
+            (force ? "Build/visibility/manual" : "GameManager.SaveChanged") +
+            "; Save loaded = " + (save != null) +
+            "; Coin text = " + coinsValueText.text +
+            "; EXP text = " + expValueText.text +
+            "; Rank text = " + rankValueText.text +
+            "; fillAmount = " + expBarFill.fillAmount.ToString("F4")
+        );
+#endif
+
     }
 
     private void SubscribeToSaveChanges()
@@ -498,20 +519,31 @@ public sealed class MainMenuView : MonoBehaviour
         return layout;
     }
 
-    private static TextMeshProUGUI CreateToolbarText(
-        Transform parent,string name,float size,TextAlignmentOptions alignment)
+    private static Text CreateToolbarText(
+        Transform parent,string name,int size,TextAnchor alignment)
     {
         GameObject go = new GameObject(name);
         go.transform.SetParent(parent,false);
-        TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
+        Text text = go.AddComponent<Text>();
+        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         text.fontSize = size;
-        text.fontStyle = FontStyles.Bold;
+        text.fontStyle = FontStyle.Bold;
         text.alignment = alignment;
         text.color = new Color(1f,0.88f,0.62f,1f);
         text.raycastTarget = false;
-        text.textWrappingMode = TextWrappingModes.NoWrap;
-        text.overflowMode = TextOverflowModes.Ellipsis;
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Truncate;
         return text;
+    }
+
+    private static Sprite CreateRuntimeUiSprite()
+    {
+        return Sprite.Create(
+            Texture2D.whiteTexture,
+            new Rect(0f,0f,Texture2D.whiteTexture.width,Texture2D.whiteTexture.height),
+            new Vector2(0.5f,0.5f),
+            100f
+        );
     }
 
     private void CreateLoadingOverlay()
