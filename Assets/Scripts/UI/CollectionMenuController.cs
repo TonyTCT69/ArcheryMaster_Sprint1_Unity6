@@ -6,6 +6,7 @@ using UnityEngine.UI;
 [DefaultExecutionOrder(-5000)]
 public sealed class CollectionMenuController : MonoBehaviour
 {
+    private const float PanelScale = 0.90f;
     public static CollectionMenuController Instance
     {
         get;
@@ -262,6 +263,11 @@ public sealed class CollectionMenuController : MonoBehaviour
         dimmer.raycastTarget =
             true;
 
+        Button dimmerButton = dimmerObject.AddComponent<Button>();
+        dimmerButton.targetGraphic = dimmer;
+        dimmerButton.transition = Selectable.Transition.None;
+        dimmerButton.onClick.AddListener(Close);
+
         Stretch(
             dimmer.rectTransform
         );
@@ -302,26 +308,15 @@ public sealed class CollectionMenuController : MonoBehaviour
 
         // Correctif 26 : panneau principal en bois sombre, harmonisé
         // avec le menu de sélection de personnage.
-        panel.color =
-            new Color(
-                0.18f,
-                0.085f,
-                0.035f,
-                0.995f
-            );
+        panel.color = Color.clear;
+        panel.raycastTarget = true;
 
         Outline panelOutline =
             panelObject.AddComponent<
                 Outline
             >();
 
-        panelOutline.effectColor =
-            new Color(
-                0.93f,
-                0.63f,
-                0.17f,
-                1f
-            );
+        panelOutline.effectColor = Color.clear;
 
         panelOutline.effectDistance =
             new Vector2(
@@ -349,6 +344,18 @@ public sealed class CollectionMenuController : MonoBehaviour
                 0.5f,
                 0.5f
             );
+
+        panelRect.sizeDelta = new Vector2(1920f, 1080f);
+        panelRect.localScale = new Vector3(PanelScale, PanelScale, 1f);
+
+        GameObject artworkObject = new GameObject("CollectionMenuArtwork");
+        artworkObject.transform.SetParent(panelRect, false);
+        RawImage artwork = artworkObject.AddComponent<RawImage>();
+        artwork.texture = Resources.Load<Texture2D>(
+            "Textures/UI/collection_menu_v2_1_1");
+        artwork.raycastTarget = false;
+        Stretch(artwork.rectTransform);
+        artworkObject.transform.SetAsFirstSibling();
 
         CreateHeader();
         CreateTabs();
@@ -390,23 +397,12 @@ public sealed class CollectionMenuController : MonoBehaviour
             headerObject.AddComponent<Image>();
 
         headerImage.color =
-            new Color(
-                0.34f,
-                0.16f,
-                0.055f,
-                1f
-            );
+            Color.clear;
 
         Outline headerOutline =
             headerObject.AddComponent<Outline>();
 
-        headerOutline.effectColor =
-            new Color(
-                0.93f,
-                0.63f,
-                0.17f,
-                1f
-            );
+        headerOutline.effectColor = Color.clear;
 
         headerOutline.effectDistance =
             new Vector2(
@@ -462,6 +458,7 @@ public sealed class CollectionMenuController : MonoBehaviour
                     1f
                 )
             );
+        titleText.color = Color.clear;
 
         RectTransform titleRect =
             titleText.rectTransform;
@@ -508,6 +505,7 @@ public sealed class CollectionMenuController : MonoBehaviour
                     1f
                 )
             );
+        subtitleText.color = Color.clear;
 
         RectTransform subtitleRect =
             subtitleText.rectTransform;
@@ -628,20 +626,14 @@ public sealed class CollectionMenuController : MonoBehaviour
                 >();
 
             image.color =
-                GetInactiveTabColor();
+                new Color(0.15f, 0.055f, 0.015f, 0.12f);
 
             Outline outline =
                 buttonObject.AddComponent<
                     Outline
                 >();
 
-            outline.effectColor =
-                new Color(
-                    0.93f,
-                    0.63f,
-                    0.17f,
-                    0.90f
-                );
+            outline.effectColor = Color.clear;
 
             outline.effectDistance =
                 new Vector2(
@@ -703,6 +695,8 @@ public sealed class CollectionMenuController : MonoBehaviour
                     TextAnchor.MiddleCenter,
                     Color.white
                 );
+
+            text.color = Color.clear;
 
             Stretch(
                 text.rectTransform
@@ -980,10 +974,10 @@ public sealed class CollectionMenuController : MonoBehaviour
         viewportObject.transform.SetParent(panelRect, false);
 
         Image viewportImage = viewportObject.AddComponent<Image>();
-        viewportImage.color = new Color(0.12f, 0.055f, 0.025f, 0.94f);
+        viewportImage.color = new Color(0f, 0f, 0f, 0.08f);
 
         Outline viewportOutline = viewportObject.AddComponent<Outline>();
-        viewportOutline.effectColor = new Color(0.55f, 0.31f, 0.09f, 0.95f);
+        viewportOutline.effectColor = Color.clear;
         viewportOutline.effectDistance = new Vector2(2f, -2f);
 
         Mask mask = viewportObject.AddComponent<Mask>();
@@ -1042,26 +1036,14 @@ public sealed class CollectionMenuController : MonoBehaviour
                 Image
             >();
 
-        image.color =
-            new Color(
-                0.34f,
-                0.16f,
-                0.055f,
-                1f
-            );
+        image.color = Color.clear;
 
         Outline outline =
             buttonObject.AddComponent<
                 Outline
             >();
 
-        outline.effectColor =
-            new Color(
-                0.84f,
-                0.58f,
-                0.18f,
-                1f
-            );
+        outline.effectColor = Color.clear;
 
         outline.effectDistance =
             new Vector2(
@@ -1175,8 +1157,8 @@ public sealed class CollectionMenuController : MonoBehaviour
 
             tabImages[i].color =
                 representedTab == currentTab
-                ? GetActiveTabColor()
-                : GetInactiveTabColor();
+                ? new Color(0.93f, 0.63f, 0.17f, 0.20f)
+                : new Color(0f, 0f, 0f, 0.02f);
         }
 
         BuildCollectionItems();
@@ -1588,6 +1570,10 @@ public sealed class CollectionMenuController : MonoBehaviour
             ? new Vector2(5f, -5f)
             : new Vector2(3f, -3f);
 
+        Shadow depth = cardObject.AddComponent<Shadow>();
+        depth.effectColor = new Color(0.025f, 0.012f, 0.005f, 0.82f);
+        depth.effectDistance = new Vector2(8f, -10f);
+
         GameObject innerObject = new GameObject("InnerParchment");
         innerObject.transform.SetParent(cardObject.transform, false);
         Image inner = innerObject.AddComponent<Image>();
@@ -1897,40 +1883,33 @@ public sealed class CollectionMenuController : MonoBehaviour
 
         lastScreenSize = screen;
 
-        float aspect = Screen.height > 0
-            ? Screen.width / (float)Screen.height
-            : 16f / 9f;
+        // Comme l'artwork Personnages, toute la composition 1920 x 1080 est
+        // réduite uniformément de 10 %. Aucun enfant n'est redimensionné seul.
+        panelRect.sizeDelta = new Vector2(1920f, 1080f);
+        panelRect.localScale = new Vector3(PanelScale, PanelScale, 1f);
 
-        bool veryWide = aspect >= 2f;
-        float maximumHeight = Mathf.Max(720f, safeAreaRect.rect.height - 32f);
-
-        panelRect.sizeDelta = new Vector2(
-            veryWide ? 1480f : 1420f,
-            Mathf.Min(900f, maximumHeight));
-
-        float panelWidth = panelRect.sizeDelta.x;
-        const float sideMargin = 40f;
-        const float tabGap = 18f;
-        float tabsTotalWidth = panelWidth - sideMargin * 2f;
-        float tabWidth = (tabsTotalWidth - tabGap * 2f) / 3f;
+        const float tabWidth = 350f;
+        const float tabGap = 58f;
 
         for (int i = 0; i < tabButtons.Count; i++)
         {
             RectTransform tab = tabButtons[i].GetComponent<RectTransform>();
-            tab.sizeDelta = new Vector2(tabWidth, 64f);
+            tab.anchorMin = tab.anchorMax = new Vector2(0.5f, 1f);
+            tab.pivot = new Vector2(0.5f, 1f);
+            tab.sizeDelta = new Vector2(tabWidth, 88f);
             tab.anchoredPosition = new Vector2(
-                sideMargin + i * (tabWidth + tabGap),
-                -154f);
+                (i - 1) * (tabWidth + tabGap),
+                -214f);
         }
 
         if (targetModeBar != null)
         {
             RectTransform bar = targetModeBar.GetComponent<RectTransform>();
-            float modeBarWidth = Mathf.Min(960f, tabsTotalWidth);
+            float modeBarWidth = 900f;
             const float modeGap = 18f;
             float modeWidth = (modeBarWidth - modeGap * 2f) / 3f;
             bar.sizeDelta = new Vector2(modeBarWidth, 60f);
-            bar.anchoredPosition = new Vector2(0f, -226f);
+            bar.anchoredPosition = new Vector2(0f, -304f);
 
             for (int i = 0; i < targetModeImages.Count; i++)
             {
@@ -1946,14 +1925,8 @@ public sealed class CollectionMenuController : MonoBehaviour
         {
             RectTransform viewportRect = viewport as RectTransform;
             bool targets = currentTab == CollectionTab.Target;
-            float topInset = targets ? 305f : 250f;
-            const float bottomInset = 100f;
-            viewportRect.sizeDelta = new Vector2(
-                tabsTotalWidth,
-                panelRect.sizeDelta.y - topInset - bottomInset);
-            viewportRect.anchoredPosition = new Vector2(
-                0f,
-                (bottomInset - topInset) * 0.5f);
+            viewportRect.sizeDelta = new Vector2(1210f, targets ? 470f : 535f);
+            viewportRect.anchoredPosition = new Vector2(0f, targets ? -118f : -83f);
 
             GridLayoutGroup grid = contentRect.GetComponent<GridLayoutGroup>();
             float available =
@@ -1962,7 +1935,7 @@ public sealed class CollectionMenuController : MonoBehaviour
                 grid.padding.right -
                 grid.spacing.x * 3f;
 
-            grid.cellSize = new Vector2(available / 4f, 420f);
+            grid.cellSize = new Vector2(available / 4f, targets ? 390f : 420f);
         }
     }
 
