@@ -61,6 +61,7 @@ public sealed class CollectionMenuController : MonoBehaviour
     private GameObject targetModeBar;
     private readonly List<Image> targetModeImages = new List<Image>();
     private readonly List<Outline> targetModeOutlines = new List<Outline>();
+    private readonly List<Image> targetModeAccents = new List<Image>();
     private readonly List<TargetSelectionMode> targetModeValues =
         new List<TargetSelectionMode>();
     private readonly List<Text> targetModeLabels = new List<Text>();
@@ -721,7 +722,17 @@ public sealed class CollectionMenuController : MonoBehaviour
         bar.anchorMin = bar.anchorMax = new Vector2(0.5f, 1f);
         bar.pivot = new Vector2(0.5f, 1f);
         bar.anchoredPosition = new Vector2(0f, -226f);
-        bar.sizeDelta = new Vector2(900f, 56f);
+        bar.sizeDelta = new Vector2(900f, 64f);
+
+        HorizontalLayoutGroup layout =
+            targetModeBar.AddComponent<HorizontalLayoutGroup>();
+        layout.padding = new RectOffset(0, 0, 0, 0);
+        layout.spacing = 18f;
+        layout.childAlignment = TextAnchor.MiddleCenter;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = false;
+        layout.childForceExpandHeight = false;
 
         string[] labels = { "FRUITS", "LÉGUMES", "MIXTES" };
         TargetSelectionMode[] modes =
@@ -737,23 +748,35 @@ public sealed class CollectionMenuController : MonoBehaviour
             obj.transform.SetParent(bar, false);
             Image image = obj.AddComponent<Image>();
             image.color = GetInactiveTabColor();
+            Shadow shadow = obj.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0.025f, 0.012f, 0.006f, 0.85f);
+            shadow.effectDistance = new Vector2(0f, -5f);
             Outline outline = obj.AddComponent<Outline>();
             outline.effectColor = new Color(0.93f, 0.63f, 0.17f, 0.9f);
             outline.effectDistance = new Vector2(2f, -2f);
             RectTransform rect = image.rectTransform;
-            rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
-            rect.pivot = new Vector2(0f, 0.5f);
-            rect.anchoredPosition = new Vector2(i * 306f, 0f);
-            rect.sizeDelta = new Vector2(288f, 52f);
+            LayoutElement element = obj.AddComponent<LayoutElement>();
+            element.minWidth = element.preferredWidth = 288f;
+            element.minHeight = element.preferredHeight = 60f;
+            element.flexibleWidth = 0f;
+            element.flexibleHeight = 0f;
             Button button = obj.AddComponent<Button>();
             button.targetGraphic = image;
             button.onClick.AddListener(() => SetTargetMode(mode));
+
+            GameObject accentObject = new GameObject("ModeAccent");
+            accentObject.transform.SetParent(rect, false);
+            Image accent = accentObject.AddComponent<Image>();
+            accent.raycastTarget = false;
+            SetRect(accent.rectTransform, 0f, 0f, 1f, 0.09f);
+
             Text label = CreateText(rect, "Label", labels[i], 18, FontStyle.Bold,
-                TextAnchor.MiddleCenter, Color.white);
-            SetRect(label.rectTransform, 0.28f, 0f, 0.98f, 1f);
+                TextAnchor.MiddleCenter, new Color(1f, 0.91f, 0.68f, 1f));
+            SetRect(label.rectTransform, 0.30f, 0f, 0.96f, 1f);
             CreateTargetModeIcons(rect, mode);
             targetModeImages.Add(image);
             targetModeOutlines.Add(outline);
+            targetModeAccents.Add(accent);
             targetModeValues.Add(mode);
             targetModeLabels.Add(label);
         }
@@ -789,13 +812,18 @@ public sealed class CollectionMenuController : MonoBehaviour
             targetModeImages[i].color = GetTargetModeColor(
                 targetModeValues[i], active);
             targetModeOutlines[i].effectColor = active
-                ? new Color(0.38f, 1f, 0.32f, 1f)
+                ? new Color(1f, 0.79f, 0.28f, 1f)
                 : new Color(0.93f, 0.63f, 0.17f, 0.9f);
             targetModeOutlines[i].effectDistance = active
-                ? new Vector2(4f, -4f)
+                ? new Vector2(3f, -3f)
                 : new Vector2(2f, -2f);
-            targetModeLabels[i].text = GetTargetModeLabel(targetModeValues[i]) +
-                (active ? "\nMODE ACTIF" : string.Empty);
+            targetModeAccents[i].color = active
+                ? GetTargetModeAccentColor(targetModeValues[i])
+                : new Color(0.30f, 0.14f, 0.04f, 0.65f);
+            targetModeLabels[i].text = GetTargetModeLabel(targetModeValues[i]);
+            targetModeLabels[i].color = active
+                ? Color.white
+                : new Color(1f, 0.91f, 0.68f, 1f);
         }
     }
 
@@ -2003,23 +2031,29 @@ public sealed class CollectionMenuController : MonoBehaviour
         TargetSelectionMode mode,
         bool active)
     {
+        if (!active)
+            return GetInactiveTabColor();
+
         switch (mode)
         {
             case TargetSelectionMode.Fruits:
-                return active
-                    ? new Color(0.02f, 0.32f, 0.06f, 1f)
-                    : new Color(0.02f, 0.20f, 0.04f, 1f);
+                return new Color(0.15f, 0.18f, 0.045f, 1f);
 
             case TargetSelectionMode.Vegetables:
-                return active
-                    ? new Color(0.50f, 0.20f, 0.015f, 1f)
-                    : new Color(0.34f, 0.12f, 0.01f, 1f);
+                return new Color(0.24f, 0.105f, 0.025f, 1f);
 
             default:
-                return active
-                    ? new Color(0.30f, 0.12f, 0.34f, 1f)
-                    : new Color(0.19f, 0.07f, 0.22f, 1f);
+                return new Color(0.19f, 0.075f, 0.17f, 1f);
         }
+    }
+
+    private static Color GetTargetModeAccentColor(TargetSelectionMode mode)
+    {
+        if (mode == TargetSelectionMode.Fruits)
+            return new Color(0.36f, 0.78f, 0.20f, 1f);
+        if (mode == TargetSelectionMode.Vegetables)
+            return new Color(0.92f, 0.43f, 0.10f, 1f);
+        return new Color(0.66f, 0.30f, 0.78f, 1f);
     }
 
     private static Text CreateText(
