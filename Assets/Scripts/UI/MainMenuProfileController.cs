@@ -8,6 +8,8 @@ using UnityEngine.UI;
 /// </summary>
 public sealed class MainMenuProfileController : MonoBehaviour
 {
+    private const float PanelScale = 0.90f;
+
     public bool IsOpen { get; private set; }
 
     private MainMenuView view;
@@ -63,8 +65,12 @@ public sealed class MainMenuProfileController : MonoBehaviour
 
         Image backdrop = root.AddComponent<Image>();
         backdrop.color = Color.black;
-        backdrop.raycastTarget = false;
+        backdrop.raycastTarget = true;
         Stretch(backdrop.rectTransform);
+        Button backdropButton = root.AddComponent<Button>();
+        backdropButton.targetGraphic = backdrop;
+        backdropButton.transition = Selectable.Transition.None;
+        backdropButton.onClick.AddListener(Close);
 
         group = root.AddComponent<CanvasGroup>();
         group.alpha = 0f;
@@ -75,10 +81,16 @@ public sealed class MainMenuProfileController : MonoBehaviour
         panel.transform.SetParent(root.transform, false);
         RawImage artwork = panel.AddComponent<RawImage>();
         artwork.texture = Resources.Load<Texture2D>("Textures/UI/character_menu_v2_1");
-        artwork.raycastTarget = false;
+        // The artwork catches clicks inside the panel so they never reach the
+        // full-screen backdrop button. Child hit areas remain interactive.
+        artwork.raycastTarget = true;
+        Button panelClickBlocker = panel.AddComponent<Button>();
+        panelClickBlocker.targetGraphic = artwork;
+        panelClickBlocker.transition = Selectable.Transition.None;
         panelRect = artwork.rectTransform;
         panelRect.anchorMin = panelRect.anchorMax = panelRect.pivot = new Vector2(0.5f, 0.5f);
         panelRect.sizeDelta = new Vector2(1920f, 1080f);
+        panelRect.localScale = new Vector3(PanelScale, PanelScale, 1f);
 
         CreateHitArea(panel.transform, "RowanEquipHitArea", new Vector2(-342f, -352f),
             new Vector2(450f, 70f), () => SelectCharacter(0));
@@ -177,12 +189,14 @@ public sealed class MainMenuProfileController : MonoBehaviour
             elapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(elapsed / 0.20f);
             group.alpha = t;
-            panelRect.localScale = Vector3.Lerp(new Vector3(0.90f, 0.90f, 1f),
-                Vector3.one, 1f - Mathf.Pow(1f - t, 3f));
+            panelRect.localScale = Vector3.Lerp(
+                new Vector3(PanelScale * 0.90f, PanelScale * 0.90f, 1f),
+                new Vector3(PanelScale, PanelScale, 1f),
+                1f - Mathf.Pow(1f - t, 3f));
             yield return null;
         }
         group.alpha = 1f;
-        panelRect.localScale = Vector3.one;
+        panelRect.localScale = new Vector3(PanelScale, PanelScale, 1f);
         group.interactable = true;
     }
 
@@ -195,13 +209,14 @@ public sealed class MainMenuProfileController : MonoBehaviour
             elapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(elapsed / 0.14f);
             group.alpha = 1f - t;
-            panelRect.localScale = Vector3.Lerp(Vector3.one,
-                new Vector3(0.96f, 0.96f, 1f), t);
+            panelRect.localScale = Vector3.Lerp(
+                new Vector3(PanelScale, PanelScale, 1f),
+                new Vector3(PanelScale * 0.96f, PanelScale * 0.96f, 1f), t);
             yield return null;
         }
         group.blocksRaycasts = false;
         group.alpha = 0f;
-        panelRect.localScale = Vector3.one;
+        panelRect.localScale = new Vector3(PanelScale, PanelScale, 1f);
         root.SetActive(false);
         IsOpen = false;
     }
