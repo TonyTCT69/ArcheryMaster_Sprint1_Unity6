@@ -8,8 +8,8 @@ public static class RetroGUI
 
     private static readonly Color OutlineColor =
         new Color(
-            0.07f,
-            0.045f,
+            0.035f,
+            0.012f,
             0.025f,
             1f
         );
@@ -239,10 +239,10 @@ public static class MainMenuButtonVisualStyle
 
         ColorBlock colors = button.colors;
         colors.normalColor = Color.white;
-        colors.highlightedColor = new Color(1f, 0.94f, 0.78f, 1f);
-        colors.pressedColor = new Color(0.78f, 0.70f, 0.58f, 1f);
+        colors.highlightedColor = new Color(0.82f, 1f, 0.58f, 1f);
+        colors.pressedColor = new Color(0.64f, 0.80f, 0.38f, 1f);
         colors.selectedColor = colors.highlightedColor;
-        colors.disabledColor = new Color(0.45f, 0.45f, 0.45f, 0.7f);
+        colors.disabledColor = new Color(0.47f, 0.43f, 0.37f, 0.78f);
         colors.colorMultiplier = 1f;
         colors.fadeDuration = 0.08f;
         button.colors = colors;
@@ -263,7 +263,7 @@ public static class MainMenuButtonVisualStyle
         label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         label.fontStyle = FontStyle.Bold;
         label.alignment = TextAnchor.MiddleCenter;
-        label.color = new Color(1f, 0.88f, 0.58f, 1f);
+        label.color = new Color(1f, 0.91f, 0.66f, 1f);
 
         Shadow shadow = label.GetComponent<Shadow>();
         if (shadow == null)
@@ -275,7 +275,7 @@ public static class MainMenuButtonVisualStyle
         Outline outline = label.GetComponent<Outline>();
         if (outline == null)
             outline = label.gameObject.AddComponent<Outline>();
-        outline.effectColor = new Color(0.16f, 0.07f, 0.015f, 0.9f);
+        outline.effectColor = new Color(0.035f, 0.012f, 0.025f, 0.9f);
         outline.effectDistance = new Vector2(1f, -1f);
         outline.useGraphicAlpha = true;
     }

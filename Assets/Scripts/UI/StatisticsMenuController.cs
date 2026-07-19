@@ -77,10 +77,10 @@ public sealed class StatisticsMenuController : MonoBehaviour
         full.offsetMin = Vector2.zero;
         full.offsetMax = Vector2.zero;
 
-        Image dim = CreateImage(root.transform, "Dim", new Color(0.015f, 0.025f, 0.045f, 0.97f));
+        Image dim = CreateImage(root.transform, "Dim", FruitGardenUITheme.NightPlum);
         Stretch(dim.rectTransform);
 
-        Image panel = CreateImage(root.transform, "Panel", new Color(0.055f, 0.075f, 0.11f, 1f));
+        Image panel = CreateImage(root.transform, "Panel", FruitGardenUITheme.OrchardBrown);
         RectTransform panelRect = panel.rectTransform;
         panelRect.anchorMin = new Vector2(0.5f, 0.5f);
         panelRect.anchorMax = new Vector2(0.5f, 0.5f);
@@ -88,7 +88,7 @@ public sealed class StatisticsMenuController : MonoBehaviour
         panelRect.sizeDelta = new Vector2(1160f, 850f);
 
         Outline border = panel.gameObject.AddComponent<Outline>();
-        border.effectColor = new Color(0.78f, 0.53f, 0.20f, 1f);
+        border.effectColor = FruitGardenUITheme.RipeGold;
         border.effectDistance = new Vector2(4f, -4f);
 
         Text title = CreateText(panel.transform, "Title", "STATISTIQUES", 54, TextAnchor.MiddleCenter);
@@ -136,7 +136,7 @@ public sealed class StatisticsMenuController : MonoBehaviour
 
     private static void CreateStat(Transform parent, string label, float y, out Text value)
     {
-        Image card = CreateImage(parent, label.Replace(" ", "") + "Card", new Color(0.09f, 0.12f, 0.17f, 1f));
+        Image card = CreateImage(parent, label.Replace(" ", "") + "Card", new Color(0.18f, 0.095f, 0.055f, 1f));
         RectTransform rect = card.rectTransform;
         rect.anchorMin = new Vector2(0.10f, y);
         rect.anchorMax = new Vector2(0.90f, y + 0.105f);
@@ -146,7 +146,7 @@ public sealed class StatisticsMenuController : MonoBehaviour
         Text name = CreateText(card.transform, "Label", label, 29, TextAnchor.MiddleLeft);
         SetRect(name.rectTransform, new Vector2(0.04f, 0f), new Vector2(0.62f, 1f));
         value = CreateText(card.transform, "Value", "0", 39, TextAnchor.MiddleRight);
-        value.color = new Color(1f, 0.78f, 0.27f, 1f);
+        value.color = FruitGardenUITheme.LeafGreen;
         SetRect(value.rectTransform, new Vector2(0.60f, 0f), new Vector2(0.95f, 1f));
     }
 
@@ -155,13 +155,13 @@ public sealed class StatisticsMenuController : MonoBehaviour
         Text name = CreateText(parent, label + "Label", label, 22, TextAnchor.MiddleCenter);
         SetRect(name.rectTransform, new Vector2(x1, 0.14f), new Vector2(x2, 0.20f));
         value = CreateText(parent, label + "Value", "0", 34, TextAnchor.MiddleCenter);
-        value.color = new Color(1f, 0.78f, 0.27f, 1f);
+        value.color = FruitGardenUITheme.LeafGreen;
         SetRect(value.rectTransform, new Vector2(x1, 0.08f), new Vector2(x2, 0.15f));
     }
 
     private static Button CreateButton(Transform parent, string name, string label)
     {
-        Image image = CreateImage(parent, name, new Color(0.17f, 0.23f, 0.32f, 1f));
+        Image image = CreateImage(parent, name, FruitGardenUITheme.OrchardBrown);
         Button button = image.gameObject.AddComponent<Button>();
         button.targetGraphic = image;
         Text text = CreateText(image.transform, "Text", label, 24, TextAnchor.MiddleCenter);

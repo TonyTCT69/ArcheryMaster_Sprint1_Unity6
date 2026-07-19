@@ -248,7 +248,7 @@ public sealed class MainMenuView : MonoBehaviour
         Image background =
             panel.AddComponent<Image>();
 
-        background.color = new Color(0.12f,0.065f,0.025f,0.98f);
+        background.color = FruitGardenUITheme.OrchardBrown;
 
         background.raycastTarget =
             false;
@@ -263,7 +263,7 @@ public sealed class MainMenuView : MonoBehaviour
         Outline border =
             panel.AddComponent<Outline>();
 
-        border.effectColor = new Color(0.92f,0.63f,0.16f,1f);
+        border.effectColor = FruitGardenUITheme.RipeGold;
 
         border.effectDistance =
             new Vector2(
@@ -370,7 +370,7 @@ public sealed class MainMenuView : MonoBehaviour
         fillObject.transform.SetParent(barBackgroundObject.transform,false);
         expBarFill = fillObject.AddComponent<Image>();
         expBarFill.sprite = CreateRuntimeUiSprite();
-        expBarFill.color = new Color(0.08f,0.55f,0.95f,1f);
+        expBarFill.color = FruitGardenUITheme.LeafGreen;
         expBarFill.type = Image.Type.Filled;
         expBarFill.fillMethod = Image.FillMethod.Horizontal;
         expBarFill.fillOrigin = (int)Image.OriginHorizontal.Left;

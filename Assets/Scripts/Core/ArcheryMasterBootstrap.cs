@@ -6,6 +6,9 @@ public static class ArcheryMasterBootstrap
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
     {
+        if (Object.FindFirstObjectByType<FruitGardenUITheme>() == null)
+            new GameObject("FruitGardenUITheme").AddComponent<FruitGardenUITheme>();
+
         if (Object.FindFirstObjectByType<AudioManager>() == null)
             new GameObject("AudioManager").AddComponent<AudioManager>();
 
