@@ -145,9 +145,6 @@ public sealed class MainMenuController : MonoBehaviour
         }
 
         PlayClick();
-
-        if (CharacterMenuController.Instance != null)
-            CharacterMenuController.Instance.Open();
     }
 
     private void HandleOpenCollection()
