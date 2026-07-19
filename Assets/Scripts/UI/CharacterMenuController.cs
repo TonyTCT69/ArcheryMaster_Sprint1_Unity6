@@ -93,24 +93,15 @@ public sealed class CharacterMenuController : MonoBehaviour
     {
         GameObject go = new GameObject("MainPanel");
         go.transform.SetParent(root.transform, false);
-        Image panel = go.AddComponent<Image>();
-        panelSprite = CreateButtonStylePanelSprite();
-        panel.sprite = panelSprite;
-        panel.type = Image.Type.Sliced;
-        panel.fillCenter = true;
-        panel.pixelsPerUnitMultiplier = 1f;
-        panel.color = Color.white;
-        panel.raycastTarget = true;
+        RawImage artwork = go.AddComponent<RawImage>();
+        artwork.texture = Resources.Load<Texture2D>(
+            "Textures/UI/character_menu_v2_1");
+        artwork.color = Color.white;
+        artwork.raycastTarget = true;
 
-        mainPanel = panel.rectTransform;
+        mainPanel = artwork.rectTransform;
         mainPanel.anchorMin = mainPanel.anchorMax = new Vector2(0.5f, 0.5f);
         mainPanel.pivot = new Vector2(0.5f, 0.5f);
-
-        Text title = CreateText(mainPanel, "Title", "PERSONNAGES", 48);
-        SetTopCentered(title.rectTransform, new Vector2(0f, -62f), new Vector2(720f, 72f));
-
-        CreateIconSlot("IconSlot01", -235f, "Textures/Characters/archer_0");
-        CreateIconSlot("IconSlot02", 235f, "Textures/Characters/archer_1");
         CreateCloseButton();
     }
 
@@ -177,32 +168,19 @@ public sealed class CharacterMenuController : MonoBehaviour
     {
         GameObject go = new GameObject("CloseButton");
         go.transform.SetParent(mainPanel, false);
-        RawImage background = go.AddComponent<RawImage>();
-        background.texture = Resources.Load<Texture2D>("Textures/Menu/CenterNavigationButton");
+        Image background = go.AddComponent<Image>();
+        background.color = Color.clear;
 
         RectTransform rect = background.rectTransform;
         rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
         rect.pivot = new Vector2(0.5f, 0f);
-        rect.anchoredPosition = new Vector2(0f, 58f);
-        rect.sizeDelta = new Vector2(420f, 88f);
+        rect.anchoredPosition = new Vector2(0f, 32f);
+        rect.sizeDelta = new Vector2(420f, 82f);
 
         Button button = go.AddComponent<Button>();
         button.targetGraphic = background;
-        ColorBlock colors = button.colors;
-        colors.highlightedColor = new Color(1f, 0.94f, 0.78f, 1f);
-        colors.pressedColor = new Color(0.78f, 0.70f, 0.58f, 1f);
-        colors.selectedColor = colors.highlightedColor;
-        colors.fadeDuration = 0.08f;
-        button.colors = colors;
+        button.transition = Selectable.Transition.None;
         button.onClick.AddListener(Close);
-
-        MainMenuPressFeedback feedback = go.AddComponent<MainMenuPressFeedback>();
-        feedback.Target = rect;
-
-        Text label = CreateText(rect, "Label", "FERMER", 32);
-        Stretch(label.rectTransform);
-        label.rectTransform.offsetMin = new Vector2(32f, 8f);
-        label.rectTransform.offsetMax = new Vector2(-32f, -8f);
     }
 
     private static Text CreateText(Transform parent, string name, string value, int size)
@@ -232,8 +210,9 @@ public sealed class CharacterMenuController : MonoBehaviour
         Vector2 screenSize = new Vector2(Screen.width, Screen.height);
         if (!force && screenSize == lastScreenSize) return;
         lastScreenSize = screenSize;
-        float aspect = Screen.height > 0 ? Screen.width / (float)Screen.height : 16f / 9f;
-        mainPanel.sizeDelta = aspect < 1.55f ? new Vector2(1020f, 760f) : new Vector2(1120f, 760f);
+        // The approved composition is 16:9; scale it uniformly so its baked
+        // buttons, typography and character cards are never stretched.
+        mainPanel.sizeDelta = new Vector2(1728f, 972f);
     }
 
     private static void EnsureEventSystem()

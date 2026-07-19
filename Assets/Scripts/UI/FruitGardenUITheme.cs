@@ -59,6 +59,11 @@ public sealed class FruitGardenUITheme : MonoBehaviour
 
     private static void ThemeText(Text text)
     {
+        // Transparent labels are intentional hit/layout proxies over recent
+        // menu artworks. Restyling them would reveal the legacy layer twice.
+        if (text.color.a <= 0.01f)
+            return;
+
         text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         text.fontStyle = FontStyle.Bold;
 
@@ -85,6 +90,11 @@ public sealed class FruitGardenUITheme : MonoBehaviour
 
         if (button != null)
         {
+            // Keep invisible hit targets invisible when the approved artwork
+            // already contains the complete button visual.
+            if (image.color.a <= 0.02f)
+                return;
+
             MainMenuButtonVisualStyle.Apply(button, image, FindButtonLabel(button));
             ColorBlock states = button.colors;
             states.normalColor = Color.white;

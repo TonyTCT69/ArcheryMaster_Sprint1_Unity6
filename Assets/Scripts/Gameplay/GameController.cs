@@ -1238,7 +1238,8 @@ public sealed class GameController : MonoBehaviour
             LoadWorldBackground("forest_background");
 
         panel = Resources.Load<Texture2D>("Textures/UI/panel");
-        button = Resources.Load<Texture2D>("Textures/UI/button");
+        button = Resources.Load<Texture2D>(
+            "Textures/Menu/CenterNavigationButton");
         hudPanel = Resources.Load<Texture2D>("Textures/UI/hud_panel");
         windIcon = Resources.Load<Texture2D>("Textures/Gameplay/icon_wind");
 
