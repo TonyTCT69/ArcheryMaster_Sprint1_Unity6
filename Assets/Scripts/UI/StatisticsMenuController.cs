@@ -80,7 +80,9 @@ public sealed class StatisticsMenuController : MonoBehaviour
         Image dim = CreateImage(root.transform, "Dim", FruitGardenUITheme.NightPlum);
         Stretch(dim.rectTransform);
 
-        Image panel = CreateImage(root.transform, "Panel", FruitGardenUITheme.OrchardBrown);
+        Image panel = CreateImage(root.transform, "Panel", Color.white);
+        panel.sprite = FruitGardenUITheme.GetPanelSprite();
+        panel.type = Image.Type.Sliced;
         RectTransform panelRect = panel.rectTransform;
         panelRect.anchorMin = new Vector2(0.5f, 0.5f);
         panelRect.anchorMax = new Vector2(0.5f, 0.5f);

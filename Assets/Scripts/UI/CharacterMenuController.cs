@@ -93,22 +93,33 @@ public sealed class CharacterMenuController : MonoBehaviour
     {
         GameObject go = new GameObject("MainPanel");
         go.transform.SetParent(root.transform, false);
-        RawImage artwork = go.AddComponent<RawImage>();
+        Image frame = go.AddComponent<Image>();
+        frame.sprite = FruitGardenUITheme.GetPanelSprite();
+        frame.type = Image.Type.Sliced;
+        frame.color = Color.white;
+        frame.raycastTarget = true;
+
+        mainPanel = frame.rectTransform;
+        mainPanel.anchorMin = mainPanel.anchorMax = new Vector2(0.5f, 0.5f);
+        mainPanel.pivot = new Vector2(0.5f, 0.5f);
+
+        GameObject artworkObject = new GameObject("CharacterMenuArtwork");
+        artworkObject.transform.SetParent(mainPanel, false);
+        RawImage artwork = artworkObject.AddComponent<RawImage>();
         artwork.texture = Resources.Load<Texture2D>(
             "Textures/UI/character_menu_v2_1");
         artwork.color = Color.white;
-        artwork.raycastTarget = true;
-
-        mainPanel = artwork.rectTransform;
-        mainPanel.anchorMin = mainPanel.anchorMax = new Vector2(0.5f, 0.5f);
-        mainPanel.pivot = new Vector2(0.5f, 0.5f);
+        artwork.raycastTarget = false;
+        Stretch(artwork.rectTransform);
+        artwork.rectTransform.offsetMin = new Vector2(44f, 44f);
+        artwork.rectTransform.offsetMax = new Vector2(-44f, -44f);
         CreateCloseButton();
     }
 
     private static Sprite CreateButtonStylePanelSprite()
     {
         Texture2D texture = Resources.Load<Texture2D>(
-            "Textures/Menu/CenterNavigationButton"
+            "Textures/UI/Theme/button_iron_gold"
         );
 
         if (texture == null)

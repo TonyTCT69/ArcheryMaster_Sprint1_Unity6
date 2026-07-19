@@ -19,8 +19,8 @@ public sealed class ChestMenuController : MonoBehaviour
 
     private void Awake()
     {
-        panel = Resources.Load<Texture2D>("Textures/UI/panel");
-        button = Resources.Load<Texture2D>("Textures/Menu/CenterNavigationButton");
+        panel = Resources.Load<Texture2D>("Textures/UI/Theme/panel_iron_gold");
+        button = Resources.Load<Texture2D>("Textures/UI/Theme/button_iron_gold");
 
         if (panel != null)
             panel.filterMode = FilterMode.Point;

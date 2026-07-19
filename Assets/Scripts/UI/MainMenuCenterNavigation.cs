@@ -26,7 +26,7 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
             return;
 
         buttonTexture = Resources.Load<Texture2D>(
-            "Textures/Menu/CenterNavigationButton"
+            "Textures/UI/Theme/button_iron_gold"
         );
 
         CreateColumn();

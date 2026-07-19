@@ -356,6 +356,8 @@ public sealed class CollectionMenuController : MonoBehaviour
             "Textures/UI/collection_menu_v2_1_1");
         artwork.raycastTarget = false;
         Stretch(artwork.rectTransform);
+        artwork.rectTransform.offsetMin = new Vector2(36f, 36f);
+        artwork.rectTransform.offsetMax = new Vector2(-36f, -36f);
         artworkObject.transform.SetAsFirstSibling();
 
         CreateHeader();

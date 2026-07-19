@@ -509,32 +509,32 @@ public sealed class GameOverController : MonoBehaviour
     {
         panel =
             Resources.Load<Texture2D>(
-                "Textures/UI/panel"
+                "Textures/UI/Theme/panel_iron_gold"
             );
 
         card =
             Resources.Load<Texture2D>(
-                "Textures/UI/retro_card"
+                "Textures/UI/Theme/panel_iron_gold"
             );
 
         button =
             Resources.Load<Texture2D>(
-                "Textures/Menu/CenterNavigationButton"
+                "Textures/UI/Theme/button_iron_gold"
             );
 
         blueButton =
             Resources.Load<Texture2D>(
-                "Textures/Menu/CenterNavigationButton"
+                "Textures/UI/Theme/button_iron_gold"
             );
 
         redButton =
             Resources.Load<Texture2D>(
-                "Textures/Menu/CenterNavigationButton"
+                "Textures/UI/Theme/button_iron_gold"
             );
 
         titleRibbon =
             Resources.Load<Texture2D>(
-                "Textures/UI/retro_title_ribbon"
+                "Textures/UI/Theme/button_iron_gold"
             );
 
         iconReplay =

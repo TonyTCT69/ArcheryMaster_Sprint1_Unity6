@@ -218,9 +218,6 @@ public static class RetroGUI
 /// </summary>
 public static class MainMenuButtonVisualStyle
 {
-    private const string TexturePath =
-        "Textures/Menu/CenterNavigationButton";
-
     private static Sprite slicedSprite;
 
     public static void Apply(Button button, Image background, Text label = null)
@@ -239,8 +236,8 @@ public static class MainMenuButtonVisualStyle
 
         ColorBlock colors = button.colors;
         colors.normalColor = Color.white;
-        colors.highlightedColor = new Color(0.82f, 1f, 0.58f, 1f);
-        colors.pressedColor = new Color(0.64f, 0.80f, 0.38f, 1f);
+        colors.highlightedColor = new Color(1f, 0.88f, 0.50f, 1f);
+        colors.pressedColor = new Color(0.38f, 0.62f, 0.88f, 1f);
         colors.selectedColor = colors.highlightedColor;
         colors.disabledColor = new Color(0.47f, 0.43f, 0.37f, 0.78f);
         colors.colorMultiplier = 1f;
@@ -263,7 +260,7 @@ public static class MainMenuButtonVisualStyle
         label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         label.fontStyle = FontStyle.Bold;
         label.alignment = TextAnchor.MiddleCenter;
-        label.color = new Color(1f, 0.91f, 0.66f, 1f);
+        label.color = FruitGardenUITheme.Cream;
 
         Shadow shadow = label.GetComponent<Shadow>();
         if (shadow == null)
@@ -285,25 +282,7 @@ public static class MainMenuButtonVisualStyle
         if (slicedSprite != null)
             return slicedSprite;
 
-        Texture2D texture = Resources.Load<Texture2D>(TexturePath);
-        if (texture == null)
-            return null;
-
-        float horizontalBorder = Mathf.Min(150f, texture.width * 0.22f);
-        float verticalBorder = Mathf.Min(72f, texture.height * 0.24f);
-        slicedSprite = Sprite.Create(
-            texture,
-            new Rect(0f, 0f, texture.width, texture.height),
-            new Vector2(0.5f, 0.5f),
-            100f,
-            0u,
-            SpriteMeshType.FullRect,
-            new Vector4(
-                horizontalBorder,
-                verticalBorder,
-                horizontalBorder,
-                verticalBorder));
-        slicedSprite.name = "CenterNavigationButton_RuntimeSliced";
+        slicedSprite = FruitGardenUITheme.GetButtonSprite();
         return slicedSprite;
     }
 }

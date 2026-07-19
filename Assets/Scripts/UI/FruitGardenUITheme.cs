@@ -9,13 +9,16 @@ using UnityEngine.UI;
 [DisallowMultipleComponent]
 public sealed class FruitGardenUITheme : MonoBehaviour
 {
-    public static readonly Color NightPlum = new Color(0.075f, 0.045f, 0.075f, 0.98f);
-    public static readonly Color OrchardBrown = new Color(0.16f, 0.075f, 0.025f, 0.98f);
-    public static readonly Color LeafGreen = new Color(0.42f, 0.68f, 0.15f, 1f);
-    public static readonly Color RipeGold = new Color(1f, 0.72f, 0.18f, 1f);
-    public static readonly Color TomatoRed = new Color(0.78f, 0.18f, 0.10f, 1f);
-    public static readonly Color Cream = new Color(1f, 0.91f, 0.66f, 1f);
-    public static readonly Color Muted = new Color(0.47f, 0.43f, 0.37f, 0.78f);
+    public static readonly Color NightPlum = new Color(0.025f, 0.030f, 0.050f, 0.98f);
+    public static readonly Color OrchardBrown = new Color(0.070f, 0.080f, 0.115f, 0.98f);
+    public static readonly Color LeafGreen = new Color(0.08f, 0.48f, 0.70f, 1f);
+    public static readonly Color RipeGold = new Color(1f, 0.79f, 0.22f, 1f);
+    public static readonly Color TomatoRed = new Color(0.60f, 0.13f, 0.10f, 1f);
+    public static readonly Color Cream = new Color(0.94f, 0.88f, 0.70f, 1f);
+    public static readonly Color Muted = new Color(0.27f, 0.29f, 0.34f, 0.78f);
+
+    private static Sprite panelSprite;
+    private static Sprite buttonSprite;
 
     private readonly HashSet<Graphic> themed = new HashSet<Graphic>();
     private float nextRefresh;
@@ -66,6 +69,7 @@ public sealed class FruitGardenUITheme : MonoBehaviour
 
         text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         text.fontStyle = FontStyle.Bold;
+        text.resizeTextForBestFit = false;
 
         string objectName = text.gameObject.name.ToLowerInvariant();
         if (objectName.Contains("title") || objectName.Contains("header"))
@@ -79,7 +83,7 @@ public sealed class FruitGardenUITheme : MonoBehaviour
         if (shadow == null)
             shadow = text.gameObject.AddComponent<Shadow>();
         shadow.effectColor = new Color(0.035f, 0.012f, 0.025f, 0.88f);
-        shadow.effectDistance = new Vector2(2f, -3f);
+        shadow.effectDistance = new Vector2(2f, -2f);
         shadow.useGraphicAlpha = true;
     }
 
@@ -120,17 +124,65 @@ public sealed class FruitGardenUITheme : MonoBehaviour
         if (objectName.Contains("panel") || objectName.Contains("card") ||
             objectName.Contains("toolbar") || objectName.Contains("row"))
         {
+            image.sprite = GetPanelSprite();
+            image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = 1f;
             image.color = objectName.Contains("card")
-                ? new Color(0.18f, 0.095f, 0.055f, 0.98f)
-                : OrchardBrown;
+                ? new Color(0.72f, 0.76f, 0.88f, 1f)
+                : Color.white;
 
             Outline outline = image.GetComponent<Outline>();
             if (outline == null)
                 outline = image.gameObject.AddComponent<Outline>();
-            outline.effectColor = new Color(RipeGold.r, RipeGold.g, RipeGold.b, 0.92f);
-            outline.effectDistance = new Vector2(2f, -2f);
+            outline.effectColor = new Color(0f, 0f, 0f, 0.72f);
+            outline.effectDistance = new Vector2(3f, -3f);
             outline.useGraphicAlpha = true;
         }
+    }
+
+    public static Sprite GetPanelSprite()
+    {
+        if (panelSprite != null)
+            return panelSprite;
+
+        Texture2D texture = Resources.Load<Texture2D>("Textures/UI/Theme/panel_iron_gold");
+        if (texture == null)
+            return null;
+
+        float border = Mathf.Min(texture.width, texture.height) * 0.18f;
+        panelSprite = Sprite.Create(
+            texture,
+            new Rect(0f, 0f, texture.width, texture.height),
+            new Vector2(0.5f, 0.5f),
+            100f,
+            0u,
+            SpriteMeshType.FullRect,
+            new Vector4(border, border, border, border));
+        panelSprite.name = "ApprovedMockupPanel_RuntimeSliced";
+        return panelSprite;
+    }
+
+    public static Sprite GetButtonSprite()
+    {
+        if (buttonSprite != null)
+            return buttonSprite;
+
+        Texture2D texture = Resources.Load<Texture2D>("Textures/UI/Theme/button_iron_gold");
+        if (texture == null)
+            return GetPanelSprite();
+
+        float horizontal = texture.width * 0.15f;
+        float vertical = texture.height * 0.28f;
+        buttonSprite = Sprite.Create(
+            texture,
+            new Rect(0f, 0f, texture.width, texture.height),
+            new Vector2(0.5f, 0.5f),
+            100f,
+            0u,
+            SpriteMeshType.FullRect,
+            new Vector4(horizontal, vertical, horizontal, vertical));
+        buttonSprite.name = "ApprovedMockupButton_RuntimeSliced";
+        return buttonSprite;
     }
 
     private static Text FindButtonLabel(Button button)
