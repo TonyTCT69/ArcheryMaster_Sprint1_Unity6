@@ -9,8 +9,7 @@ public sealed class MainMenuController : MonoBehaviour
     private MainMenuAnimator animator;
     private MainMenuQuitDialog quitDialog;
     private MainMenuProfileController profileMenu;
-    private StatisticsMenuController statisticsMenu;
-    private MainMenuNavigationEnhancer navigationEnhancer;
+    private MainMenuCenterNavigation centerNavigation;
     private bool transitionRunning;
     private float inputBlockedUntil;
 
@@ -39,13 +38,7 @@ public sealed class MainMenuController : MonoBehaviour
         view = gameObject.AddComponent<MainMenuView>();
         animator = gameObject.AddComponent<MainMenuAnimator>();
 
-        view.Build(
-            HandlePlay,
-            HandleProfile,
-            HandleSettings,
-            HandleQuitButton,
-            HandleOpenRewards
-        );
+        view.Build();
 
         animator.Initialize(view);
 
@@ -70,17 +63,15 @@ public sealed class MainMenuController : MonoBehaviour
             HandleSettings
         );
 
-        statisticsMenu =
-            gameObject.AddComponent<StatisticsMenuController>();
+        centerNavigation =
+            gameObject.AddComponent<MainMenuCenterNavigation>();
 
-        statisticsMenu.Initialize(view);
-
-        navigationEnhancer =
-            gameObject.AddComponent<MainMenuNavigationEnhancer>();
-
-        navigationEnhancer.Initialize(
+        centerNavigation.Initialize(
             view,
-            HandleStatistics
+            HandlePlay,
+            HandleProfile,
+            HandleOpenCollection,
+            HandleSettings
         );
     }
 
@@ -143,38 +134,6 @@ public sealed class MainMenuController : MonoBehaviour
             animator.ForceVisible();
     }
 
-    private void HandleQuitButton()
-    {
-        if (transitionRunning ||
-            Time.unscaledTime <
-            inputBlockedUntil ||
-            (
-                quitDialog != null &&
-                quitDialog.IsOpen
-            ) ||
-            (
-                profileMenu != null &&
-                profileMenu.IsOpen
-            ) ||
-            (
-                statisticsMenu != null &&
-                statisticsMenu.IsOpen
-            ))
-        {
-            return;
-        }
-
-        PlayClick();
-
-        if (quitDialog != null)
-        {
-            quitDialog.Open();
-
-            inputBlockedUntil =
-                Time.unscaledTime + 0.20f;
-        }
-    }
-
     private void HandleProfile()
     {
         if (transitionRunning ||
@@ -187,10 +146,6 @@ public sealed class MainMenuController : MonoBehaviour
             (
                 profileMenu != null &&
                 profileMenu.IsOpen
-            ) ||
-            (
-                statisticsMenu != null &&
-                statisticsMenu.IsOpen
             ))
         {
             return;
@@ -211,47 +166,6 @@ public sealed class MainMenuController : MonoBehaviour
     {
         if (transitionRunning)
             return;
-
-        PlayClick();
-
-        StartCoroutine(
-            animator.ExitRoutine(
-                view,
-                () =>
-                {
-                    if (CollectionMenuController.Instance != null)
-                    {
-                        CollectionMenuController.Instance.Open();
-                    }
-
-                    transitionRunning = false;
-                }
-            )
-        );
-
-        transitionRunning = true;
-    }
-
-    private void HandleOpenRewards()
-    {
-        if (transitionRunning ||
-            Time.unscaledTime <
-            inputBlockedUntil ||
-            (
-                quitDialog != null &&
-                quitDialog.IsOpen
-            ) ||
-            (
-                profileMenu != null &&
-                profileMenu.IsOpen
-            ) ||
-            (
-                statisticsMenu != null &&
-                statisticsMenu.IsOpen
-            ))
-        {
-            return;
-        }
 
         PlayClick();
 
@@ -298,15 +212,6 @@ public sealed class MainMenuController : MonoBehaviour
             return;
         }
 
-        if (statisticsMenu != null &&
-            statisticsMenu.IsOpen)
-        {
-            statisticsMenu.Close();
-            inputBlockedUntil =
-                Time.unscaledTime + 0.20f;
-            return;
-        }
-
         if (quitDialog != null &&
             quitDialog.IsOpen)
         {
@@ -324,22 +229,6 @@ public sealed class MainMenuController : MonoBehaviour
             inputBlockedUntil =
                 Time.unscaledTime + 0.20f;
         }
-    }
-
-    private void HandleStatistics()
-    {
-        if (transitionRunning ||
-            Time.unscaledTime < inputBlockedUntil ||
-            (quitDialog != null && quitDialog.IsOpen) ||
-            (profileMenu != null && profileMenu.IsOpen) ||
-            (statisticsMenu != null && statisticsMenu.IsOpen))
-        {
-            return;
-        }
-
-        PlayClick();
-        statisticsMenu?.Open();
-        inputBlockedUntil = Time.unscaledTime + 0.20f;
     }
 
     private void HandleConfirmedQuit()
@@ -367,10 +256,6 @@ public sealed class MainMenuController : MonoBehaviour
             (
                 profileMenu != null &&
                 profileMenu.IsOpen
-            ) ||
-            (
-                statisticsMenu != null &&
-                statisticsMenu.IsOpen
             ))
         {
             return;
@@ -405,10 +290,6 @@ public sealed class MainMenuController : MonoBehaviour
             (
                 profileMenu != null &&
                 profileMenu.IsOpen
-            ) ||
-            (
-                statisticsMenu != null &&
-                statisticsMenu.IsOpen
             ))
         {
             return;

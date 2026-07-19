@@ -8,11 +8,6 @@ public sealed class MainMenuView : MonoBehaviour
     public CanvasGroup CanvasGroup { get; private set; }
     public RectTransform BackgroundRect { get; private set; }
     public RectTransform LogoRect { get; private set; }
-    public RectTransform PlayRect { get; private set; }
-    public RectTransform ProfileRect { get; private set; }
-    public RectTransform SettingsRect { get; private set; }
-    public RectTransform QuitRect { get; private set; }
-    public RectTransform RewardsRect { get; private set; }
     public RectTransform CoinsPanelRect { get; private set; }
     public CanvasGroup LoadingGroup { get; private set; }
     public RectTransform LoadingSpinnerRect { get; private set; }
@@ -32,23 +27,13 @@ public sealed class MainMenuView : MonoBehaviour
 
     private Texture2D backgroundTexture;
     private Texture2D logoTexture;
-    private Texture2D playTexture;
-    private Texture2D settingsTexture;
-    private Texture2D profileTexture;
-    private Texture2D quitTexture;
-    private Texture2D rewardsTexture;
     private Texture2D coinTexture;
 
     private Text coinsValueText;
     private int displayedCoins = -1;
     private float nextCoinsRefresh;
 
-    public void Build(
-        UnityEngine.Events.UnityAction playAction,
-        UnityEngine.Events.UnityAction profileAction,
-        UnityEngine.Events.UnityAction settingsAction,
-        UnityEngine.Events.UnityAction quitAction,
-        UnityEngine.Events.UnityAction rewardsAction)
+    public void Build()
     {
         LoadAssets();
         EnsureEventSystem();
@@ -82,14 +67,6 @@ public sealed class MainMenuView : MonoBehaviour
         CreateReadabilityOverlay();
         CreateSafeArea();
         CreateLogo();
-        CreateButtons(
-            playAction,
-            profileAction,
-            settingsAction,
-            quitAction,
-            rewardsAction
-        );
-
         CreateCoinsDisplay();
         CreateLoadingOverlay();
 
@@ -187,26 +164,13 @@ public sealed class MainMenuView : MonoBehaviour
     private void LoadAssets()
     {
         backgroundTexture = Resources.Load<Texture2D>("Textures/Menu/MainMenuBackground");
-        logoTexture = Resources.Load<Texture2D>("Textures/Menu/MainLogo");
-        playTexture = Resources.Load<Texture2D>("Textures/UI/main_play_button");
-        settingsTexture = Resources.Load<Texture2D>("Textures/UI/icon_settings");
-        profileTexture = Resources.Load<Texture2D>("Textures/UI/icon_profile");
-        quitTexture = Resources.Load<Texture2D>("Textures/UI/icon_quit");
-        rewardsTexture = Resources.Load<Texture2D>(
-            "Textures/UI/Icons/icon_rewards"
-        );
-
+        logoTexture = Resources.Load<Texture2D>("Textures/Menu/MainTitlePanel");
         coinTexture = Resources.Load<Texture2D>(
             "Textures/UI/Icons/icon_coin"
         );
 
         ConfigureTexture(backgroundTexture);
         ConfigureTexture(logoTexture);
-        ConfigureTexture(playTexture);
-        ConfigureTexture(settingsTexture);
-        ConfigureTexture(profileTexture);
-        ConfigureTexture(quitTexture);
-        ConfigureTexture(rewardsTexture);
         ConfigureTexture(coinTexture);
     }
 
@@ -287,195 +251,6 @@ public sealed class MainMenuView : MonoBehaviour
         LogoRect.anchorMin = new Vector2(0.5f,1f);
         LogoRect.anchorMax = new Vector2(0.5f,1f);
         LogoRect.pivot = new Vector2(0.5f,1f);
-    }
-
-    private void CreateButtons(
-        UnityEngine.Events.UnityAction playAction,
-        UnityEngine.Events.UnityAction profileAction,
-        UnityEngine.Events.UnityAction settingsAction,
-        UnityEngine.Events.UnityAction quitAction,
-        UnityEngine.Events.UnityAction rewardsAction)
-    {
-        PlayRect = CreateTextButton(
-            "PlayButton",playTexture,"",playAction
-        );
-
-        ProfileRect = CreateIconButton(
-            "ProfileButton",
-            profileTexture,
-            profileAction,
-            false
-        );
-
-        SettingsRect = CreateIconButton(
-            "SettingsButton",
-            settingsTexture,
-            settingsAction,
-            true
-        );
-
-        QuitRect = CreateIconButton(
-            "QuitButton",
-            quitTexture,
-            quitAction,
-            false
-        );
-
-        RewardsRect = CreateIconButton(
-            "RewardsButton",
-            rewardsTexture,
-            rewardsAction,
-            false
-        );
-    }
-
-    private RectTransform CreateTextButton(
-        string name,
-        Texture2D texture,
-        string label,
-        UnityEngine.Events.UnityAction action)
-    {
-        GameObject go = new GameObject(name);
-        go.transform.SetParent(safeAreaRect,false);
-
-        RawImage image = go.AddComponent<RawImage>();
-        image.texture = texture;
-        image.raycastTarget = true;
-
-        RectTransform rect = image.rectTransform;
-        rect.anchorMin = new Vector2(0.5f,0.5f);
-        rect.anchorMax = new Vector2(0.5f,0.5f);
-        rect.pivot = new Vector2(0.5f,0.5f);
-
-        Button button = go.AddComponent<Button>();
-        button.targetGraphic = image;
-        button.transition = Selectable.Transition.ColorTint;
-
-        ColorBlock colors = button.colors;
-        colors.normalColor = Color.white;
-        colors.highlightedColor = new Color(1f,1f,1f,0.96f);
-        colors.pressedColor = new Color(0.84f,0.84f,0.84f,1f);
-        colors.selectedColor = Color.white;
-        colors.fadeDuration = 0.05f;
-        button.colors = colors;
-        button.onClick.AddListener(action);
-
-        if (!string.IsNullOrWhiteSpace(label))
-        {
-            GameObject labelObject =
-                new GameObject(
-                    "Label"
-                );
-
-            labelObject.transform.SetParent(
-                go.transform,
-                false
-            );
-
-            Text text =
-                labelObject.AddComponent<
-                    Text
-                >();
-
-            text.text =
-                label;
-
-            text.font =
-                Resources.GetBuiltinResource<
-                    Font
-                >(
-                    "LegacyRuntime.ttf"
-                );
-
-            text.fontSize =
-                46;
-
-            text.fontStyle =
-                FontStyle.Bold;
-
-            text.alignment =
-                TextAnchor.MiddleCenter;
-
-            text.color =
-                Color.white;
-
-            text.raycastTarget =
-                false;
-
-            Outline outline =
-                labelObject.AddComponent<
-                    Outline
-                >();
-
-            outline.effectColor =
-                new Color(
-                    0f,
-                    0f,
-                    0f,
-                    0.65f
-                );
-
-            outline.effectDistance =
-                new Vector2(
-                    2f,
-                    -2f
-                );
-
-            Stretch(
-                text.rectTransform
-            );
-        }
-
-        MainMenuPressFeedback feedback = go.AddComponent<MainMenuPressFeedback>();
-        feedback.Target = rect;
-
-        return rect;
-    }
-
-    private RectTransform CreateIconButton(
-        string name,
-        Texture2D texture,
-        UnityEngine.Events.UnityAction action,
-        bool topRight)
-    {
-        GameObject go = new GameObject(name);
-        go.transform.SetParent(safeAreaRect,false);
-
-        RawImage image = go.AddComponent<RawImage>();
-        image.texture = texture;
-        image.raycastTarget = true;
-
-        RectTransform rect = image.rectTransform;
-        rect.anchorMin =
-            topRight
-            ? new Vector2(1f,1f)
-            : new Vector2(0f,1f);
-
-        rect.anchorMax =
-            rect.anchorMin;
-
-        rect.pivot =
-            topRight
-            ? new Vector2(1f,1f)
-            : new Vector2(0f,1f);
-
-        Button button = go.AddComponent<Button>();
-        button.targetGraphic = image;
-        button.transition = Selectable.Transition.ColorTint;
-
-        ColorBlock colors = button.colors;
-        colors.normalColor = Color.white;
-        colors.highlightedColor = Color.white;
-        colors.pressedColor = new Color(0.86f,0.86f,0.86f,1f);
-        colors.selectedColor = Color.white;
-        colors.fadeDuration = 0.05f;
-        button.colors = colors;
-        button.onClick.AddListener(action);
-
-        MainMenuPressFeedback feedback = go.AddComponent<MainMenuPressFeedback>();
-        feedback.Target = rect;
-
-        return rect;
     }
 
     private void CreateCoinsDisplay()
@@ -911,102 +686,34 @@ public sealed class MainMenuView : MonoBehaviour
         bool veryWide = aspect >= 2f;
         bool tabletLike = aspect <= 1.65f;
 
+        float logoWidth =
+            veryWide
+            ? 760f
+            : tabletLike
+                ? 680f
+                : 720f;
+
+        float logoAspect =
+            logoTexture != null && logoTexture.height > 0
+            ? logoTexture.width/(float)logoTexture.height
+            : 1812f/868f;
+
         LogoRect.sizeDelta =
             new Vector2(
-                veryWide
-                ? 720f
-                : tabletLike
-                    ? 650f
-                    : 700f,
-                veryWide
-                ? 620f
-                : tabletLike
-                    ? 560f
-                    : 600f
+                logoWidth,
+                logoWidth/logoAspect
             );
 
         LogoRect.anchoredPosition =
             new Vector2(
                 0f,
                 veryWide
-                ? -18f
-                : -24f
-            );
-
-        float buttonWidth =
-            veryWide
-                ? 770f
-                : tabletLike
-                    ? 710f
-                    : 750f;
-
-        float buttonHeight =
-            veryWide
-                ? 188f
-                : tabletLike
-                    ? 170f
-                    : 180f;
-
-        PlayRect.sizeDelta =
-            new Vector2(buttonWidth,buttonHeight);
-
-        float playY =
-            veryWide
-                ? -285f
-                : tabletLike
-                    ? -245f
-                    : -265f;
-
-        PlayRect.anchoredPosition =
-            new Vector2(
-                0f,
-                playY
+                ? -16f
+                : -20f
             );
 
         float settingsSize =
             veryWide ? 190f : tabletLike ? 170f : 200f;
-
-        SettingsRect.sizeDelta =
-            new Vector2(
-                settingsSize,
-                settingsSize
-            );
-
-        SettingsRect.anchoredPosition =
-            new Vector2(
-                veryWide ? -38f : -46f,
-                veryWide ? -38f : -46f
-            );
-
-        ProfileRect.sizeDelta =
-            new Vector2(
-                settingsSize,
-                settingsSize
-            );
-
-        ProfileRect.anchorMin =
-            new Vector2(
-                0f,
-                1f
-            );
-
-        ProfileRect.anchorMax =
-            new Vector2(
-                0f,
-                1f
-            );
-
-        ProfileRect.pivot =
-            new Vector2(
-                0f,
-                1f
-            );
-
-        ProfileRect.anchoredPosition =
-            new Vector2(
-                veryWide ? 38f : 46f,
-                veryWide ? -38f : -46f
-            );
 
         float coinsHeight =
             settingsSize * 0.52f;
@@ -1035,65 +742,6 @@ public sealed class MainMenuView : MonoBehaviour
                     : -58f
             );
 
-        QuitRect.sizeDelta =
-            new Vector2(
-                settingsSize,
-                settingsSize
-            );
-
-        QuitRect.anchorMin =
-            new Vector2(
-                1f,
-                0f
-            );
-
-        QuitRect.anchorMax =
-            new Vector2(
-                1f,
-                0f
-            );
-
-        QuitRect.pivot =
-            new Vector2(
-                1f,
-                0f
-            );
-
-        QuitRect.anchoredPosition =
-            new Vector2(
-                veryWide ? -38f : -46f,
-                veryWide ? 38f : 46f
-            );
-
-        RewardsRect.sizeDelta =
-            new Vector2(
-                settingsSize,
-                settingsSize
-            );
-
-        RewardsRect.anchorMin =
-            new Vector2(
-                0f,
-                0f
-            );
-
-        RewardsRect.anchorMax =
-            new Vector2(
-                0f,
-                0f
-            );
-
-        RewardsRect.pivot =
-            new Vector2(
-                0f,
-                0f
-            );
-
-        RewardsRect.anchoredPosition =
-            new Vector2(
-                veryWide ? 38f : 46f,
-                veryWide ? 38f : 46f
-            );
     }
 
     private static void EnsureEventSystem()

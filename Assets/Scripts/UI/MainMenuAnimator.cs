@@ -97,20 +97,6 @@ public sealed class MainMenuAnimator : MonoBehaviour
         if (view.LogoRect != null)
             view.LogoRect.localScale = Vector3.one;
 
-        if (view.PlayRect != null)
-            view.PlayRect.localScale = Vector3.one;
-
-        if (view.ProfileRect != null)
-            view.ProfileRect.localScale = Vector3.one;
-
-        if (view.SettingsRect != null)
-            view.SettingsRect.localScale = Vector3.one;
-
-        if (view.QuitRect != null)
-            view.QuitRect.localScale = Vector3.one;
-
-        if (view.RewardsRect != null)
-            view.RewardsRect.localScale = Vector3.one;
     }
 
     public void ForceVisible()
@@ -197,31 +183,6 @@ public sealed class MainMenuAnimator : MonoBehaviour
             0.88f
         );
 
-        SetScale(
-            view.PlayRect,
-            0.82f
-        );
-
-        SetScale(
-            view.ProfileRect,
-            0.82f
-        );
-
-        SetScale(
-            view.SettingsRect,
-            0.82f
-        );
-
-        SetScale(
-            view.QuitRect,
-            0.82f
-        );
-
-        SetScale(
-            view.RewardsRect,
-            0.82f
-        );
-
         float duration = 0.34f;
         float elapsed = 0f;
 
@@ -268,83 +229,10 @@ public sealed class MainMenuAnimator : MonoBehaviour
                 )
             );
 
-            AnimateButton(
-                view.PlayRect,
-                t,
-                0.00f
-            );
-
-            AnimateButton(
-                view.ProfileRect,
-                t,
-                0.10f
-            );
-
-            AnimateButton(
-                view.RewardsRect,
-                t,
-                0.16f
-            );
-
-            AnimateButton(
-                view.SettingsRect,
-                t,
-                0.22f
-            );
-
-            AnimateButton(
-                view.QuitRect,
-                t,
-                0.28f
-            );
-
             yield return null;
         }
 
         ApplyImmediateEntrance();
-    }
-
-    private static void AnimateButton(
-        RectTransform rect,
-        float globalT,
-        float delay)
-    {
-        if (rect == null)
-            return;
-
-        float localT =
-            Mathf.Clamp01(
-                (globalT - delay) /
-                Mathf.Max(
-                    0.01f,
-                    1f - delay
-                )
-            );
-
-        float eased =
-            1f -
-            Mathf.Pow(
-                1f - localT,
-                3f
-            );
-
-        float overshoot =
-            eased +
-            Mathf.Sin(
-                eased *
-                Mathf.PI
-            ) *
-            0.08f *
-            (1f - eased);
-
-        SetScale(
-            rect,
-            Mathf.Lerp(
-                0.82f,
-                1f,
-                overshoot
-            )
-        );
     }
 
     private static void SetScale(

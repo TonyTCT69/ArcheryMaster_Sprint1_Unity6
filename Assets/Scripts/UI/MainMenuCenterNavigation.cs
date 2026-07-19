@@ -1,0 +1,179 @@
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.UI;
+
+/// <summary>
+/// Builds the approved four-button navigation column.
+/// </summary>
+public sealed class MainMenuCenterNavigation : MonoBehaviour
+{
+    private MainMenuView view;
+    private RectTransform columnRect;
+    private Texture2D buttonTexture;
+    private Vector2 lastScreenSize;
+
+    public void Initialize(
+        MainMenuView menuView,
+        UnityAction onPlay,
+        UnityAction onCharacters,
+        UnityAction onCollection,
+        UnityAction onSettings)
+    {
+        view = menuView;
+
+        if (view == null || view.SafeAreaRect == null)
+            return;
+
+        buttonTexture = Resources.Load<Texture2D>(
+            "Textures/Menu/CenterNavigationButton"
+        );
+
+        CreateColumn();
+        CreateNavigationButton("PlayButton", "JOUER", onPlay);
+        CreateNavigationButton("CharactersButton", "PERSONNAGES", onCharacters);
+        CreateNavigationButton("CollectionButton", "COLLECTION", onCollection);
+        CreateNavigationButton("SettingsButton", "PARAMÈTRES", onSettings);
+        UpdateResponsiveLayout(true);
+    }
+
+    private void Update()
+    {
+        UpdateResponsiveLayout(false);
+    }
+
+    private void CreateColumn()
+    {
+        GameObject column = new GameObject("CenterNavigationColumn");
+        column.transform.SetParent(view.SafeAreaRect, false);
+
+        columnRect = column.AddComponent<RectTransform>();
+        columnRect.anchorMin = new Vector2(0.5f, 0.5f);
+        columnRect.anchorMax = new Vector2(0.5f, 0.5f);
+        columnRect.pivot = new Vector2(0.5f, 0.5f);
+
+        VerticalLayoutGroup layout = column.AddComponent<VerticalLayoutGroup>();
+        layout.childAlignment = TextAnchor.MiddleCenter;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+        layout.spacing = 14f;
+        layout.padding = new RectOffset(0, 0, 0, 0);
+    }
+
+    private void CreateNavigationButton(
+        string name,
+        string label,
+        UnityAction action)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(columnRect, false);
+
+        RawImage background = go.AddComponent<RawImage>();
+        background.texture = buttonTexture;
+        background.color = Color.white;
+        background.raycastTarget = true;
+
+        LayoutElement size = go.AddComponent<LayoutElement>();
+        size.minWidth = 560f;
+        size.preferredWidth = 560f;
+        size.minHeight = 116f;
+        size.preferredHeight = 116f;
+        size.flexibleWidth = 0f;
+        size.flexibleHeight = 0f;
+
+        Button button = go.AddComponent<Button>();
+        button.targetGraphic = background;
+        button.transition = Selectable.Transition.ColorTint;
+
+        ColorBlock colors = button.colors;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = new Color(1f, 0.94f, 0.78f, 1f);
+        colors.pressedColor = new Color(0.78f, 0.70f, 0.58f, 1f);
+        colors.selectedColor = colors.highlightedColor;
+        colors.disabledColor = new Color(0.45f, 0.45f, 0.45f, 0.7f);
+        colors.colorMultiplier = 1f;
+        colors.fadeDuration = 0.08f;
+        button.colors = colors;
+        button.onClick.AddListener(action);
+
+        Navigation navigation = button.navigation;
+        navigation.mode = Navigation.Mode.Automatic;
+        button.navigation = navigation;
+
+        MainMenuPressFeedback feedback = go.AddComponent<MainMenuPressFeedback>();
+        feedback.Target = background.rectTransform;
+
+        GameObject labelObject = new GameObject("Label");
+        labelObject.transform.SetParent(go.transform, false);
+
+        Text text = labelObject.AddComponent<Text>();
+        text.text = label;
+        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.fontSize = 38;
+        text.fontStyle = FontStyle.Bold;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.color = new Color(1f, 0.88f, 0.58f, 1f);
+        text.raycastTarget = false;
+
+        Shadow shadow = labelObject.AddComponent<Shadow>();
+        shadow.effectColor = new Color(0f, 0f, 0f, 0.85f);
+        shadow.effectDistance = new Vector2(2f, -3f);
+        shadow.useGraphicAlpha = true;
+
+        Outline outline = labelObject.AddComponent<Outline>();
+        outline.effectColor = new Color(0.16f, 0.07f, 0.015f, 0.9f);
+        outline.effectDistance = new Vector2(1f, -1f);
+        outline.useGraphicAlpha = true;
+
+        RectTransform labelRect = text.rectTransform;
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = new Vector2(44f, 10f);
+        labelRect.offsetMax = new Vector2(-44f, -10f);
+    }
+
+    private void UpdateResponsiveLayout(bool force)
+    {
+        if (columnRect == null)
+            return;
+
+        Vector2 screenSize = new Vector2(Screen.width, Screen.height);
+        if (!force && screenSize == lastScreenSize)
+            return;
+
+        lastScreenSize = screenSize;
+
+        float aspect = Screen.height > 0
+            ? Screen.width / (float)Screen.height
+            : 16f / 9f;
+
+        float width = aspect >= 2f ? 600f : aspect <= 1.7f ? 520f : 560f;
+        float height = aspect >= 2f ? 108f : 116f;
+        float spacing = aspect >= 2f ? 12f : 14f;
+        float columnHeight = height * 4f + spacing * 3f;
+
+        columnRect.sizeDelta = new Vector2(width, columnHeight);
+        columnRect.anchoredPosition = new Vector2(0f, -105f);
+
+        VerticalLayoutGroup layout = columnRect.GetComponent<VerticalLayoutGroup>();
+        if (layout != null)
+            layout.spacing = spacing;
+
+        for (int i = 0; i < columnRect.childCount; i++)
+        {
+            LayoutElement element = columnRect.GetChild(i).GetComponent<LayoutElement>();
+            if (element == null)
+                continue;
+
+            element.minWidth = width;
+            element.preferredWidth = width;
+            element.minHeight = height;
+            element.preferredHeight = height;
+        }
+
+        // CanvasScaler already handles physical resolution. The safe-area parent
+        // and aspect-specific dimensions keep the column stable across devices.
+        columnRect.localScale = Vector3.one;
+    }
+}
