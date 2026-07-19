@@ -66,7 +66,8 @@ public sealed class MainMenuController : MonoBehaviour
 
         profileMenu.Initialize(
             view,
-            HandleOpenCollection
+            HandleOpenCollection,
+            HandleSettings
         );
 
         statisticsMenu =
@@ -285,6 +286,14 @@ public sealed class MainMenuController : MonoBehaviour
 
         if (!Input.GetKeyDown(
                 KeyCode.Escape))
+        {
+            return;
+        }
+
+        // The character overlay has its own explicit RETOUR control. Android's
+        // system Back key must not close it or open another dialog above it.
+        if (profileMenu != null &&
+            profileMenu.IsOpen)
         {
             return;
         }
