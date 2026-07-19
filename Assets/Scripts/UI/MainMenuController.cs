@@ -298,15 +298,6 @@ public sealed class MainMenuController : MonoBehaviour
             return;
         }
 
-        if (profileMenu != null &&
-            profileMenu.IsOpen)
-        {
-            profileMenu.Close();
-            inputBlockedUntil =
-                Time.unscaledTime + 0.20f;
-            return;
-        }
-
         if (quitDialog != null &&
             quitDialog.IsOpen)
         {

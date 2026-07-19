@@ -49,12 +49,6 @@ public sealed class MainMenuProfileController : MonoBehaviour
         StartCoroutine(AnimateClose());
     }
 
-    private void Update()
-    {
-        if (IsOpen && Input.GetKeyDown(KeyCode.Escape))
-            Close();
-    }
-
     private void Build()
     {
         if (view == null || view.Root == null)
@@ -67,10 +61,6 @@ public sealed class MainMenuProfileController : MonoBehaviour
         backdrop.color = Color.black;
         backdrop.raycastTarget = true;
         Stretch(backdrop.rectTransform);
-        Button backdropButton = root.AddComponent<Button>();
-        backdropButton.targetGraphic = backdrop;
-        backdropButton.transition = Selectable.Transition.None;
-        backdropButton.onClick.AddListener(Close);
 
         group = root.AddComponent<CanvasGroup>();
         group.alpha = 0f;
@@ -81,8 +71,8 @@ public sealed class MainMenuProfileController : MonoBehaviour
         panel.transform.SetParent(root.transform, false);
         RawImage artwork = panel.AddComponent<RawImage>();
         artwork.texture = Resources.Load<Texture2D>("Textures/UI/character_menu_v2_1");
-        // The artwork catches clicks inside the panel so they never reach the
-        // full-screen backdrop button. Child hit areas remain interactive.
+        // The artwork catches clicks inside the panel. Child hit areas remain
+        // interactive, while the full-screen backdrop absorbs outside clicks.
         artwork.raycastTarget = true;
         Button panelClickBlocker = panel.AddComponent<Button>();
         panelClickBlocker.targetGraphic = artwork;
