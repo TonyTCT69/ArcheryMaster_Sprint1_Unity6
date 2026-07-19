@@ -1581,12 +1581,7 @@ public sealed class HUDController : MonoBehaviour
             text.rectTransform
         );
 
-        MainMenuPressFeedback feedback =
-            buttonObject.AddComponent<
-                MainMenuPressFeedback
-            >();
-
-        feedback.Target = rect;
+        MainMenuButtonVisualStyle.Apply(button, image, text);
 
         return button;
     }

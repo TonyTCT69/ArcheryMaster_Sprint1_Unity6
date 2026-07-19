@@ -740,6 +740,12 @@ public sealed class SettingsMenuController : MonoBehaviour
         Stretch(
             valueText.rectTransform
         );
+
+        MainMenuButtonVisualStyle.Apply(
+            button,
+            buttonImage,
+            valueText
+        );
     }
 
     private void CreateBottomButtons()
@@ -882,6 +888,12 @@ public sealed class SettingsMenuController : MonoBehaviour
 
         Stretch(
             text.rectTransform
+        );
+
+        MainMenuButtonVisualStyle.Apply(
+            button,
+            image,
+            text
         );
     }
 

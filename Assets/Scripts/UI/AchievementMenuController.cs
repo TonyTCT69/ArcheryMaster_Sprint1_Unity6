@@ -31,7 +31,7 @@ public sealed class AchievementMenuController : MonoBehaviour
     private void Awake()
     {
         panel = Resources.Load<Texture2D>("Textures/UI/panel");
-        button = Resources.Load<Texture2D>("Textures/UI/button");
+        button = Resources.Load<Texture2D>("Textures/Menu/CenterNavigationButton");
 
         if (panel != null)
             panel.filterMode = FilterMode.Point;

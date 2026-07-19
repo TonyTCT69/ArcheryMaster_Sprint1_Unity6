@@ -710,6 +710,8 @@ public sealed class CollectionMenuController : MonoBehaviour
             tabImages.Add(
                 image
             );
+
+            MainMenuButtonVisualStyle.Apply(button, image, text);
         }
     }
 
@@ -779,6 +781,8 @@ public sealed class CollectionMenuController : MonoBehaviour
             targetModeAccents.Add(accent);
             targetModeValues.Add(mode);
             targetModeLabels.Add(label);
+
+            MainMenuButtonVisualStyle.Apply(button, image, label);
         }
         targetModeBar.SetActive(false);
     }

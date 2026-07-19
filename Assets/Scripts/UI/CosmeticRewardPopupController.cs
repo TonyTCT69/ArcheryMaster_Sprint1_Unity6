@@ -61,12 +61,12 @@ public sealed class CosmeticRewardPopupController :
 
         button =
             Resources.Load<Texture2D>(
-                "Textures/UI/button"
+                "Textures/Menu/CenterNavigationButton"
             );
 
         blueButton =
             Resources.Load<Texture2D>(
-                "Textures/UI/retro_button_blue"
+                "Textures/Menu/CenterNavigationButton"
             );
 
         titleRibbon =

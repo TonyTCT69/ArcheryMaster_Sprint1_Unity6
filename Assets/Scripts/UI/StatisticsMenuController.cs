@@ -166,6 +166,7 @@ public sealed class StatisticsMenuController : MonoBehaviour
         button.targetGraphic = image;
         Text text = CreateText(image.transform, "Text", label, 24, TextAnchor.MiddleCenter);
         Stretch(text.rectTransform);
+        MainMenuButtonVisualStyle.Apply(button, image, text);
         return button;
     }
 

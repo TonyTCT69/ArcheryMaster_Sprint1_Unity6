@@ -998,6 +998,8 @@ public sealed class RewardPopupController : MonoBehaviour
 
         CanvasStretch(text.rectTransform);
 
+        MainMenuButtonVisualStyle.Apply(button, image, text);
+
         return button;
     }
 
@@ -1211,12 +1213,12 @@ public sealed class RewardPopupController : MonoBehaviour
 
         button =
             Resources.Load<Texture2D>(
-                "Textures/UI/button"
+                "Textures/Menu/CenterNavigationButton"
             );
 
         blueButton =
             Resources.Load<Texture2D>(
-                "Textures/UI/retro_button_blue"
+                "Textures/Menu/CenterNavigationButton"
             );
 
         titleRibbon =
