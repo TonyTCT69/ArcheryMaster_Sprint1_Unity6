@@ -19,6 +19,7 @@ public sealed class ProgressionManager : MonoBehaviour
     public event Action<int> ComboChanged;
 
     public const int MaximumLives = 3;
+    public const int LifeRecoveryComboInterval = 5;
 
     public int Score
     {
@@ -81,6 +82,7 @@ public sealed class ProgressionManager : MonoBehaviour
     private SaveData save;
     private bool initialized;
     private bool finalRewardGranted;
+    private int lastProcessedLifeRecoveryCombo;
 
     [RuntimeInitializeOnLoadMethod(
         RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -172,6 +174,8 @@ public sealed class ProgressionManager : MonoBehaviour
 
         Combo++;
 
+        TryGrantComboLife();
+
         BestComboThisRun =
             Mathf.Max(
                 BestComboThisRun,
@@ -228,6 +232,7 @@ public sealed class ProgressionManager : MonoBehaviour
         }
 
         Combo = 0;
+        lastProcessedLifeRecoveryCombo = 0;
         Lives =
             Mathf.Max(
                 0,
@@ -271,48 +276,24 @@ public sealed class ProgressionManager : MonoBehaviour
         ProgressionChanged?.Invoke();
     }
 
-    public bool TryRestoreHeart()
+    private bool TryGrantComboLife()
     {
         if (!IsRunActive ||
             Lives <= 0 ||
-            Lives >= MaximumLives)
+            Combo <= 0 ||
+            Combo % LifeRecoveryComboInterval != 0 ||
+            Combo <= lastProcessedLifeRecoveryCombo)
         {
             return false;
         }
 
-        Lives++;
+        // Le palier est consommé même si les vies sont déjà au maximum :
+        // une perte ultérieure ne doit jamais récompenser rétroactivement
+        // un multiple de 5 déjà franchi.
+        lastProcessedLifeRecoveryCombo = Combo;
 
-        LivesChanged?.Invoke(
-            Lives
-        );
-
-        ProgressionChanged?.Invoke();
-        return true;
-    }
-
-    public bool TryGrantAutomaticMilestoneHeart(
-        int completedLevel,
-        int requiredCombo = 5)
-    {
-        if (!IsRunActive ||
-            Lives <= 0 ||
-            Lives >= MaximumLives)
-        {
+        if (Lives >= MaximumLives)
             return false;
-        }
-
-        if (completedLevel <= 0 ||
-            completedLevel % 10 != 0)
-        {
-            return false;
-        }
-
-        if (Combo < Mathf.Max(
-                1,
-                requiredCombo))
-        {
-            return false;
-        }
 
         Lives++;
 
@@ -540,6 +521,7 @@ public sealed class ProgressionManager : MonoBehaviour
         Combo = 0;
         BestComboThisRun = 0;
         Lives = MaximumLives;
+        lastProcessedLifeRecoveryCombo = 0;
         FinalRunCoins = 0;
 
         IsRunActive = false;

@@ -339,6 +339,7 @@ public sealed class GameController : MonoBehaviour
     private int level = 1;
     private int combo;
     private int bestComboThisRun;
+    private int lastProcessedLifeRecoveryCombo;
     private int currentFruit;
 
     private bool heartRestoredAtCheckpoint;
@@ -2918,6 +2919,7 @@ public sealed class GameController : MonoBehaviour
         }
 
         combo++;
+        TryGrantComboLife();
         bestComboThisRun = Mathf.Max(
             bestComboThisRun,
             combo
@@ -3017,6 +3019,35 @@ public sealed class GameController : MonoBehaviour
         StartCoroutine(NextRound());
     }
 
+    private bool TryGrantComboLife()
+    {
+        if (lives <= 0 ||
+            combo <= 0 ||
+            combo % ProgressionManager.LifeRecoveryComboInterval != 0 ||
+            combo <= lastProcessedLifeRecoveryCombo)
+        {
+            return false;
+        }
+
+        // Un multiple atteint au maximum est définitivement consommé. Une
+        // perte de vie ultérieure ne peut donc pas déclencher sa récompense.
+        lastProcessedLifeRecoveryCombo = combo;
+
+        if (lives >= MaxLives)
+            return false;
+
+        lives++;
+        displayedLives = lives;
+
+        ShowNotification(
+            "COEUR RÉCUPÉRÉ !",
+            new Color(1f,0.30f,0.36f)
+        );
+
+        AudioManager.Instance.Vibrate();
+        return true;
+    }
+
     public void RegisterVictimHit()
     {
         if (state != GameFlowState.Playing || canShoot)
@@ -3025,6 +3056,7 @@ public sealed class GameController : MonoBehaviour
         victimHitCount++;
         save.totalMisses++;
         combo = 0;
+        lastProcessedLifeRecoveryCombo = 0;
         victimReactionUntil = Time.unscaledTime + 0.65f;
 
         AudioManager.Instance.PlayMiss();
@@ -3078,6 +3110,7 @@ public sealed class GameController : MonoBehaviour
             combo;
 
         combo = 0;
+        lastProcessedLifeRecoveryCombo = 0;
         displayedLives = lives;
         lives--;
         heartBreakUntil = Time.unscaledTime + 1.10f;
@@ -4029,26 +4062,6 @@ public sealed class GameController : MonoBehaviour
             MissionProgressType.Levels
         );
 
-        int completedLevel = level - 1;
-
-        // Tous les 10 niveaux terminés : +1 coeur automatique si le combo
-        // actuel est au moins de 5 et si les vies ne sont pas déjà au maximum.
-        if (completedLevel > 0 &&
-            completedLevel % 10 == 0 &&
-            combo >= 5 &&
-            lives < MaxLives)
-        {
-            lives++;
-            displayedLives = lives;
-
-            ShowNotification(
-                "COEUR RÉCUPÉRÉ !",
-                new Color(1f,0.30f,0.36f)
-            );
-
-            AudioManager.Instance.Vibrate();
-        }
-
         SaveProgress();
         StartRound();
     }
@@ -4260,6 +4273,7 @@ public sealed class GameController : MonoBehaviour
         lives = MaxLives;
         level = 1;
         combo = 0;
+        lastProcessedLifeRecoveryCombo = 0;
         bestComboThisRun = 0;
         roundCoins = 0;
         finalRunCoins = 0;
@@ -4522,14 +4536,7 @@ public sealed class GameController : MonoBehaviour
 
         save.levelsCompletedV4++;
 
-        heartRestoredAtCheckpoint = lives < MaxLives;
-
-        if (heartRestoredAtCheckpoint)
-        {
-            lives = Mathf.Min(MaxLives,lives + 1);
-            displayedLives = lives;
-            save.heartsRecoveredV4++;
-        }
+        heartRestoredAtCheckpoint = false;
 
         // Récompenses de palier conservées sans étoiles ni boss.
         if (save.levelsCompletedV4 % 4 == 0)

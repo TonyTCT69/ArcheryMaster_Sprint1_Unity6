@@ -173,15 +173,6 @@ public sealed class LevelController : MonoBehaviour
 
         ProgressionManager.Instance.CompleteLevel();
 
-        // Tous les 10 niveaux terminés, un coeur est ajouté
-        // automatiquement si le combo actuel est au moins de 5.
-        // Aucun menu de palier n'est affiché.
-        ProgressionManager.Instance
-            .TryGrantAutomaticMilestoneHeart(
-                completedLevel,
-                5
-            );
-
         LevelCompleted?.Invoke(
             completedLevel
         );
