@@ -59,7 +59,7 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         layout.childControlHeight = true;
         layout.childForceExpandWidth = true;
         layout.childForceExpandHeight = false;
-        layout.spacing = 8f;
+        layout.spacing = 6f;
         layout.padding = new RectOffset(0, 0, 0, 0);
     }
 
@@ -77,10 +77,10 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         background.raycastTarget = true;
 
         LayoutElement size = go.AddComponent<LayoutElement>();
-        size.minWidth = 600f;
-        size.preferredWidth = 600f;
-        size.minHeight = 116f;
-        size.preferredHeight = 116f;
+        size.minWidth = 640f;
+        size.preferredWidth = 640f;
+        size.minHeight = 100f;
+        size.preferredHeight = 100f;
         size.flexibleWidth = 0f;
         size.flexibleHeight = 0f;
 
@@ -150,13 +150,13 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
             ? Screen.width / (float)Screen.height
             : 16f / 9f;
 
-        float width = aspect >= 2f ? 640f : aspect <= 1.7f ? 560f : 600f;
-        float height = aspect >= 2f ? 112f : 116f;
-        float spacing = 8f;
+        float width = aspect >= 2f ? 680f : aspect <= 1.7f ? 580f : 640f;
+        float height = aspect >= 2f ? 96f : 100f;
+        float spacing = 6f;
         float columnHeight = height * 5f + spacing * 4f;
 
         columnRect.sizeDelta = new Vector2(width, columnHeight);
-        columnRect.anchoredPosition = new Vector2(0f, -144f);
+        columnRect.anchoredPosition = new Vector2(0f, -140f);
 
         VerticalLayoutGroup layout = columnRect.GetComponent<VerticalLayoutGroup>();
         if (layout != null)
