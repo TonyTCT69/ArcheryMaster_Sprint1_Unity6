@@ -253,7 +253,9 @@ public sealed class GameController : MonoBehaviour
     private Transform targetRoot;
     private Transform fruit;
     private Transform victim;
+    private Transform victimVisual;
     private Transform victimHeadAnchor;
+    private Transform victimVisualHeadAnchor;
     private Transform effectsRoot;
 
     private Vector3 archerVisualRestPosition =
@@ -441,6 +443,13 @@ public sealed class GameController : MonoBehaviour
 
     // Correctif 14 : taille visuelle unique du Carreau de Base à toutes les étapes.
     private const float ArrowVisualScale = 1.35f;
+
+    // V2.0.3 : agrandissement strictement visuel des personnages. La victime
+    // conserve l'échelle de son root afin que ses colliders restent inchangés.
+    private const float CharacterVisualScaleFactor = 1.12f;
+    private const float ArcherBaseScale = 1.62f;
+    private const float VictimBaseScale = 1.56f;
+    private const float VictimHeadAnchorY = 0.78f;
 
     // V4 Sprint 5 : fruits smaller and resting directly on the victim's head.
     private const float FruitScaleFactor = 0.60f;
@@ -1538,8 +1547,17 @@ public sealed class GameController : MonoBehaviour
                 "Archer",
                 archerFrames[0],
                 player,
-                new Vector3(0f,0.10f,0f),
-                Vector3.one * 1.62f,
+                new Vector3(
+                    0f,
+                    0.10f +
+                    archerFrames[0].bounds.extents.y *
+                    ArcherBaseScale *
+                    (CharacterVisualScaleFactor - 1f),
+                    0f
+                ),
+                Vector3.one *
+                ArcherBaseScale *
+                CharacterVisualScaleFactor,
                 5
             );
         archerRenderer = archer.GetComponent<SpriteRenderer>();
@@ -1585,10 +1603,31 @@ public sealed class GameController : MonoBehaviour
         targetRoot.SetParent(world);
 
         GameObject victimObject =
-            CreateSprite("Victim", victimFrames[0], targetRoot, Vector3.zero, Vector3.one, 5);
+            new GameObject("Victim");
+        victimObject.transform.SetParent(targetRoot);
+        victimObject.transform.localPosition = Vector3.zero;
+        victimObject.transform.localRotation = Quaternion.identity;
+        victimObject.transform.localScale =
+            Vector3.one * VictimBaseScale;
         victim = victimObject.transform;
-        victimRenderer = victimObject.GetComponent<SpriteRenderer>();
-        victim.localScale = Vector3.one * 1.56f;
+
+        GameObject victimVisualObject =
+            CreateSprite(
+                "VictimVisual",
+                victimFrames[0],
+                victim,
+                new Vector3(
+                    0f,
+                    victimFrames[0].bounds.extents.y *
+                    (CharacterVisualScaleFactor - 1f),
+                    0f
+                ),
+                Vector3.one * CharacterVisualScaleFactor,
+                5
+            );
+        victimVisual = victimVisualObject.transform;
+        victimRenderer =
+            victimVisualObject.GetComponent<SpriteRenderer>();
 
         // V4 Sprint 5.1:
         // precise body/head hitboxes instead of one oversized rectangle.
@@ -1648,7 +1687,26 @@ public sealed class GameController : MonoBehaviour
         victimHeadAnchor.localPosition =
             new Vector3(
                 0.01f,
-                0.78f,
+                VictimHeadAnchorY,
+                0f
+            );
+
+        victimVisualHeadAnchor =
+            new GameObject(
+                "VictimVisualHeadAnchor"
+            ).transform;
+
+        victimVisualHeadAnchor.SetParent(
+            victim,
+            false
+        );
+
+        victimVisualHeadAnchor.localPosition =
+            new Vector3(
+                0.01f,
+                victimVisual.localPosition.y +
+                VictimHeadAnchorY *
+                CharacterVisualScaleFactor,
                 0f
             );
 
@@ -1995,7 +2053,7 @@ public sealed class GameController : MonoBehaviour
         RefreshFruitCollider();
         fruit.gameObject.SetActive(true);
         victimRenderer.sprite = victimFrames[0];
-        victim.localScale = Vector3.one * 1.56f;
+        victim.localScale = Vector3.one * VictimBaseScale;
 
         currentFruitBaseScale =
             GetFruitScaleForCurrentSprite();
@@ -2179,9 +2237,9 @@ public sealed class GameController : MonoBehaviour
         // Use an explicit head contact point instead of reading texture pixels.
         // This works even when the sprite texture is not marked Read/Write.
         float headContactY =
-            victimHeadAnchor != null
-            ? victimHeadAnchor.localPosition.y
-            : 0.78f;
+            victimVisualHeadAnchor != null
+            ? victimVisualHeadAnchor.localPosition.y
+            : VictimHeadAnchorY;
 
         float fruitBottom =
             fruitRenderer.sprite.bounds.min.y *
@@ -2191,8 +2249,8 @@ public sealed class GameController : MonoBehaviour
 
         fruit.localPosition =
             new Vector3(
-                victimHeadAnchor != null
-                    ? victimHeadAnchor.localPosition.x
+                victimVisualHeadAnchor != null
+                    ? victimVisualHeadAnchor.localPosition.x
                     : 0.01f,
                 headContactY -
                 fruitBottom +
