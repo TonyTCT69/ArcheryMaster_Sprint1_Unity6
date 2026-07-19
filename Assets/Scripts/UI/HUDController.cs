@@ -317,7 +317,7 @@ public sealed class HUDController : MonoBehaviour
         rankValue.rectTransform.anchorMin =
             new Vector2(
                 0f,
-                0.52f
+                0.66f
             );
 
         rankValue.rectTransform.anchorMax =
@@ -1043,6 +1043,10 @@ public sealed class HUDController : MonoBehaviour
 
         xpGainText.raycastTarget =
             false;
+
+        xpGainText.resizeTextForBestFit = true;
+        xpGainText.resizeTextMinSize = 20;
+        xpGainText.resizeTextMaxSize = 31;
 
         xpGainGroup =
             xpObject.AddComponent<
@@ -2213,11 +2217,9 @@ public sealed class HUDController : MonoBehaviour
                     .HudLastXpGain +
                 " XP";
 
+            // Chaque gain remet proprement a zero l'animation du texte unique.
             float xpProgress =
-                Mathf.Repeat(
-                    Time.unscaledTime * 1.35f,
-                    1f
-                );
+                gameplay.HudXpGainProgress;
 
             xpGainText.rectTransform.localScale =
                 Vector3.one *
@@ -2771,16 +2773,25 @@ public sealed class HUDController : MonoBehaviour
             );
 
         // Les gains restent à l'intérieur de leurs encarts respectifs.
+        xpGain.anchorMin =
+            new Vector2(0.5f, 0.46f);
+
+        xpGain.anchorMax =
+            new Vector2(0.5f, 0.46f);
+
+        xpGain.pivot =
+            new Vector2(0.5f, 0f);
+
         xpGain.sizeDelta =
             new Vector2(
                 rankWidth - 56f,
-                38f
+                wide ? 34f : 36f
             );
 
         xpGain.anchoredPosition =
             new Vector2(
                 0f,
-                8f
+                3f
             );
     }
 

@@ -188,6 +188,17 @@ public sealed class GameController : MonoBehaviour
         }
     }
 
+    public float HudXpGainProgress
+    {
+        get
+        {
+            const float duration = 1.10f;
+            return Mathf.Clamp01(
+                1f - (xpFlashUntil - Time.unscaledTime) / duration
+            );
+        }
+    }
+
     public bool HudScoreGainVisible
     {
         get
@@ -421,7 +432,7 @@ public sealed class GameController : MonoBehaviour
     private float targetCameraSize = 5f;
     private float victimReactionUntil;
     private int victimHitCount;
-    private const int MaxVictimHits = 5;
+    private const int MaxVictimHits = 2;
     private float heartBreakUntil;
     private int displayedLives = 3;
     private GUIStyle hudStyle;
@@ -3095,7 +3106,7 @@ public sealed class GameController : MonoBehaviour
         }
 
         // Toucher la victime ne retire pas une vie classique :
-        // ce danger possède désormais sa propre limite de 5 impacts.
+        // ce danger possède désormais sa propre limite de deux impacts.
         StartCoroutine(RetryRound());
     }
 
