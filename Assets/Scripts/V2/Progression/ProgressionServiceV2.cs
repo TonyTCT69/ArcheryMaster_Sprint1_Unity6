@@ -36,13 +36,16 @@ public sealed class ProgressionServiceV2
 
     public void AddExperience(int amount)
     {
-        if (amount <= 0)
+        int adjustedExperience =
+            ExperienceGainPolicy.Adjust(amount);
+
+        if (adjustedExperience <= 0)
             return;
 
         SaveData data = saveRepository.Load();
         int previousRank = data.playerRank;
 
-        data.playerXp += amount;
+        data.playerXp += adjustedExperience;
 
         int required = GetRequiredExperience(data.playerRank);
 

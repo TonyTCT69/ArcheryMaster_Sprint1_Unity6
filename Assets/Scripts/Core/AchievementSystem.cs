@@ -160,7 +160,9 @@ public static class AchievementSystem
         data.achievementsClaimedV2 = mask.ToString();
 
         data.coins += achievement.CoinReward;
-        data.playerXp += achievement.XpReward;
+        data.playerXp += ExperienceGainPolicy.Adjust(
+            achievement.XpReward
+        );
         data.achievementsRewardsClaimed++;
 
         CosmeticRewardSystem.ApplyAchievementReward(

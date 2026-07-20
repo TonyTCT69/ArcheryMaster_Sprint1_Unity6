@@ -88,7 +88,10 @@ public static class MissionSystem
     public static string GetName(int i, bool weekly) => weekly ? WeeklyNames[i] : DailyNames[i];
     public static int GetTarget(int i, bool weekly) => weekly ? WeeklyTargets[i] : DailyTargets[i];
     public static int GetCoinReward(int i, bool weekly) => weekly ? WeeklyCoins[i] : DailyCoins[i];
-    public static int GetXpReward(int i, bool weekly) => weekly ? 0 : DailyXp[i];
+    public static int GetXpReward(int i, bool weekly) =>
+        ExperienceGainPolicy.Adjust(
+            weekly ? 0 : DailyXp[i]
+        );
     public static int GetProgress(SaveData d, int i, bool weekly)
     {
         if (d == null) return 0;

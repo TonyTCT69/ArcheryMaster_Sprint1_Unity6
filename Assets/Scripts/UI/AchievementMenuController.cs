@@ -402,11 +402,16 @@ public sealed class AchievementMenuController : MonoBehaviour
                 achievement.CoinReward +
                 " PIÈCES";
 
-            if (achievement.XpReward > 0)
+            int adjustedExperience =
+                ExperienceGainPolicy.Adjust(
+                    achievement.XpReward
+                );
+
+            if (adjustedExperience > 0)
             {
                 reward +=
                     "\n+" +
-                    achievement.XpReward +
+                    adjustedExperience +
                     " XP";
             }
 

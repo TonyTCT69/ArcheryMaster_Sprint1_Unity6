@@ -120,7 +120,9 @@ public static class ChestSystem
                 EconomyConfig.GetChestMinCoins(rarity),
                 EconomyConfig.GetChestMaxCoins(rarity) + 1
             ),
-            Xp = Random.Range(minXp[r],maxXp[r] + 1),
+            Xp = ExperienceGainPolicy.Adjust(
+                Random.Range(minXp[r],maxXp[r] + 1)
+            ),
             BonusText = ""
         };
 

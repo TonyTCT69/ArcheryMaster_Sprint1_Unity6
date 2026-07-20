@@ -2886,13 +2886,16 @@ public sealed class GameController : MonoBehaviour
 
     private void AddPlayerXp(int amount)
     {
-        if (amount <= 0)
+        int adjustedExperience =
+            ExperienceGainPolicy.Adjust(amount);
+
+        if (adjustedExperience <= 0)
             return;
 
-        lastXpGain = amount;
-        earnedXpThisRun += amount;
+        lastXpGain = adjustedExperience;
+        earnedXpThisRun += adjustedExperience;
         xpFlashUntil = Time.unscaledTime + 1.10f;
-        save.playerXp += amount;
+        save.playerXp += adjustedExperience;
 
         int required = GetXpRequiredForRank(save.playerRank);
 
