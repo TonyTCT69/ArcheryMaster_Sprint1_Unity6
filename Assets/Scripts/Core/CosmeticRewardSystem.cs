@@ -599,11 +599,8 @@ public static class CosmeticRewardSystem
             return;
         }
 
-        Unlock(
-            data,
-            type,
-            index
-        );
+        if (!Unlock(data, type, index))
+            return;
 
         Enqueue(
             data,
@@ -641,11 +638,19 @@ public static class CosmeticRewardSystem
         return (mask & (1 << index)) != 0;
     }
 
-    private static void Unlock(
+    private static bool Unlock(
         SaveData data,
         CosmeticRewardType type,
         int index)
     {
+        CollectionCategory category = GetCollectionCategory(type);
+        if (CollectionManager.Instance == null ||
+            Mathf.Clamp(data.playerRank, 1, CollectionRarityRankRequirement.MaximumRank) <
+            CollectionManager.Instance.GetRequiredRank(category, index))
+        {
+            return false;
+        }
+
         switch (type)
         {
             case CosmeticRewardType.Bow:
@@ -667,6 +672,19 @@ public static class CosmeticRewardSystem
                 data.unlockedEffectsMask |=
                     1 << Mathf.Clamp(index,0,3);
                 break;
+        }
+
+        return true;
+    }
+
+    private static CollectionCategory GetCollectionCategory(CosmeticRewardType type)
+    {
+        switch (type)
+        {
+            case CosmeticRewardType.Bow: return CollectionCategory.Bow;
+            case CosmeticRewardType.Arrow: return CollectionCategory.Arrow;
+            case CosmeticRewardType.Character: return CollectionCategory.Character;
+            default: return CollectionCategory.Effect;
         }
     }
 

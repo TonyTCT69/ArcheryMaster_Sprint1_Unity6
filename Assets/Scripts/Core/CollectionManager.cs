@@ -45,6 +45,32 @@ public enum CollectionRarity
     Ancestral = 5
 }
 
+public static class CollectionRarityRankRequirement
+{
+    public const int MaximumRank = 100;
+
+    public static int GetMinimumRank(CollectionRarity rarity)
+    {
+        switch (rarity)
+        {
+            case CollectionRarity.Rare: return 20;
+            case CollectionRarity.Epic: return 40;
+            case CollectionRarity.Legendary: return 60;
+            case CollectionRarity.Mythic: return 80;
+            case CollectionRarity.Ancestral: return 100;
+            default: return 0;
+        }
+    }
+
+    public static int GetRequiredRank(CollectionRarity rarity, int itemRequiredRank = 0)
+    {
+        return Mathf.Clamp(
+            Mathf.Max(itemRequiredRank, GetMinimumRank(rarity)),
+            0,
+            MaximumRank);
+    }
+}
+
 public static class CollectionRarityOrder
 {
     public static int Get(CollectionRarity rarity)
@@ -98,6 +124,14 @@ public sealed class CollectionItemData
                    TargetType == TargetType.Fruit
                 ? RarityExperienceBonusResolver.GetFruitBonus((int)Rarity)
                 : Mathf.Max(0, ExperienceBonusPerCompletedLevel);
+        }
+    }
+
+    public int RequiredRank
+    {
+        get
+        {
+            return CollectionRarityRankRequirement.GetRequiredRank(Rarity, RequiredLevel);
         }
     }
 
@@ -382,6 +416,31 @@ public sealed class CollectionManager : MonoBehaviour
             id;
     }
 
+    public int GetRequiredRank(
+        CollectionCategory category,
+        int id,
+        int existingRequiredRank = 0)
+    {
+        CollectionItemData item = GetItem(category, id);
+        if (item == null)
+            return Mathf.Clamp(existingRequiredRank, 0, CollectionRarityRankRequirement.MaximumRank);
+
+        return CollectionRarityRankRequirement.GetRequiredRank(
+            item.Rarity,
+            Mathf.Max(item.RequiredLevel, existingRequiredRank));
+    }
+
+    public bool MeetsRankRequirement(
+        CollectionCategory category,
+        int id,
+        int existingRequiredRank = 0)
+    {
+        GetSharedSave();
+        return save != null &&
+            Mathf.Clamp(save.playerRank, 1, CollectionRarityRankRequirement.MaximumRank) >=
+            GetRequiredRank(category, id, existingRequiredRank);
+    }
+
     public bool CanPurchase(
         CollectionCategory category,
         int id,
@@ -461,6 +520,13 @@ public sealed class CollectionManager : MonoBehaviour
 
         if (item == null)
             return false;
+
+        // Existing save masks remain authoritative: only a future unlock is gated.
+        if (!IsUnlocked(category, id) &&
+            !MeetsRankRequirement(category, id))
+        {
+            return false;
+        }
 
         bool changed =
             !IsUnlocked(
@@ -1057,47 +1123,64 @@ public sealed class CollectionManager : MonoBehaviour
             return;
 
         // Fruits supplémentaires historiques.
-        if (save.totalHits >= 25) SetUnlocked(CollectionCategory.Target, 4, true);
-        if (save.totalHits >= 150) SetUnlocked(CollectionCategory.Target, 6, true);
-        if (save.bestCombo >= 10) SetUnlocked(CollectionCategory.Target, 7, true);
-        if (save.playerRank >= 8) SetUnlocked(CollectionCategory.Target, 8, true);
-        if (save.playerRank >= 12) SetUnlocked(CollectionCategory.Target, 9, true);
+        if (save.totalHits >= 25) TryUnlockTarget(4);
+        if (save.totalHits >= 150) TryUnlockTarget(6);
+        if (save.bestCombo >= 10) TryUnlockTarget(7);
+        if (save.playerRank >= 8) TryUnlockTarget(8, 8);
+        if (save.playerRank >= 12) TryUnlockTarget(9, 12);
 
         // Nouveau roster demandé : disponible immédiatement et soumis à la
         // même sélection uniforme que les autres fruits actifs.
         for (int targetId = 18; targetId <= 25; targetId++)
-            SetUnlocked(CollectionCategory.Target, targetId, true);
+            TryUnlockTarget(targetId);
 
         // Légumes : ils apparaissent progressivement dans la rotation.
-        if (save.totalHits >= 100) SetUnlocked(CollectionCategory.Target, 10, true);
-        if (save.totalHits >= 200) SetUnlocked(CollectionCategory.Target, 11, true);
-        if (save.bestCombo >= 15) SetUnlocked(CollectionCategory.Target, 12, true);
-        if (save.playerRank >= 15) SetUnlocked(CollectionCategory.Target, 13, true);
-        if (save.totalHits >= 250) SetUnlocked(CollectionCategory.Target, 14, true);
-        if (save.totalHits >= 300) SetUnlocked(CollectionCategory.Target, 15, true);
-        if (save.bestCombo >= 25) SetUnlocked(CollectionCategory.Target, 16, true);
-        if (save.playerRank >= 30) SetUnlocked(CollectionCategory.Target, 17, true);
+        if (save.totalHits >= 100) TryUnlockTarget(10);
+        if (save.totalHits >= 200) TryUnlockTarget(11);
+        if (save.bestCombo >= 15) TryUnlockTarget(12);
+        if (save.playerRank >= 15) TryUnlockTarget(13, 15);
+        if (save.totalHits >= 250) TryUnlockTarget(14);
+        if (save.totalHits >= 300) TryUnlockTarget(15);
+        if (save.bestCombo >= 25) TryUnlockTarget(16);
+        if (save.playerRank >= 30) TryUnlockTarget(17, 30);
+    }
+
+    private void TryUnlockTarget(int targetId, int existingRequiredRank = 0)
+    {
+        if (IsUnlocked(CollectionCategory.Target, targetId) ||
+            MeetsRankRequirement(CollectionCategory.Target, targetId, existingRequiredRank))
+        {
+            SetUnlocked(CollectionCategory.Target, targetId, true);
+        }
     }
 
     public string GetTargetUnlockDescription(int targetId)
     {
+        string historicalRequirement;
         switch (targetId)
         {
-            case 4: return "Toucher 25 cibles";
-            case 6: return "Toucher 150 cibles";
-            case 7: return "Atteindre un combo de 10";
-            case 8: return "Atteindre le rang 8";
-            case 9: return "Atteindre le rang 12";
-            case 10: return "Toucher 100 cibles";
-            case 11: return "Toucher 200 cibles";
-            case 12: return "Atteindre un combo de 15";
-            case 13: return "Atteindre le rang 15";
-            case 14: return "Toucher 250 cibles";
-            case 15: return "Toucher 300 cibles";
-            case 16: return "Atteindre un combo de 25";
-            case 17: return "Atteindre le rang 30";
-            default: return "Disponible dès le départ";
+            case 4: historicalRequirement = "Toucher 25 cibles"; break;
+            case 6: historicalRequirement = "Toucher 150 cibles"; break;
+            case 7: historicalRequirement = "Atteindre un combo de 10"; break;
+            case 8: historicalRequirement = "Atteindre le rang 8"; break;
+            case 9: historicalRequirement = "Atteindre le rang 12"; break;
+            case 10: historicalRequirement = "Toucher 100 cibles"; break;
+            case 11: historicalRequirement = "Toucher 200 cibles"; break;
+            case 12: historicalRequirement = "Atteindre un combo de 15"; break;
+            case 13: historicalRequirement = "Atteindre le rang 15"; break;
+            case 14: historicalRequirement = "Toucher 250 cibles"; break;
+            case 15: historicalRequirement = "Toucher 300 cibles"; break;
+            case 16: historicalRequirement = "Atteindre un combo de 25"; break;
+            case 17: historicalRequirement = "Atteindre le rang 30"; break;
+            default: historicalRequirement = "Disponible dès le départ"; break;
         }
+
+        int historicalRank = targetId == 8 ? 8 : targetId == 9 ? 12 :
+            targetId == 13 ? 15 : targetId == 17 ? 30 : 0;
+        int requiredRank = GetRequiredRank(CollectionCategory.Target, targetId, historicalRank);
+        return requiredRank > 0
+            ? historicalRequirement + "\nDébloqué au rang " + requiredRank
+            : historicalRequirement;
     }
 
     public void GetTargetUnlockProgress(int targetId, out int current, out int required)

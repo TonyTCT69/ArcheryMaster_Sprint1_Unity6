@@ -313,6 +313,15 @@ public sealed class RewardManager : MonoBehaviour
             return RewardState.Claimed;
         }
 
+        if (CollectionManager.Instance == null ||
+            !CollectionManager.Instance.MeetsRankRequirement(
+                reward.Category,
+                reward.CollectionItemId,
+                reward.Statistic == RewardStatistic.PlayerRank ? reward.RequiredValue : 0))
+        {
+            return RewardState.Locked;
+        }
+
         return GetProgress(reward) >=
                reward.RequiredValue
             ? RewardState.Available
@@ -603,11 +612,46 @@ public sealed class RewardManager : MonoBehaviour
             );
 
         requiredRank =
-            reward != null
-            ? reward.RequiredValue
+            reward != null && CollectionManager.Instance != null
+            ? CollectionManager.Instance.GetRequiredRank(
+                category,
+                collectionItemId,
+                reward.RequiredValue)
             : 0;
 
         return reward != null;
+    }
+
+    public int GetRequiredRank(RewardDefinition reward)
+    {
+        if (reward == null || CollectionManager.Instance == null)
+            return 0;
+
+        int existingRank = reward.Statistic == RewardStatistic.PlayerRank
+            ? reward.RequiredValue
+            : 0;
+        return CollectionManager.Instance.GetRequiredRank(
+            reward.Category,
+            reward.CollectionItemId,
+            existingRank);
+    }
+
+    public string GetUnlockDescription(RewardDefinition reward)
+    {
+        if (reward == null)
+            return string.Empty;
+
+        int requiredRank = GetRequiredRank(reward);
+        string rankLine = requiredRank > 0
+            ? "Débloqué au rang " + requiredRank
+            : string.Empty;
+
+        if (reward.Statistic == RewardStatistic.PlayerRank)
+            return rankLine;
+
+        return string.IsNullOrEmpty(rankLine)
+            ? reward.Description
+            : reward.Description + "\n" + rankLine;
     }
 
     public Texture2D LoadRewardPreview(

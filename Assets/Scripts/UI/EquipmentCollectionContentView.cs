@@ -208,7 +208,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         else if (!unlocked && reward != null && RewardManager.Instance != null)
         {
             Text condition = CreateText("UnlockCondition", cardObject.transform,
-                reward.Description + "\n" + Mathf.Min(RewardManager.Instance.GetProgress(reward.Id), reward.RequiredValue) + " / " + reward.RequiredValue,
+                RewardManager.Instance.GetUnlockDescription(reward) + "\n" + Mathf.Min(RewardManager.Instance.GetProgress(reward.Id), reward.RequiredValue) + " / " + reward.RequiredValue,
                 14, new Color(0.30f, 0.20f, 0.12f, 1f));
             SetRect(condition.rectTransform, 0.06f, 0.105f, 0.94f, 0.235f);
         }
@@ -283,7 +283,11 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         lockedName.text = item != null ? item.Name : "OBJET VERROUILLÉ";
         lockedCondition.text = filtersTargets
             ? CollectionManager.Instance.GetTargetUnlockDescription(itemId)
-            : reward != null ? reward.Description : "Cet objet se débloque avec la progression.";
+            : reward != null && RewardManager.Instance != null
+                ? RewardManager.Instance.GetUnlockDescription(reward)
+                : item != null && item.RequiredRank > 0
+                    ? "Débloqué au rang " + item.RequiredRank
+                    : "Cet objet se débloque avec la progression.";
         lockedPopup.SetActive(true);
         lockedPopup.transform.SetAsLastSibling();
         Select(popupClose);

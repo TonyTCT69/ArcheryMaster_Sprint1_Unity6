@@ -222,6 +222,8 @@ public static class ChestSystem
         {
             case 0:
                 index = FindLocked(
+                    data,
+                    CollectionCategory.Bow,
                     data.unlockedBowsMask,
                     4
                 );
@@ -239,6 +241,8 @@ public static class ChestSystem
 
             case 1:
                 index = FindLocked(
+                    data,
+                    CollectionCategory.Arrow,
                     data.unlockedArrowsMask,
                     4
                 );
@@ -256,6 +260,8 @@ public static class ChestSystem
 
             case 2:
                 index = FindLocked(
+                    data,
+                    CollectionCategory.Character,
                     data.unlockedArcherSkinsMask,
                     4
                 );
@@ -273,6 +279,8 @@ public static class ChestSystem
 
             default:
                 index = FindLocked(
+                    data,
+                    CollectionCategory.Effect,
                     data.unlockedEffectsMask,
                     6
                 );
@@ -291,6 +299,8 @@ public static class ChestSystem
     }
 
     private static int FindLocked(
+        SaveData data,
+        CollectionCategory category,
         int mask,
         int itemCount)
     {
@@ -298,11 +308,23 @@ public static class ChestSystem
              i < itemCount;
              i++)
         {
-            if ((mask & (1 << i)) == 0)
+            if ((mask & (1 << i)) == 0 &&
+                MeetsRankRequirement(data, category, i))
                 return i;
         }
 
         return -1;
+    }
+
+    private static bool MeetsRankRequirement(
+        SaveData data,
+        CollectionCategory category,
+        int itemId)
+    {
+        return data != null &&
+            CollectionManager.Instance != null &&
+            Mathf.Clamp(data.playerRank, 1, CollectionRarityRankRequirement.MaximumRank) >=
+            CollectionManager.Instance.GetRequiredRank(category, itemId);
     }
 
     private static void NormalizeRank(SaveData d)
