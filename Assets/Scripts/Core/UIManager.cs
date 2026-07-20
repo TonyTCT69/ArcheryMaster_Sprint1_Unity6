@@ -39,7 +39,8 @@ public sealed class UIManager : MonoBehaviour
         Pause = 4,
         HUD = 5,
         GameOver = 6,
-        RewardPopup = 7
+        RewardPopup = 7,
+        CharacterEquipment = 8
     }
 
     public Screen CurrentScreen
@@ -92,6 +93,11 @@ public sealed class UIManager : MonoBehaviour
     {
         CurrentScreen =
             Screen.Settings;
+    }
+
+    public void ShowCharacterEquipment()
+    {
+        CurrentScreen = Screen.CharacterEquipment;
     }
 
     public void ShowHUD()

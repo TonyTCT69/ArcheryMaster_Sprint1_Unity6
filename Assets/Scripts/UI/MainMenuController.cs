@@ -145,6 +145,21 @@ public sealed class MainMenuController : MonoBehaviour
         }
 
         PlayClick();
+
+        StartCoroutine(
+            animator.ExitRoutine(
+                view,
+                () =>
+                {
+                    if (CharacterEquipmentMenuController.Instance != null)
+                        CharacterEquipmentMenuController.Instance.Open();
+
+                    transitionRunning = false;
+                }
+            )
+        );
+
+        transitionRunning = true;
     }
 
     private void HandleOpenCollection()
