@@ -7,6 +7,8 @@ using UnityEngine.UI;
 public sealed class EquipmentCollectionContentView : MonoBehaviour
 {
     private CollectionCategory category;
+    private TargetSelectionMode targetMode;
+    private bool filtersTargets;
     private RectTransform content;
     private ScrollRect scrollRect;
     private readonly List<Button> cards = new List<Button>();
@@ -20,6 +22,16 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
     public void Initialize(CollectionCategory equipmentCategory, Button ownerTab, Button closeButton)
     {
         category = equipmentCategory;
+        tabButton = ownerTab;
+        menuCloseButton = closeButton;
+        Build();
+    }
+
+    public void InitializeTarget(TargetSelectionMode mode, Button ownerTab, Button closeButton)
+    {
+        category = CollectionCategory.Target;
+        targetMode = mode;
+        filtersTargets = true;
         tabButton = ownerTab;
         menuCloseButton = closeButton;
         Build();
@@ -71,7 +83,12 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
 
         IReadOnlyList<CollectionItemData> items = CollectionManager.Instance.GetItems(category);
         for (int i = 0; i < items.Count; i++)
-            CreateCard(items[i]);
+        {
+            if (!filtersTargets || targetMode == TargetSelectionMode.Mixed ||
+                (targetMode == TargetSelectionMode.Fruits && items[i].TargetType == TargetType.Fruit) ||
+                (targetMode == TargetSelectionMode.Vegetables && items[i].TargetType == TargetType.Vegetable))
+                CreateCard(items[i]);
+        }
 
         Canvas.ForceUpdateCanvases();
         ConfigureNavigation();
@@ -126,7 +143,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
     private void CreateCard(CollectionItemData item)
     {
         bool unlocked = CollectionManager.Instance.IsUnlocked(category, item.Id);
-        bool equipped = CollectionManager.Instance.IsEquipped(category, item.Id);
+        bool equipped = !filtersTargets && CollectionManager.Instance.IsEquipped(category, item.Id);
         GameObject cardObject = CreateImage("Item_" + item.Id, content, FruitGardenUITheme.GetPanelSprite(),
             equipped ? new Color(0.92f, 0.77f, 0.40f, 1f) : new Color(0.72f, 0.57f, 0.34f, 1f));
         Outline border = cardObject.AddComponent<Outline>();
@@ -156,7 +173,17 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         }
 
         RewardDefinition reward = FindReward(item.Id);
-        if (!unlocked && reward != null && RewardManager.Instance != null)
+        if (!unlocked && filtersTargets)
+        {
+            int current;
+            int required;
+            CollectionManager.Instance.GetTargetUnlockProgress(item.Id, out current, out required);
+            Text condition = CreateText("UnlockCondition", cardObject.transform,
+                CollectionManager.Instance.GetTargetUnlockDescription(item.Id) + "\n" + Mathf.Min(current, required) + " / " + required,
+                14, new Color(0.30f, 0.20f, 0.12f, 1f));
+            SetRect(condition.rectTransform, 0.06f, 0.105f, 0.94f, 0.235f);
+        }
+        else if (!unlocked && reward != null && RewardManager.Instance != null)
         {
             Text condition = CreateText("UnlockCondition", cardObject.transform,
                 reward.Description + "\n" + Mathf.Min(RewardManager.Instance.GetProgress(reward.Id), reward.RequiredValue) + " / " + reward.RequiredValue,
@@ -167,7 +194,9 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         GameObject action = CreateImage("Action", cardObject.transform, FruitGardenUITheme.GetButtonSprite(),
             equipped ? new Color(0.28f, 0.50f, 0.10f, 1f) : unlocked ? Color.white : new Color(0.42f, 0.39f, 0.34f, 1f));
         SetRect(action.GetComponent<RectTransform>(), 0.10f, 0.025f, 0.90f, 0.145f);
-        string status = equipped ? "ÉQUIPÉ" : unlocked ? "SÉLECTIONNER" : reward != null && RewardManager.Instance != null && RewardManager.Instance.CanClaim(reward.Id) ? "DÉBLOQUER" : "VERROUILLÉ";
+        string status = filtersTargets
+            ? unlocked ? "DÉBLOQUÉ" : "VERROUILLÉ"
+            : equipped ? "ÉQUIPÉ" : unlocked ? "SÉLECTIONNER" : reward != null && RewardManager.Instance != null && RewardManager.Instance.CanClaim(reward.Id) ? "DÉBLOQUER" : "VERROUILLÉ";
         CreateText("Status", action.transform, status, 18, FruitGardenUITheme.Cream);
 
         Button button = cardObject.AddComponent<Button>();
@@ -181,7 +210,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         if (!CollectionManager.Instance.IsUnlocked(category, itemId))
         {
             RewardDefinition reward = FindReward(itemId);
-            if (reward != null && RewardManager.Instance != null && RewardManager.Instance.CanClaim(reward.Id))
+            if (!filtersTargets && reward != null && RewardManager.Instance != null && RewardManager.Instance.CanClaim(reward.Id))
                 RewardManager.Instance.Claim(reward.Id, false);
             else
             {
@@ -190,7 +219,8 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
                 return;
             }
         }
-        CollectionManager.Instance.Equip(category, itemId);
+        if (!filtersTargets)
+            CollectionManager.Instance.Equip(category, itemId);
         PlayClick();
         Refresh();
     }
@@ -229,7 +259,9 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
     {
         CollectionItemData item = CollectionManager.Instance.GetItem(category, itemId);
         lockedName.text = item != null ? item.Name : "OBJET VERROUILLÉ";
-        lockedCondition.text = reward != null ? reward.Description : "Cet objet se débloque avec la progression.";
+        lockedCondition.text = filtersTargets
+            ? CollectionManager.Instance.GetTargetUnlockDescription(itemId)
+            : reward != null ? reward.Description : "Cet objet se débloque avec la progression.";
         lockedPopup.SetActive(true);
         lockedPopup.transform.SetAsLastSibling();
         Select(popupClose);
@@ -270,7 +302,8 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         image.raycastTarget = false;
         RectTransform rect = image.rectTransform;
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.sizeDelta = category == CollectionCategory.Bow ? new Vector2(205f, 205f) : new Vector2(250f, 100f);
+        rect.sizeDelta = category == CollectionCategory.Bow ? new Vector2(205f, 205f) :
+            filtersTargets ? new Vector2(190f, 190f) : new Vector2(250f, 100f);
         if (!unlocked)
             CreateText("Lock", parent, "VERROUILLÉ", 17, new Color(0.90f, 0.28f, 0.16f, 1f));
     }

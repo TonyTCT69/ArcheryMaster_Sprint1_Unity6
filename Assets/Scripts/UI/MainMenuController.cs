@@ -59,7 +59,6 @@ public sealed class MainMenuController : MonoBehaviour
             view,
             HandlePlay,
             HandleCharacters,
-            HandleOpenCollection,
             HandleSettings,
             HandleQuit
         );
@@ -153,31 +152,6 @@ public sealed class MainMenuController : MonoBehaviour
                 {
                     if (CharacterEquipmentMenuController.Instance != null)
                         CharacterEquipmentMenuController.Instance.Open();
-
-                    transitionRunning = false;
-                }
-            )
-        );
-
-        transitionRunning = true;
-    }
-
-    private void HandleOpenCollection()
-    {
-        if (transitionRunning)
-            return;
-
-        PlayClick();
-
-        StartCoroutine(
-            animator.ExitRoutine(
-                view,
-                () =>
-                {
-                    if (CollectionMenuController.Instance != null)
-                    {
-                        CollectionMenuController.Instance.Open();
-                    }
 
                     transitionRunning = false;
                 }
