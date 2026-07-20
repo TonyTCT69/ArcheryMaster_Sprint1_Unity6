@@ -72,9 +72,16 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
             returnSelection = EventSystem.current.currentSelectedGameObject;
 
         currentMainTab = MainTab.Characters;
-        currentTargetTab = TargetTab.Fruits;
         if (CollectionManager.Instance != null)
+        {
             CollectionManager.Instance.ReloadSave();
+            currentTargetTab = GetTargetTab(
+                CollectionManager.Instance.GetTargetSelectionMode());
+        }
+        else
+        {
+            currentTargetTab = TargetTab.Mixed;
+        }
         if (RewardManager.Instance != null)
         {
             RewardManager.Instance.ReloadSave();
@@ -314,30 +321,59 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
     {
         currentMainTab = tab;
         if (tab == MainTab.Targets)
-        {
-            currentTargetTab = TargetTab.Fruits;
-            if (CollectionManager.Instance != null)
-                CollectionManager.Instance.SetTargetSelectionMode(TargetSelectionMode.Fruits);
-        }
+            RestoreSelectedTargetTab();
         Refresh();
         PlayClick();
         if (tab == MainTab.Crossbows && crossbowsView != null)
             crossbowsView.FocusFirstCard();
         else if (tab == MainTab.Bolts && boltsView != null)
             boltsView.FocusFirstCard();
-        else if (tab == MainTab.Targets && targetViews.Count > 0)
-            targetViews[0].FocusFirstCard();
+        else if (tab == MainTab.Targets && (int)currentTargetTab < targetViews.Count)
+            targetViews[(int)currentTargetTab].FocusFirstCard();
     }
 
     private void SelectTargetTab(TargetTab tab)
     {
         currentTargetTab = tab;
         if (CollectionManager.Instance != null)
-            CollectionManager.Instance.SetTargetSelectionMode((TargetSelectionMode)tab);
+            CollectionManager.Instance.SetTargetSelectionMode(GetTargetSelectionMode(tab));
         Refresh();
         PlayClick();
         if ((int)tab < targetViews.Count)
             targetViews[(int)tab].FocusFirstCard();
+    }
+
+    private void RestoreSelectedTargetTab()
+    {
+        currentTargetTab = CollectionManager.Instance != null
+            ? GetTargetTab(CollectionManager.Instance.GetTargetSelectionMode())
+            : TargetTab.Mixed;
+    }
+
+    private static TargetSelectionMode GetTargetSelectionMode(TargetTab tab)
+    {
+        switch (tab)
+        {
+            case TargetTab.Fruits:
+                return TargetSelectionMode.Fruits;
+            case TargetTab.Vegetables:
+                return TargetSelectionMode.Vegetables;
+            default:
+                return TargetSelectionMode.Mixed;
+        }
+    }
+
+    private static TargetTab GetTargetTab(TargetSelectionMode mode)
+    {
+        switch (mode)
+        {
+            case TargetSelectionMode.Fruits:
+                return TargetTab.Fruits;
+            case TargetSelectionMode.Vegetables:
+                return TargetTab.Vegetables;
+            default:
+                return TargetTab.Mixed;
+        }
     }
 
     private void Refresh()
