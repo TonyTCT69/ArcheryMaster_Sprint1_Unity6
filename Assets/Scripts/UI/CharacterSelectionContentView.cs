@@ -112,12 +112,17 @@ public sealed class CharacterSelectionContentView : MonoBehaviour
             CollectionManager.GetRarityColor(item.Rarity));
         SetRect(rarity.rectTransform, 0.18f, 0.205f, 0.82f, 0.265f);
 
+        Text bonus = CreateText("FutureBonus", card.transform,
+            "BONUS FUTUR : À VENIR", 15, FruitGardenUITheme.Cream);
+        SetRect(bonus.rectTransform, 0.12f, 0.155f, 0.88f, 0.21f);
+
         GameObject action = CreateImage("Action", card.transform,
             FruitGardenUITheme.GetButtonSprite(),
             selected ? new Color(0.28f, 0.50f, 0.10f, 1f) : unlocked ? Color.white : new Color(0.42f, 0.39f, 0.34f, 1f));
-        SetRect(action.GetComponent<RectTransform>(), 0.20f, 0.06f, 0.80f, 0.20f);
+        SetRect(action.GetComponent<RectTransform>(), 0.20f, 0.035f, 0.80f, 0.15f);
         CreateText("Status", action.transform,
-            selected ? "SÉLECTIONNÉ" : unlocked ? "SÉLECTIONNER" : "VERROUILLÉ",
+            selected ? "SÉLECTIONNÉ" : unlocked ? "DISPONIBLE" :
+                "DÉBLOQUÉ AU RANG " + item.RequiredRank,
             21, FruitGardenUITheme.Cream);
 
         Button button = card.AddComponent<Button>();

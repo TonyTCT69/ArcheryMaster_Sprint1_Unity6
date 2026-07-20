@@ -111,10 +111,14 @@ public sealed class CollectionItemData
     public int CoinCost;
     public int RequiredLevel;
     public string ResourcePath;
+    public string PortraitResourcePath;
     public TargetType TargetType;
     [Min(0)]
     [Tooltip("Bonus fixe d'XP accorde pour chaque niveau termine avec cet element actif.")]
     public int ExperienceBonusPerCompletedLevel;
+    [Min(0)]
+    [Tooltip("Emplacement neutre reserve a un futur bonus de personnage.")]
+    public int FutureCharacterBonus;
 
     public int ExperienceBonus
     {
@@ -144,7 +148,9 @@ public sealed class CollectionItemData
         int requiredLevel,
         string resourcePath,
         TargetType targetType = TargetType.Fruit,
-        int experienceBonusPerCompletedLevel = 0)
+        int experienceBonusPerCompletedLevel = 0,
+        string portraitResourcePath = null,
+        int futureCharacterBonus = 0)
     {
         Id = id;
         Name = name;
@@ -153,9 +159,11 @@ public sealed class CollectionItemData
         CoinCost = coinCost;
         RequiredLevel = requiredLevel;
         ResourcePath = resourcePath;
+        PortraitResourcePath = portraitResourcePath;
         TargetType = targetType;
         ExperienceBonusPerCompletedLevel =
             Mathf.Max(0, experienceBonusPerCompletedLevel);
+        FutureCharacterBonus = Mathf.Max(0, futureCharacterBonus);
     }
 }
 
@@ -398,8 +406,9 @@ public sealed class CollectionManager : MonoBehaviour
         int mask =
             GetUnlockedMask(category);
 
-        return
-            (mask & (1 << id)) != 0;
+        bool owned = (mask & (1 << id)) != 0;
+        return owned || (category == CollectionCategory.Character &&
+            MeetsRankRequirement(category, id));
     }
 
     public bool IsEquipped(
@@ -650,7 +659,7 @@ public sealed class CollectionManager : MonoBehaviour
             );
 
         // Rowan utilise un portrait dédié correspondant à son évolution actuelle.
-        // Lyra conserve pour l'instant son ancien aperçu.
+        // Les autres personnages utilisent leur portrait de catalogue dédié.
         if (category == CollectionCategory.Character && id == 0)
         {
             SaveData currentSave =
@@ -675,6 +684,18 @@ public sealed class CollectionManager : MonoBehaviour
                 rowanPortrait.filterMode = FilterMode.Bilinear;
                 rowanPortrait.wrapMode = TextureWrapMode.Clamp;
                 return rowanPortrait;
+            }
+        }
+
+        if (category == CollectionCategory.Character && item != null &&
+            !string.IsNullOrEmpty(item.PortraitResourcePath))
+        {
+            Texture2D portrait = Resources.Load<Texture2D>(item.PortraitResourcePath);
+            if (portrait != null)
+            {
+                portrait.filterMode = FilterMode.Bilinear;
+                portrait.wrapMode = TextureWrapMode.Clamp;
+                return portrait;
             }
         }
 
@@ -1282,12 +1303,37 @@ public sealed class CollectionManager : MonoBehaviour
                 ),
                 new CollectionItemData(
                     1,
-                    "LYRA",
+                    "EVORA",
                     CollectionCategory.Character,
                     CollectionRarity.Common,
                     0,
                     1,
-                    "Textures/Characters/Skins/archer_skin_1_0"
+                    "Textures/Characters/Roster/Gameplay/evora_gameplay",
+                    portraitResourcePath: "Textures/Characters/Roster/Portraits/evora_portrait"
+                ),
+                new CollectionItemData(
+                    2, "HÉLINE", CollectionCategory.Character,
+                    CollectionRarity.Epic, 0, 40,
+                    "Textures/Characters/Roster/Gameplay/heline_gameplay",
+                    portraitResourcePath: "Textures/Characters/Roster/Portraits/heline_portrait"
+                ),
+                new CollectionItemData(
+                    3, "KAËLYS", CollectionCategory.Character,
+                    CollectionRarity.Legendary, 0, 60,
+                    "Textures/Characters/Roster/Gameplay/kaelys_gameplay",
+                    portraitResourcePath: "Textures/Characters/Roster/Portraits/kaelys_portrait"
+                ),
+                new CollectionItemData(
+                    4, "GAVRON", CollectionCategory.Character,
+                    CollectionRarity.Mythic, 0, 80,
+                    "Textures/Characters/Roster/Gameplay/gavron_gameplay",
+                    portraitResourcePath: "Textures/Characters/Roster/Portraits/gavron_portrait"
+                ),
+                new CollectionItemData(
+                    5, "ANTHOR", CollectionCategory.Character,
+                    CollectionRarity.Ancestral, 0, 100,
+                    "Textures/Characters/Roster/Gameplay/anthor_gameplay",
+                    portraitResourcePath: "Textures/Characters/Roster/Portraits/anthor_portrait"
                 )
             };
 

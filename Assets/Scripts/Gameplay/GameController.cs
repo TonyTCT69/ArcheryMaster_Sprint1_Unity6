@@ -1155,7 +1155,7 @@ public sealed class GameController : MonoBehaviour
     private void LoadAssets()
     {
         int archerSkin =
-            Mathf.Clamp(save.selectedArcherSkin,0,1);
+            Mathf.Clamp(save.selectedArcherSkin,0,5);
 
         activeCharacterId = archerSkin;
         activeCrossbowId = Mathf.Clamp(save.selectedBow,0,3);
@@ -1632,10 +1632,10 @@ public sealed class GameController : MonoBehaviour
         bowPivot = new GameObject("BowPivot").transform;
         bowPivot.SetParent(player);
         // Correctif 14 : l'arbalète garde exactement la même taille.
-        // Seule sa position est adaptée à la silhouette de Rowan ou Lyra.
+        // Position adaptée à la silhouette du personnage actif.
         bowRestLocalPosition = currentArcherSkin == 0
             ? new Vector3(0.70f,0.54f,0f)   // Rowan
-            : new Vector3(0.62f,0.58f,0f);  // Lyra
+            : new Vector3(0.62f,0.58f,0f);  // Catalogue alternatif
         bowPivot.localPosition = bowRestLocalPosition;
 
         CreateSprite("Bow", bowSprite, bowPivot, Vector3.zero, Vector3.one, 8);

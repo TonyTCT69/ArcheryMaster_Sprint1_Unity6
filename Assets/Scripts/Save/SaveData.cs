@@ -176,7 +176,7 @@ public sealed class SaveData
 
         unlockedBowsMask |= 1;
         unlockedArrowsMask |= 1;
-        // Rowan et Lyra sont tous les deux disponibles dès le départ.
+        // Migration : le bit historique de Lyra (id 1) devient Evora sans perte.
         unlockedArcherSkinsMask |= 3;
         // Migration 1 : anciennes données "fruit" utilisées comme effets.
         if (effectDataMigrationVersion < 1)
@@ -256,7 +256,7 @@ public sealed class SaveData
 
         selectedBow = UnityEngine.Mathf.Clamp(selectedBow,0,3);
         selectedArrow = UnityEngine.Mathf.Clamp(selectedArrow,0,3);
-        selectedArcherSkin = UnityEngine.Mathf.Clamp(selectedArcherSkin,0,1);
+        selectedArcherSkin = UnityEngine.Mathf.Clamp(selectedArcherSkin,0,5);
         rowanEvolutionLevel = UnityEngine.Mathf.Clamp(rowanEvolutionLevel,1,5);
         lyraEvolutionLevel = UnityEngine.Mathf.Clamp(lyraEvolutionLevel,1,5);
         selectedEffect = UnityEngine.Mathf.Clamp(selectedEffect,0,3);

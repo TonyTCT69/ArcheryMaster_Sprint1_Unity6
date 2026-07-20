@@ -1,8 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Gère les apparences de Rowan (0) et Lyra (1).
-/// Rowan utilise une apparence unique ; Lyra conserve ses paliers visuels.
+/// Charge les apparences de Rowan et du catalogue actif.
 /// </summary>
 public static class CharacterEvolutionSystem
 {
@@ -24,7 +23,15 @@ public static class CharacterEvolutionSystem
 
     public static string GetCharacterName(int characterId)
     {
-        return characterId == 1 ? "LYRA" : "ROWAN";
+        switch (characterId)
+        {
+            case 1: return "EVORA";
+            case 2: return "HÉLINE";
+            case 3: return "KAËLYS";
+            case 4: return "GAVRON";
+            case 5: return "ANTHOR";
+            default: return "ROWAN";
+        }
     }
 
     /// <summary>
@@ -34,7 +41,7 @@ public static class CharacterEvolutionSystem
     /// </summary>
     public static bool HasVisualEvolution(int characterId)
     {
-        return characterId == 1;
+        return false;
     }
 
     public static int GetEvolutionLevel(
@@ -99,29 +106,29 @@ public static class CharacterEvolutionSystem
         int frameIndex,
         float pixelsPerUnit)
     {
-        string hero = characterId == 1 ? "lyra" : "rowan";
-        int safeEvolution = characterId == 0
-            ? RowanFixedAppearanceLevel
-            : Mathf.Clamp(evolutionLevel,MinLevel,MaxLevel);
+        if (characterId >= 1 && characterId <= 5)
+        {
+            string[] rosterIds = { "", "evora", "heline", "kaelys", "gavron", "anthor" };
+            Texture2D rosterTexture = Resources.Load<Texture2D>(
+                "Textures/Characters/Roster/Gameplay/" + rosterIds[characterId] + "_gameplay");
+            if (rosterTexture == null)
+                return null;
+
+            return Sprite.Create(
+                rosterTexture,
+                new Rect(0f, 0f, rosterTexture.width, rosterTexture.height),
+                new Vector2(0.5f, 0.5f),
+                pixelsPerUnit,
+                0,
+                SpriteMeshType.FullRect);
+        }
+
+        string hero = "rowan";
+        int safeEvolution = RowanFixedAppearanceLevel;
 
         int safePose = Mathf.Clamp(frameIndex,0,2);
 
-        // Rowan possède désormais trois textures natives par évolution :
-        // 0 = statique, 1 = tir, 2 = relâché.
-        // Lyra conserve temporairement son ancien classement à cinq images.
         int assetFrame = safePose;
-
-        if (characterId == 1)
-        {
-            int[] lyraLegacyFrameByPose =
-            {
-                0,
-                2,
-                3
-            };
-
-            assetFrame = lyraLegacyFrameByPose[safePose];
-        }
 
         string evolutionPath =
             "Textures/Characters/Evolutions/" +
@@ -133,7 +140,7 @@ public static class CharacterEvolutionSystem
         {
             string fallbackPath =
                 "Textures/Characters/Skins/archer_skin_" +
-                Mathf.Clamp(characterId,0,1) + "_" + assetFrame;
+                "0_" + assetFrame;
 
             texture = Resources.Load<Texture2D>(fallbackPath);
         }
