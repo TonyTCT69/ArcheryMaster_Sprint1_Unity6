@@ -90,6 +90,8 @@ public static class SaveSystem
         "ARCHERY_MASTER_PLAYER_XP";
     private const string PlayerRankKey =
         "ARCHERY_MASTER_PLAYER_RANK";
+    private const string TotalEarnedExperienceKey =
+        "ARCHERY_MASTER_TOTAL_EARNED_EXPERIENCE";
     private const string ChestsOpenedKey =
         "ARCHERY_MASTER_CHESTS_OPENED";
 
@@ -254,6 +256,8 @@ public static class SaveSystem
                 PlayerPrefs.GetInt(PlayerXpKey, 0),
             playerRank =
                 PlayerPrefs.GetInt(PlayerRankKey, 1),
+            totalEarnedExperience = ReadNonNegativeLong(
+                TotalEarnedExperienceKey),
             chestsOpened =
                 PlayerPrefs.GetInt(ChestsOpenedKey, 0),
 
@@ -433,6 +437,9 @@ public static class SaveSystem
         PlayerPrefs.SetInt(UnlockedWorldsMaskKey, data.unlockedWorldsMask);
         PlayerPrefs.SetInt(PlayerXpKey, data.playerXp);
         PlayerPrefs.SetInt(PlayerRankKey, data.playerRank);
+        PlayerPrefs.SetString(
+            TotalEarnedExperienceKey,
+            data.totalEarnedExperience.ToString(CultureInfo.InvariantCulture));
         PlayerPrefs.SetInt(ChestsOpenedKey, data.chestsOpened);
 
         PlayerPrefs.SetString(
@@ -598,6 +605,7 @@ public static class SaveSystem
         PlayerPrefs.DeleteKey(UnlockedWorldsMaskKey);
         PlayerPrefs.DeleteKey(PlayerXpKey);
         PlayerPrefs.DeleteKey(PlayerRankKey);
+        PlayerPrefs.DeleteKey(TotalEarnedExperienceKey);
         PlayerPrefs.DeleteKey(ChestsOpenedKey);
 
         PlayerPrefs.DeleteKey(LastLoginRewardDateKey);
@@ -674,5 +682,18 @@ public static class SaveSystem
                parsed >= 0d
             ? parsed
             : 0d;
+    }
+
+    private static long ReadNonNegativeLong(string key)
+    {
+        long parsed;
+        return long.TryParse(
+                   PlayerPrefs.GetString(key, "0"),
+                   NumberStyles.Integer,
+                   CultureInfo.InvariantCulture,
+                   out parsed) &&
+               parsed >= 0L
+            ? parsed
+            : 0L;
     }
 }

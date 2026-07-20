@@ -2905,6 +2905,7 @@ public sealed class GameController : MonoBehaviour
         earnedXpThisRun += adjustedExperience;
         xpFlashUntil = Time.unscaledTime + 1.10f;
         save.playerXp += adjustedExperience;
+        save.AddEarnedExperience(adjustedExperience);
 
         int required = GetXpRequiredForRank(save.playerRank);
 

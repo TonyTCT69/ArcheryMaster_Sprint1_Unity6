@@ -47,6 +47,8 @@ public sealed class SaveData
 
     public int playerXp = 0;
     public int playerRank = 1;
+    // Somme historique de l'experience finale accordee pendant les parties.
+    public long totalEarnedExperience = 0L;
     public int chestsOpened = 0;
 
     public string lastLoginRewardDate = "";
@@ -144,6 +146,9 @@ public sealed class SaveData
 
     public void SanitizeForV4()
     {
+        if (totalEarnedExperience < 0L)
+            totalEarnedExperience = 0L;
+
         if (double.IsNaN(totalPlayTimeSeconds) ||
             double.IsInfinity(totalPlayTimeSeconds) ||
             totalPlayTimeSeconds < 0d)
@@ -264,6 +269,17 @@ public sealed class SaveData
 
         economyVersion = 8;
         v4MigrationApplied = true;
+    }
+
+    public void AddEarnedExperience(int earnedExperience)
+    {
+        if (earnedExperience <= 0)
+            return;
+
+        long remaining = long.MaxValue - totalEarnedExperience;
+        totalEarnedExperience = earnedExperience > remaining
+            ? long.MaxValue
+            : totalEarnedExperience + earnedExperience;
     }
 
 }

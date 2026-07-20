@@ -1,3 +1,4 @@
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -18,6 +19,7 @@ public sealed class StatisticsMenuController : MonoBehaviour
     private StatisticCardView highestLevel;
     private StatisticCardView playTime;
     private StatisticCardView games;
+    private StatisticCardView earnedExperience;
     private StatisticCardView bestCombo;
     private StatisticCardView shots;
     private StatisticCardView hits;
@@ -110,6 +112,9 @@ public sealed class StatisticsMenuController : MonoBehaviour
         highestLevel = CreateCard(gridObject.transform, "MEILLEUR NIVEAU");
         playTime = CreateCard(gridObject.transform, "TEMPS DE JEU");
         games = CreateCard(gridObject.transform, "PARTIES JOUÉES");
+        earnedExperience = CreateCard(
+            gridObject.transform,
+            "EXPÉRIENCE REMPORTÉE");
         bestCombo = CreateCard(gridObject.transform, "MEILLEUR COMBO");
         shots = CreateCard(gridObject.transform, "CARREAUX TIRÉS");
         hits = CreateCard(gridObject.transform, "TOUCHES");
@@ -133,6 +138,8 @@ public sealed class StatisticsMenuController : MonoBehaviour
         highestLevel.SetValue(Mathf.Max(1, save.highestLevel).ToString("N0"));
         playTime.SetValue(PlayTimeFormatter.Format(save.totalPlayTimeSeconds));
         games.SetValue(Mathf.Max(0, save.totalGames).ToString("N0"));
+        earnedExperience.SetValue(
+            FormatExperience(save.totalEarnedExperience));
         bestCombo.SetValue(Mathf.Max(0, save.bestCombo).ToString("N0"));
         shots.SetValue(Mathf.Max(0, save.totalShots).ToString("N0"));
         hits.SetValue(Mathf.Max(0, save.totalHits).ToString("N0"));
@@ -162,8 +169,8 @@ public sealed class StatisticsMenuController : MonoBehaviour
         float aspect = Screen.height > 0 ? Screen.width / (float)Screen.height : 16f / 9f;
         bool narrow = aspect < 1.55f;
         int columns = narrow ? 2 : 3;
-        int rows = Mathf.CeilToInt(8f / columns);
-        panelRect.sizeDelta = narrow ? new Vector2(1120f, 900f) : new Vector2(1360f, 850f);
+        int rows = Mathf.CeilToInt(9f / columns);
+        panelRect.sizeDelta = narrow ? new Vector2(1120f, 940f) : new Vector2(1360f, 850f);
         grid.constraintCount = columns;
         grid.spacing = narrow ? new Vector2(20f, 16f) : new Vector2(22f, 18f);
         float availableWidth = panelRect.sizeDelta.x * 0.87f;
@@ -181,6 +188,18 @@ public sealed class StatisticsMenuController : MonoBehaviour
         group.interactable = false;
         group.blocksRaycasts = false;
         root.SetActive(false);
+    }
+
+    private static string FormatExperience(long experience)
+    {
+        long safeExperience = experience < 0L ? 0L : experience;
+        string formatted = safeExperience.ToString(
+            "N0",
+            CultureInfo.GetCultureInfo("fr-FR"));
+        return formatted
+                   .Replace('\u00A0', ' ')
+                   .Replace('\u202F', ' ') +
+               " XP";
     }
 
     private static StatisticCardView CreateCard(Transform parent, string label)
