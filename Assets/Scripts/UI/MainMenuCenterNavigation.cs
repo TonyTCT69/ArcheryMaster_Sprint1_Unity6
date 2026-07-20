@@ -30,7 +30,7 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
 
         CreateColumn();
         CreateNavigationButton("PlayButton", "JOUER", onPlay);
-        CreateNavigationButton("CharactersButton", "PERSONNAGES", onCharacters);
+        CreateNavigationButton("CharactersButton", "ÉCHOPPE", onCharacters);
         CreateNavigationButton("SettingsButton", "PARAMÈTRES", onSettings);
         CreateNavigationButton("QuitButton", "QUITTER", onQuit);
         UpdateResponsiveLayout(true);

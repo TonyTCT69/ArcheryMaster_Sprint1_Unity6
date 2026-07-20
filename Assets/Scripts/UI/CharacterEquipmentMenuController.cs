@@ -191,7 +191,7 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
         layout.childForceExpandHeight = true;
 
         string[] names = { "CharactersTab", "CrossbowsTab", "BoltsTab", "TargetsTab" };
-        string[] labels = { "Échoppe", "Arbalètes", "Carreaux", "Cibles" };
+        string[] labels = { "Personnages", "Arbalètes", "Carreaux", "Cibles" };
         for (int i = 0; i < labels.Length; i++)
         {
             int index = i;
