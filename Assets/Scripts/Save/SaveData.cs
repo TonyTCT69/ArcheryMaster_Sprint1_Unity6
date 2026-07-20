@@ -47,7 +47,8 @@ public sealed class SaveData
 
     public int playerXp = 0;
     public int playerRank = 1;
-    // Somme historique de l'experience finale accordee pendant les parties.
+    // Ancienne statistique conservee uniquement pour lire les sauvegardes
+    // existantes. Le total affiche est derive du rang et de playerXp.
     public long totalEarnedExperience = 0L;
     public int chestsOpened = 0;
 
@@ -269,17 +270,6 @@ public sealed class SaveData
 
         economyVersion = 8;
         v4MigrationApplied = true;
-    }
-
-    public void AddEarnedExperience(int earnedExperience)
-    {
-        if (earnedExperience <= 0)
-            return;
-
-        long remaining = long.MaxValue - totalEarnedExperience;
-        totalEarnedExperience = earnedExperience > remaining
-            ? long.MaxValue
-            : totalEarnedExperience + earnedExperience;
     }
 
 }

@@ -138,8 +138,11 @@ public sealed class StatisticsMenuController : MonoBehaviour
         highestLevel.SetValue(Mathf.Max(1, save.highestLevel).ToString("N0"));
         playTime.SetValue(PlayTimeFormatter.Format(save.totalPlayTimeSeconds));
         games.SetValue(Mathf.Max(0, save.totalGames).ToString("N0"));
+        GameServicesV2.Initialize();
+        long totalRankExperience =
+            GameServicesV2.Progression.GetTotalAccumulatedExperience(save);
         earnedExperience.SetValue(
-            FormatExperience(save.totalEarnedExperience));
+            FormatExperience(totalRankExperience));
         bestCombo.SetValue(Mathf.Max(0, save.bestCombo).ToString("N0"));
         shots.SetValue(Mathf.Max(0, save.totalShots).ToString("N0"));
         hits.SetValue(Mathf.Max(0, save.totalHits).ToString("N0"));

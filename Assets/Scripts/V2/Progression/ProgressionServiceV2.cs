@@ -2,6 +2,8 @@ using UnityEngine;
 
 public sealed class ProgressionServiceV2
 {
+    public const int FirstRank = 1;
+
     private readonly ISaveRepositoryV2 saveRepository;
     private readonly GameEventBusV2 eventBus;
 
@@ -72,5 +74,28 @@ public sealed class ProgressionServiceV2
     public int GetRequiredExperience(int rank)
     {
         return 250 + Mathf.Max(0, rank - 1) * 90;
+    }
+
+    public long GetTotalAccumulatedExperience(SaveData data)
+    {
+        if (data == null)
+            return 0L;
+
+        int currentRank = Mathf.Max(FirstRank, data.playerRank);
+        long total = 0L;
+
+        for (int rank = FirstRank; rank < currentRank; rank++)
+        {
+            int requiredExperience = GetRequiredExperience(rank);
+            if (total > long.MaxValue - requiredExperience)
+                return long.MaxValue;
+
+            total += (long)requiredExperience;
+        }
+
+        long currentRankExperience = Mathf.Max(0, data.playerXp);
+        return total > long.MaxValue - currentRankExperience
+            ? long.MaxValue
+            : total + currentRankExperience;
     }
 }
