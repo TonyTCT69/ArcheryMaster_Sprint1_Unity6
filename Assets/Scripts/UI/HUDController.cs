@@ -36,6 +36,7 @@ public sealed class HUDController : MonoBehaviour
 
     private GameObject pauseQuitConfirmationOverlay;
 
+    private Text gameOverLevelValue;
     private Text gameOverScoreValue;
     private Text gameOverComboValue;
     private Text gameOverEarnedXpValue;
@@ -1113,13 +1114,23 @@ public sealed class HUDController : MonoBehaviour
             "PARTIE TERMINÉE"
         );
 
+        gameOverLevelValue =
+            CreateStatLine(
+                panel,
+                "NIVEAU ATTEINT",
+                new Vector2(
+                    0f,
+                    175f
+                )
+            );
+
         gameOverScoreValue =
             CreateStatLine(
                 panel,
                 "SCORE",
                 new Vector2(
                     0f,
-                    145f
+                    85f
                 )
             );
 
@@ -1129,7 +1140,7 @@ public sealed class HUDController : MonoBehaviour
                 "COMBO MAX",
                 new Vector2(
                     0f,
-                    45f
+                    -5f
                 )
             );
 
@@ -1139,7 +1150,7 @@ public sealed class HUDController : MonoBehaviour
                 "EXP GAGNÉE",
                 new Vector2(
                     0f,
-                    -55f
+                    -95f
                 )
             );
 
@@ -1651,6 +1662,10 @@ public sealed class HUDController : MonoBehaviour
 
         if (gameOver)
         {
+            gameOverLevelValue.text =
+                gameplay.HudLevel
+                    .ToString("N0");
+
             gameOverScoreValue.text =
                 gameplay.HudScore
                     .ToString();
