@@ -277,7 +277,6 @@ public sealed class CharacterSelectionContentView : MonoBehaviour
 
     private static void PlayClick()
     {
-        if (AudioController.Instance != null) AudioController.Instance.PlayClick();
-        else if (AudioManager.Instance != null) AudioManager.Instance.PlayClick();
+        UIInteractionAudio.PlayClickOnce();
     }
 }

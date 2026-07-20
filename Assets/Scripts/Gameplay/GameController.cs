@@ -74,6 +74,15 @@ public sealed class GameController : MonoBehaviour
         }
     }
 
+    // Official reward captured by FinalizeRunReward. Reading it never grants coins.
+    public int HudEarnedCoinsThisRun
+    {
+        get
+        {
+            return Mathf.Max(0, finalRunCoins);
+        }
+    }
+
     public int HudRank
     {
         get

@@ -1219,13 +1219,6 @@ public sealed class SettingsMenuController : MonoBehaviour
 
     private static void PlayClick()
     {
-        if (AudioController.Instance != null)
-        {
-            AudioController.Instance.PlayClick();
-            return;
-        }
-
-        if (AudioManager.Instance != null)
-            AudioManager.Instance.PlayClick();
+        UIInteractionAudio.PlayClickOnce();
     }
 }

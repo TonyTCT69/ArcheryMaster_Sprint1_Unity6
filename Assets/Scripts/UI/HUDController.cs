@@ -40,6 +40,8 @@ public sealed class HUDController : MonoBehaviour
     private Text gameOverScoreValue;
     private Text gameOverComboValue;
     private Text gameOverEarnedXpValue;
+    private Text gameOverEarnedCoinsValue;
+    private bool gameOverActionHandled;
 
     private Rect lastSafeArea;
     private Vector2 lastScreenSize;
@@ -1120,7 +1122,7 @@ public sealed class HUDController : MonoBehaviour
                 "NIVEAU ATTEINT",
                 new Vector2(
                     0f,
-                    175f
+                    190f
                 )
             );
 
@@ -1130,7 +1132,7 @@ public sealed class HUDController : MonoBehaviour
                 "SCORE",
                 new Vector2(
                     0f,
-                    85f
+                    110f
                 )
             );
 
@@ -1140,7 +1142,7 @@ public sealed class HUDController : MonoBehaviour
                 "COMBO MAX",
                 new Vector2(
                     0f,
-                    -5f
+                    30f
                 )
             );
 
@@ -1150,7 +1152,17 @@ public sealed class HUDController : MonoBehaviour
                 "EXP GAGNÉE",
                 new Vector2(
                     0f,
-                    -95f
+                    -50f
+                )
+            );
+
+        gameOverEarnedCoinsValue =
+            CreateStatLine(
+                panel,
+                "PIÈCES REMPORTÉES",
+                new Vector2(
+                    0f,
+                    -130f
                 )
             );
 
@@ -1660,6 +1672,9 @@ public sealed class HUDController : MonoBehaviour
             }
         }
 
+        if (!gameOver)
+            gameOverActionHandled = false;
+
         if (gameOver)
         {
             gameOverLevelValue.text =
@@ -1677,6 +1692,11 @@ public sealed class HUDController : MonoBehaviour
             gameOverEarnedXpValue.text =
                 "+" +
                 gameplay.HudEarnedXpThisRun
+                    .ToString("N0");
+
+            gameOverEarnedCoinsValue.text =
+                "+" +
+                gameplay.HudEarnedCoinsThisRun
                     .ToString("N0");
         }
 
@@ -1749,6 +1769,14 @@ public sealed class HUDController : MonoBehaviour
 
     private void HandleRestart()
     {
+        if (gameOverActionHandled)
+            return;
+
+        gameOverActionHandled = true;
+
+        if (gameOverOverlay != null)
+            gameOverOverlay.SetActive(false);
+
         GameController gameplay =
             GameController.Instance;
 
@@ -1758,6 +1786,15 @@ public sealed class HUDController : MonoBehaviour
 
     private void HandleReturnToMenu()
     {
+        if (gameOverOverlay != null && gameOverOverlay.activeSelf)
+        {
+            if (gameOverActionHandled)
+                return;
+
+            gameOverActionHandled = true;
+            gameOverOverlay.SetActive(false);
+        }
+
         GameController gameplay =
             GameController.Instance;
 
