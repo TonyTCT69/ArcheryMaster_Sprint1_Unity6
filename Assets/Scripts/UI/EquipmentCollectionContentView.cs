@@ -165,6 +165,19 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
             "★ " + CollectionManager.GetRarityLabel(item.Rarity), 17, CollectionManager.GetRarityColor(item.Rarity));
         SetRect(rarity.rectTransform, 0.12f, 0.245f, 0.88f, 0.335f);
 
+        bool showsExperienceBonus =
+            category == CollectionCategory.Character ||
+            category == CollectionCategory.Bow ||
+            category == CollectionCategory.Arrow ||
+            (category == CollectionCategory.Target && item.TargetType == TargetType.Fruit);
+        if (showsExperienceBonus)
+        {
+            Text experienceBonus = CreateText("ExperienceBonus", cardObject.transform,
+                "BONUS D'EXPÉRIENCE : +" + item.ExperienceBonus + " XP", 15,
+                new Color(0.30f, 0.20f, 0.12f, 1f));
+            SetRect(experienceBonus.rectTransform, 0.07f, 0.165f, 0.93f, 0.255f);
+        }
+
         if (category == CollectionCategory.Arrow)
         {
             Text effect = CreateText("BoltEffect", cardObject.transform, "EFFET : " + GetArrowEffectName(item.Id), 16,

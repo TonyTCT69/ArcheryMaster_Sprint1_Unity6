@@ -1,5 +1,21 @@
 using System;
 
+public static class RarityExperienceBonusResolver
+{
+    public static int GetFruitBonus(int rarityValue)
+    {
+        switch (rarityValue)
+        {
+            case 0: return 1;
+            case 1: return 2;
+            case 2: return 3;
+            case 3: return 4;
+            case 4: return 5;
+            default: return 0;
+        }
+    }
+}
+
 public sealed class LevelExperienceRewardContext
 {
     public int CharacterExperienceBonus;

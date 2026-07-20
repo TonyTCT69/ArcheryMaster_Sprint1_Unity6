@@ -58,6 +58,17 @@ public sealed class CollectionItemData
     [Tooltip("Bonus fixe d'XP accorde pour chaque niveau termine avec cet element actif.")]
     public int ExperienceBonusPerCompletedLevel;
 
+    public int ExperienceBonus
+    {
+        get
+        {
+            return Category == CollectionCategory.Target &&
+                   TargetType == TargetType.Fruit
+                ? RarityExperienceBonusResolver.GetFruitBonus((int)Rarity)
+                : Mathf.Max(0, ExperienceBonusPerCompletedLevel);
+        }
+    }
+
     public CollectionItemData(
         int id,
         string name,

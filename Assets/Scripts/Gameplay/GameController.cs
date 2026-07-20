@@ -2969,7 +2969,7 @@ public sealed class GameController : MonoBehaviour
     private static int GetLevelExperienceBonus(CollectionItemData item)
     {
         return item != null
-            ? Mathf.Max(0, item.ExperienceBonusPerCompletedLevel)
+            ? item.ExperienceBonus
             : 0;
     }
 
