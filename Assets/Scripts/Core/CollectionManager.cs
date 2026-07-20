@@ -39,7 +39,8 @@ public enum CollectionRarity
     Common = 0,
     Rare = 1,
     Epic = 2,
-    Legendary = 3
+    Legendary = 3,
+    Mythic = 4
 }
 
 [Serializable]
@@ -606,6 +607,9 @@ public sealed class CollectionManager : MonoBehaviour
             case CollectionRarity.Legendary:
                 return "LÉGENDAIRE";
 
+            case CollectionRarity.Mythic:
+                return "MYTHIQUE";
+
             default:
                 return "COMMUN";
         }
@@ -635,6 +639,13 @@ public sealed class CollectionManager : MonoBehaviour
                     1f,
                     0.66f,
                     0.18f
+                );
+
+            case CollectionRarity.Mythic:
+                return new Color(
+                    0.72f,
+                    0.24f,
+                    0.62f
                 );
 
             default:
@@ -1268,22 +1279,22 @@ public sealed class CollectionManager : MonoBehaviour
             new List<CollectionItemData>
             {
                 new CollectionItemData(0, "POMME", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_00_apple_red"),
-                new CollectionItemData(1, "RAISIN", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_01_grapes_purple"),
-                new CollectionItemData(2, "ANANAS", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_02_pineapple"),
+                new CollectionItemData(1, "RAISIN", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Fruits/fruit_01_grapes_purple"),
+                new CollectionItemData(2, "ANANAS", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Fruits/fruit_02_pineapple"),
                 new CollectionItemData(3, "BANANE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_04_banana"),
-                new CollectionItemData(4, "PASTÈQUE", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Fruits/fruit_05_watermelon_red"),
-                new CollectionItemData(6, "CITRON", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Fruits/fruit_09_lemon"),
-                new CollectionItemData(7, "ORANGE", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Fruits/fruit_10_orange"),
-                new CollectionItemData(8, "POIRE", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Fruits/fruit_11_pear_green"),
-                new CollectionItemData(9, "FRAISE", CollectionCategory.Target, CollectionRarity.Legendary, 0, 1, "Textures/Gameplay/Fruits/fruit_17_strawberry"),
-                new CollectionItemData(18, "FRAMBOISE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_23_raspberry"),
-                new CollectionItemData(19, "CERISE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_03_cherries"),
-                new CollectionItemData(20, "MELON", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_26_melon_slice"),
-                new CollectionItemData(21, "LITCHI", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_24_lychee"),
-                new CollectionItemData(22, "MANGUE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_28_mango"),
-                new CollectionItemData(23, "FRUIT DU DRAGON", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_20_dragonfruit"),
-                new CollectionItemData(24, "PAPAYE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_29_papaya"),
-                new CollectionItemData(25, "GOYAVE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_30_guava"),
+                new CollectionItemData(4, "PASTÈQUE", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Fruits/fruit_05_watermelon_red"),
+                new CollectionItemData(6, "CITRON", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_09_lemon"),
+                new CollectionItemData(7, "ORANGE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_10_orange"),
+                new CollectionItemData(8, "POIRE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_11_pear_green"),
+                new CollectionItemData(9, "FRAISE", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Fruits/fruit_17_strawberry"),
+                new CollectionItemData(18, "FRAMBOISE", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Fruits/fruit_23_raspberry"),
+                new CollectionItemData(19, "CERISE", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Fruits/fruit_03_cherries"),
+                new CollectionItemData(20, "MELON", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Fruits/fruit_26_melon_slice"),
+                new CollectionItemData(21, "LITCHI", CollectionCategory.Target, CollectionRarity.Legendary, 0, 1, "Textures/Gameplay/Fruits/fruit_24_lychee"),
+                new CollectionItemData(22, "MANGUE", CollectionCategory.Target, CollectionRarity.Legendary, 0, 1, "Textures/Gameplay/Fruits/fruit_28_mango"),
+                new CollectionItemData(23, "FRUIT DU DRAGON", CollectionCategory.Target, CollectionRarity.Mythic, 0, 1, "Textures/Gameplay/Fruits/fruit_20_dragonfruit"),
+                new CollectionItemData(24, "PAPAYE", CollectionCategory.Target, CollectionRarity.Mythic, 0, 1, "Textures/Gameplay/Fruits/fruit_29_papaya"),
+                new CollectionItemData(25, "GOYAVE", CollectionCategory.Target, CollectionRarity.Legendary, 0, 1, "Textures/Gameplay/Fruits/fruit_30_guava"),
                 new CollectionItemData(10, "TOMATE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Vegetables/vegetable_00_tomato", TargetType.Vegetable),
                 new CollectionItemData(11, "CAROTTE", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Vegetables/vegetable_01_carrot", TargetType.Vegetable),
                 new CollectionItemData(12, "POIVRON", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Vegetables/vegetable_02_pepper", TargetType.Vegetable),
