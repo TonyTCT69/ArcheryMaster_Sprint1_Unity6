@@ -248,7 +248,10 @@ public sealed class SaveData
         selectedFruit = selectedEffect;
 
         selectedTargetMode = UnityEngine.Mathf.Clamp(selectedTargetMode,0,2);
-        selectedTarget = UnityEngine.Mathf.Clamp(selectedTarget,0,17);
+        // 0..25 inclut les nouveaux fruits. L'id historique 5 (pêche) est
+        // volontairement conservé ici puis remplacé par CollectionManager,
+        // qui connaît la liste active et garde le reste du profil intact.
+        selectedTarget = UnityEngine.Mathf.Clamp(selectedTarget,0,25);
         unlockedTargetsMask |= 0x0F;
 
         selectedBow = UnityEngine.Mathf.Clamp(selectedBow,0,3);

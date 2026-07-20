@@ -716,17 +716,20 @@ public sealed class CollectionManager : MonoBehaviour
         CollectionCategory category,
         int selected)
     {
-        int count =
-            GetItems(category).Count;
+        IReadOnlyList<CollectionItemData> items =
+            GetItems(category);
 
-        if (count <= 0)
+        if (items.Count <= 0)
             return 0;
 
-        return Mathf.Clamp(
-            selected,
-            0,
-            count - 1
-        );
+        // Les identifiants de cible sont persistants et peuvent contenir des
+        // trous (l'id 5 de la pêche reste réservé pour les anciennes saves).
+        // Une ancienne sélection inactive revient au premier contenu valide
+        // sans modifier le reste du profil.
+        if (GetItem(category, selected) != null)
+            return selected;
+
+        return items[0].Id;
     }
 
     private int GetUnlockedMask(
@@ -980,13 +983,17 @@ public sealed class CollectionManager : MonoBehaviour
         if (save == null)
             return;
 
-        // Fruits supplémentaires.
+        // Fruits supplémentaires historiques.
         if (save.totalHits >= 25) SetUnlocked(CollectionCategory.Target, 4, true);
-        if (save.totalHits >= 75) SetUnlocked(CollectionCategory.Target, 5, true);
         if (save.totalHits >= 150) SetUnlocked(CollectionCategory.Target, 6, true);
         if (save.bestCombo >= 10) SetUnlocked(CollectionCategory.Target, 7, true);
         if (save.playerRank >= 8) SetUnlocked(CollectionCategory.Target, 8, true);
         if (save.playerRank >= 12) SetUnlocked(CollectionCategory.Target, 9, true);
+
+        // Nouveau roster demandé : disponible immédiatement et soumis à la
+        // même sélection uniforme que les autres fruits actifs.
+        for (int targetId = 18; targetId <= 25; targetId++)
+            SetUnlocked(CollectionCategory.Target, targetId, true);
 
         // Légumes : ils apparaissent progressivement dans la rotation.
         if (save.totalHits >= 100) SetUnlocked(CollectionCategory.Target, 10, true);
@@ -1004,7 +1011,6 @@ public sealed class CollectionManager : MonoBehaviour
         switch (targetId)
         {
             case 4: return "Toucher 25 cibles";
-            case 5: return "Toucher 75 cibles";
             case 6: return "Toucher 150 cibles";
             case 7: return "Atteindre un combo de 10";
             case 8: return "Atteindre le rang 8";
@@ -1266,11 +1272,18 @@ public sealed class CollectionManager : MonoBehaviour
                 new CollectionItemData(2, "ANANAS", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_02_pineapple"),
                 new CollectionItemData(3, "BANANE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_04_banana"),
                 new CollectionItemData(4, "PASTÈQUE", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Fruits/fruit_05_watermelon_red"),
-                new CollectionItemData(5, "PÊCHE", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Fruits/fruit_07_peach"),
                 new CollectionItemData(6, "CITRON", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Fruits/fruit_09_lemon"),
                 new CollectionItemData(7, "ORANGE", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Fruits/fruit_10_orange"),
                 new CollectionItemData(8, "POIRE", CollectionCategory.Target, CollectionRarity.Epic, 0, 1, "Textures/Gameplay/Fruits/fruit_11_pear_green"),
                 new CollectionItemData(9, "FRAISE", CollectionCategory.Target, CollectionRarity.Legendary, 0, 1, "Textures/Gameplay/Fruits/fruit_17_strawberry"),
+                new CollectionItemData(18, "FRAMBOISE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_23_raspberry"),
+                new CollectionItemData(19, "CERISE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_03_cherries"),
+                new CollectionItemData(20, "MELON", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_26_melon_slice"),
+                new CollectionItemData(21, "LITCHI", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_24_lychee"),
+                new CollectionItemData(22, "MANGUE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_28_mango"),
+                new CollectionItemData(23, "FRUIT DU DRAGON", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_20_dragonfruit"),
+                new CollectionItemData(24, "PAPAYE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_29_papaya"),
+                new CollectionItemData(25, "GOYAVE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Fruits/fruit_30_guava"),
                 new CollectionItemData(10, "TOMATE", CollectionCategory.Target, CollectionRarity.Common, 0, 1, "Textures/Gameplay/Vegetables/vegetable_00_tomato", TargetType.Vegetable),
                 new CollectionItemData(11, "CAROTTE", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Vegetables/vegetable_01_carrot", TargetType.Vegetable),
                 new CollectionItemData(12, "POIVRON", CollectionCategory.Target, CollectionRarity.Rare, 0, 1, "Textures/Gameplay/Vegetables/vegetable_02_pepper", TargetType.Vegetable),

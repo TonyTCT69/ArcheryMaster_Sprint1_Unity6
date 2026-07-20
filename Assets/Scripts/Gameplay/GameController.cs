@@ -1196,7 +1196,9 @@ public sealed class GameController : MonoBehaviour
         };
 
         // Correctif 33 - Phase 3 : les cibles du gameplay suivent désormais
-        // la Collection V2 (10 fruits + 8 légumes). Une ressource manquante
+        // la Collection (17 fruits actifs + 8 légumes). L'index 5 reste vide
+        // pour préserver l'identifiant historique de la pêche sans l'activer.
+        // Une ressource manquante
         // est exclue par CollectionManager, jamais remplacée par un fruit.
         fruitSprites = new[]
         {
@@ -1205,7 +1207,7 @@ public sealed class GameController : MonoBehaviour
             LoadSprite("Gameplay/Fruits/fruit_02_pineapple",288f),
             LoadSprite("Gameplay/Fruits/fruit_04_banana",288f),
             LoadSprite("Gameplay/Fruits/fruit_05_watermelon_red",288f),
-            LoadSprite("Gameplay/Fruits/fruit_07_peach",288f),
+            null,
             LoadSprite("Gameplay/Fruits/fruit_09_lemon",288f),
             LoadSprite("Gameplay/Fruits/fruit_10_orange",288f),
             LoadSprite("Gameplay/Fruits/fruit_11_pear_green",288f),
@@ -1217,7 +1219,15 @@ public sealed class GameController : MonoBehaviour
             LoadSprite("Gameplay/Vegetables/vegetable_04_eggplant",288f),
             LoadSprite("Gameplay/Vegetables/vegetable_05_onion",288f),
             LoadSprite("Gameplay/Vegetables/vegetable_06_corn",288f),
-            LoadSprite("Gameplay/Vegetables/vegetable_07_broccoli",288f)
+            LoadSprite("Gameplay/Vegetables/vegetable_07_broccoli",288f),
+            LoadSprite("Gameplay/Fruits/fruit_23_raspberry",288f),
+            LoadSprite("Gameplay/Fruits/fruit_03_cherries",288f),
+            LoadSprite("Gameplay/Fruits/fruit_26_melon_slice",288f),
+            LoadSprite("Gameplay/Fruits/fruit_24_lychee",288f),
+            LoadSprite("Gameplay/Fruits/fruit_28_mango",288f),
+            LoadSprite("Gameplay/Fruits/fruit_20_dragonfruit",288f),
+            LoadSprite("Gameplay/Fruits/fruit_29_papaya",288f),
+            LoadSprite("Gameplay/Fruits/fruit_30_guava",288f)
         };
 
         bowSprites = new[]
