@@ -168,7 +168,7 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
     {
         GameObject header = CreateImage("Header", mainPanel, FruitGardenUITheme.GetPanelSprite(), new Color(0.78f, 0.70f, 0.58f, 1f));
         SetRect(header.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -32f), new Vector2(980f, 112f));
-        CreateText("Title", header.transform, "Équipement", 48, FruitGardenUITheme.RipeGold);
+        CreateText("Title", header.transform, "Armurerie", 48, FruitGardenUITheme.RipeGold);
     }
 
     private void CreateMainTabs()
@@ -191,7 +191,7 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
         layout.childForceExpandHeight = true;
 
         string[] names = { "CharactersTab", "CrossbowsTab", "BoltsTab", "TargetsTab" };
-        string[] labels = { "Personnages", "Arbalètes", "Carreaux", "Cibles" };
+        string[] labels = { "Échoppe", "Arbalètes", "Carreaux", "Cibles" };
         for (int i = 0; i < labels.Length; i++)
         {
             int index = i;
