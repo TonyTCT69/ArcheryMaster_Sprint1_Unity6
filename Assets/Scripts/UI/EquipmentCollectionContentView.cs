@@ -81,7 +81,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         }
         cards.Clear();
 
-        IReadOnlyList<CollectionItemData> items = CollectionManager.Instance.GetItems(category);
+        IReadOnlyList<CollectionItemData> items = CollectionManager.Instance.GetDisplayItems(category);
         for (int i = 0; i < items.Count; i++)
         {
             if (!filtersTargets || targetMode == TargetSelectionMode.Mixed ||
@@ -92,8 +92,17 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
 
         Canvas.ForceUpdateCanvases();
         ConfigureNavigation();
-        if (selectedId >= 0 && selectedId < cards.Count)
-            Select(cards[selectedId]);
+        if (selectedId >= 0)
+        {
+            for (int i = 0; i < cards.Count; i++)
+            {
+                if (cards[i].name == "Item_" + selectedId)
+                {
+                    Select(cards[i]);
+                    break;
+                }
+            }
+        }
     }
 
     public void FocusFirstCard()

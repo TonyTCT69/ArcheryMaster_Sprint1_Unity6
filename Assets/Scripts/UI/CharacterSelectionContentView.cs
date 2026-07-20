@@ -55,7 +55,7 @@ public sealed class CharacterSelectionContentView : MonoBehaviour
         cards.Clear();
 
         IReadOnlyList<CollectionItemData> characters =
-            CollectionManager.Instance.GetItems(CollectionCategory.Character);
+            CollectionManager.Instance.GetDisplayItems(CollectionCategory.Character);
         for (int i = 0; i < characters.Count; i++)
             CreateCard(characters[i], i);
 
@@ -106,6 +106,11 @@ public sealed class CharacterSelectionContentView : MonoBehaviour
         SetRect(portraitFrame.GetComponent<RectTransform>(), 0.18f, 0.26f, 0.82f, 0.79f);
         CreatePortrait(portraitFrame.transform,
             CollectionManager.Instance.LoadPreview(CollectionCategory.Character, item.Id), unlocked);
+
+        Text rarity = CreateText("Rarity", card.transform,
+            "★ " + CollectionManager.GetRarityLabel(item.Rarity), 18,
+            CollectionManager.GetRarityColor(item.Rarity));
+        SetRect(rarity.rectTransform, 0.18f, 0.205f, 0.82f, 0.265f);
 
         GameObject action = CreateImage("Action", card.transform,
             FruitGardenUITheme.GetButtonSprite(),

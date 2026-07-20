@@ -7,6 +7,7 @@ public sealed class LevelExperienceRewardCalculatorTests
     [TestCase(2, 3)]
     [TestCase(3, 4)]
     [TestCase(4, 5)]
+    [TestCase(5, 0)]
     public void FruitBonusMatchesOfficialRarityTable(int rarityValue, int expected)
     {
         Assert.AreEqual(expected,

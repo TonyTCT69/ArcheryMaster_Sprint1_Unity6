@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 public enum CollectionCategory
@@ -40,7 +41,38 @@ public enum CollectionRarity
     Rare = 1,
     Epic = 2,
     Legendary = 3,
-    Mythic = 4
+    Mythic = 4,
+    Ancestral = 5
+}
+
+public static class CollectionRarityOrder
+{
+    public static int Get(CollectionRarity rarity)
+    {
+        switch (rarity)
+        {
+            case CollectionRarity.Common: return 0;
+            case CollectionRarity.Rare: return 1;
+            case CollectionRarity.Epic: return 2;
+            case CollectionRarity.Legendary: return 3;
+            case CollectionRarity.Mythic: return 4;
+            case CollectionRarity.Ancestral: return 5;
+            default: return int.MaxValue;
+        }
+    }
+
+    public static List<CollectionItemData> SortForDisplay(
+        IEnumerable<CollectionItemData> source,
+        bool descending = false)
+    {
+        if (source == null)
+            return new List<CollectionItemData>();
+
+        // LINQ's stable ordering preserves the catalog's intentional order for ties.
+        return descending
+            ? source.OrderByDescending(item => Get(item.Rarity)).ToList()
+            : source.OrderBy(item => Get(item.Rarity)).ToList();
+    }
 }
 
 [Serializable]
@@ -251,6 +283,15 @@ public sealed class CollectionManager : MonoBehaviour
         }
 
         return Array.Empty<CollectionItemData>();
+    }
+
+    public IReadOnlyList<CollectionItemData> GetDisplayItems(
+        CollectionCategory category,
+        bool descending = false)
+    {
+        return CollectionRarityOrder.SortForDisplay(
+            GetItems(category),
+            descending);
     }
 
     public CollectionItemData GetItem(
@@ -621,6 +662,9 @@ public sealed class CollectionManager : MonoBehaviour
             case CollectionRarity.Mythic:
                 return "MYTHIQUE";
 
+            case CollectionRarity.Ancestral:
+                return "ANCESTRAL";
+
             default:
                 return "COMMUN";
         }
@@ -657,6 +701,13 @@ public sealed class CollectionManager : MonoBehaviour
                     0.72f,
                     0.24f,
                     0.62f
+                );
+
+            case CollectionRarity.Ancestral:
+                return new Color(
+                    0.94f,
+                    0.76f,
+                    0.36f
                 );
 
             default:

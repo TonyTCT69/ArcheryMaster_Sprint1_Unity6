@@ -433,11 +433,18 @@ public static class CosmeticRewardSystem
     public static string GetRarity(
         PendingCosmeticReward reward)
     {
+        return CollectionManager.GetRarityLabel(
+            GetCollectionRarity(reward));
+    }
+
+    private static CollectionRarity GetCollectionRarity(
+        PendingCosmeticReward reward)
+    {
         if (reward.Index <= 0)
-            return "COMMUN";
+            return CollectionRarity.Common;
 
         if (reward.Index == 1)
-            return "RARE";
+            return CollectionRarity.Rare;
 
         if (reward.Index == 2 ||
             (
@@ -446,28 +453,17 @@ public static class CosmeticRewardSystem
                 reward.Index == 4
             ))
         {
-            return "ÉPIQUE";
+            return CollectionRarity.Epic;
         }
 
-        return "LÉGENDAIRE";
+        return CollectionRarity.Legendary;
     }
 
     public static Color GetRarityColor(
         PendingCosmeticReward reward)
     {
-        string rarity =
-            GetRarity(reward);
-
-        if (rarity == "COMMUN")
-            return new Color(0.64f,1f,0.62f);
-
-        if (rarity == "RARE")
-            return new Color(0.40f,0.76f,1f);
-
-        if (rarity == "ÉPIQUE")
-            return new Color(0.82f,0.48f,1f);
-
-        return new Color(1f,0.66f,0.18f);
+        return CollectionManager.GetRarityColor(
+            GetCollectionRarity(reward));
     }
 
     public static string GetResourcePath(
