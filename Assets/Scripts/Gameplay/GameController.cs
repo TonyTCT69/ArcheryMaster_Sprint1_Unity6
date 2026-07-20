@@ -429,6 +429,12 @@ public sealed class GameController : MonoBehaviour
     private int lastXpGain;
     private int earnedXpThisRun;
     private float xpFlashUntil;
+    private int activeCharacterId;
+    private int activeCrossbowId;
+    private int activeBoltId;
+    private readonly CompletedLevelExperienceRewardTracker
+        completedLevelExperienceRewardTracker =
+            new CompletedLevelExperienceRewardTracker();
 
     // Correctif 31 : le gain de score est animé directement dans
     // l'encart SCORE du HUD, et non dans l'effet central du combo.
@@ -1151,6 +1157,10 @@ public sealed class GameController : MonoBehaviour
         int archerSkin =
             Mathf.Clamp(save.selectedArcherSkin,0,1);
 
+        activeCharacterId = archerSkin;
+        activeCrossbowId = Mathf.Clamp(save.selectedBow,0,3);
+        activeBoltId = Mathf.Clamp(save.selectedArrow,0,3);
+
         currentArcherSkin = archerSkin;
 
         int evolutionLevel =
@@ -1218,9 +1228,9 @@ public sealed class GameController : MonoBehaviour
             LoadSprite("Gameplay/bow_dragon",328f)
         };
 
-        int bowIndex = Mathf.Clamp(save.selectedBow,0,bowSprites.Length - 1);
+        int bowIndex = Mathf.Clamp(activeCrossbowId,0,bowSprites.Length - 1);
         bowSprite = bowSprites[bowIndex];
-        int arrowIndex = Mathf.Clamp(save.selectedArrow,0,3);
+        int arrowIndex = activeBoltId;
 
         arrowSprite = LoadSprite(
             "Gameplay/Arrows/arrow_" + arrowIndex,
@@ -2893,18 +2903,41 @@ public sealed class GameController : MonoBehaviour
         return 250 + Mathf.Max(0,rank - 1) * 90;
     }
 
-    private void AddPlayerXp(int amount)
+    private void AddCompletedLevelExperience(int completedLevel)
     {
-        int adjustedExperience =
-            ExperienceGainPolicy.Adjust(amount);
-
-        if (adjustedExperience <= 0)
+        if (!completedLevelExperienceRewardTracker.TryClaim(completedLevel))
             return;
 
-        lastXpGain = adjustedExperience;
-        earnedXpThisRun += adjustedExperience;
+        CollectionManager collection = CollectionManager.Instance;
+        CollectionItemData character = collection != null
+            ? collection.GetItem(CollectionCategory.Character, activeCharacterId)
+            : null;
+        CollectionItemData crossbow = collection != null
+            ? collection.GetItem(CollectionCategory.Bow, activeCrossbowId)
+            : null;
+        CollectionItemData bolt = collection != null
+            ? collection.GetItem(CollectionCategory.Arrow, activeBoltId)
+            : null;
+        CollectionItemData target = collection != null
+            ? collection.GetItem(CollectionCategory.Target, currentFruit)
+            : null;
+
+        LevelExperienceRewardContext rewardContext =
+            new LevelExperienceRewardContext
+            {
+                CharacterExperienceBonus = GetLevelExperienceBonus(character),
+                CrossbowExperienceBonus = GetLevelExperienceBonus(crossbow),
+                BoltExperienceBonus = GetLevelExperienceBonus(bolt),
+                TargetExperienceBonus = GetLevelExperienceBonus(target)
+            };
+
+        int experience =
+            LevelExperienceRewardCalculator.Calculate(rewardContext);
+
+        lastXpGain = experience;
+        earnedXpThisRun += experience;
         xpFlashUntil = Time.unscaledTime + 1.10f;
-        save.playerXp += adjustedExperience;
+        save.playerXp += experience;
 
         int required = GetXpRequiredForRank(save.playerRank);
 
@@ -2921,6 +2954,13 @@ public sealed class GameController : MonoBehaviour
 
             AudioManager.Instance.Vibrate();
         }
+    }
+
+    private static int GetLevelExperienceBonus(CollectionItemData item)
+    {
+        return item != null
+            ? Mathf.Max(0, item.ExperienceBonusPerCompletedLevel)
+            : 0;
     }
 
     private void SpawnPremiumFruitFx(Vector2 position, bool perfect)
@@ -3013,12 +3053,6 @@ public sealed class GameController : MonoBehaviour
             combo,
             effectsRoot
         );
-
-        int xpGain = perfect
-            ? 35 + level * 3
-            : 18 + level * 2;
-
-        AddPlayerXp(xpGain);
 
         fruit.gameObject.SetActive(false);
         SpawnFruitSplit(impactPoint);
@@ -4092,6 +4126,7 @@ public sealed class GameController : MonoBehaviour
 
         yield return new WaitForSeconds(0.85f);
 
+        AddCompletedLevelExperience(level);
         score += 250;
         level++;
 
@@ -4317,6 +4352,7 @@ public sealed class GameController : MonoBehaviour
         lastProcessedLifeRecoveryCombo = 0;
         bestComboThisRun = 0;
         earnedXpThisRun = 0;
+        completedLevelExperienceRewardTracker.Reset();
         roundCoins = 0;
         finalRunCoins = 0;
         runRewardGranted = false;

@@ -1,0 +1,21 @@
+{
+  "name": "ArcheryMaster.LevelExperience.Tests",
+  "rootNamespace": "",
+  "references": [
+    "ArcheryMaster.LevelExperience"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

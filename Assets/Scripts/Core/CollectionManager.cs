@@ -53,6 +53,9 @@ public sealed class CollectionItemData
     public int RequiredLevel;
     public string ResourcePath;
     public TargetType TargetType;
+    [Min(0)]
+    [Tooltip("Bonus fixe d'XP accorde pour chaque niveau termine avec cet element actif.")]
+    public int ExperienceBonusPerCompletedLevel;
 
     public CollectionItemData(
         int id,
@@ -62,7 +65,8 @@ public sealed class CollectionItemData
         int coinCost,
         int requiredLevel,
         string resourcePath,
-        TargetType targetType = TargetType.Fruit)
+        TargetType targetType = TargetType.Fruit,
+        int experienceBonusPerCompletedLevel = 0)
     {
         Id = id;
         Name = name;
@@ -72,6 +76,8 @@ public sealed class CollectionItemData
         RequiredLevel = requiredLevel;
         ResourcePath = resourcePath;
         TargetType = targetType;
+        ExperienceBonusPerCompletedLevel =
+            Mathf.Max(0, experienceBonusPerCompletedLevel);
     }
 }
 
