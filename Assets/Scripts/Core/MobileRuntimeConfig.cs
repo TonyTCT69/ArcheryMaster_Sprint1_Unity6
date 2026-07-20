@@ -14,6 +14,9 @@ public sealed class MobileRuntimeConfig : MonoBehaviour
     {
         Application.targetFrameRate = 60;
         QualitySettings.vSyncCount = 0;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        Application.runInBackground = false;
+#endif
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
         Screen.orientation = ScreenOrientation.LandscapeLeft;
 

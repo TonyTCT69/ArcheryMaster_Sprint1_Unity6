@@ -28,11 +28,4 @@ public sealed class V4GameplayCompatibility : MonoBehaviour
         );
     }
 
-    private void Update()
-    {
-        // Couche volontairement passive.
-        // Elle ne doit jamais appeler HideAll(), ShowHUD()
-        // ou ShowMainMenu(). La navigation est pilotée uniquement
-        // par GameManager, GameController et MainMenuController.
-    }
 }

@@ -45,10 +45,7 @@ public sealed class V5RuntimeBridge : MonoBehaviour
 
     private void Update()
     {
-        if (!bound)
-            TryBind();
-
-        SyncGameOver();
+        TryBind();
     }
 
     private void TryBind()
@@ -69,6 +66,11 @@ public sealed class V5RuntimeBridge : MonoBehaviour
             HandleLivesChanged;
 
         bound = true;
+
+        // Catch an already completed run once, then rely exclusively on the
+        // progression events instead of polling for the lifetime of the app.
+        SyncGameOver();
+        enabled = false;
     }
 
     private void HandleRunStarted()

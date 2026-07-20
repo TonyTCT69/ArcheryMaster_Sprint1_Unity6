@@ -1,10 +1,16 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 public sealed class ArrowController : MonoBehaviour
 {
+    private const int SweepHitCapacity = 16;
+
     private GameController game;
     private Rigidbody2D body;
+    private Collider2D ownCollider;
+    private readonly List<RaycastHit2D> sweepHits =
+        new List<RaycastHit2D>(SweepHitCapacity);
     private bool launched;
     private bool resolved;
     private float windAcceleration;
@@ -23,6 +29,7 @@ public sealed class ArrowController : MonoBehaviour
     {
         game = owner;
         body = GetComponent<Rigidbody2D>();
+        ownCollider = GetComponent<Collider2D>();
         trail = GetComponent<TrailRenderer>();
         runtimeTrailMaterial = trail != null ? trail.sharedMaterial : null;
         originalScale = transform.localScale;
@@ -102,10 +109,12 @@ public sealed class ArrowController : MonoBehaviour
 
         // Le petit rayon représente l'épaisseur réelle de la pointe et rend
         // la détection stable sur les appareils dont le pas physique varie.
-        RaycastHit2D[] hits = Physics2D.CircleCastAll(
+        int hitCount = Physics2D.CircleCast(
             previousTipPosition,
             0.050f,
             direction,
+            ContactFilter2D.noFilter,
+            sweepHits,
             distance + 0.16f
         );
 
@@ -113,10 +122,9 @@ public sealed class ArrowController : MonoBehaviour
         bool found = false;
         float bestDistance = float.MaxValue;
 
-        Collider2D ownCollider = GetComponent<Collider2D>();
-
-        foreach (RaycastHit2D hit in hits)
+        for (int i = 0; i < hitCount; i++)
         {
+            RaycastHit2D hit = sweepHits[i];
             Collider2D candidate = hit.collider;
 
             if (candidate == null || candidate == ownCollider)

@@ -62,34 +62,9 @@ public sealed class GameOverController : MonoBehaviour
         Instance = this;
         DontDestroyOnLoad(gameObject);
 
-        LoadAssets();
-        UpdateUiTransform();
-    }
-
-    private void Update()
-    {
-        UpdateUiTransform();
-
-        if (!ShouldDraw())
-            return;
-
-        bool pointerDown =
-            Input.GetMouseButton(0) ||
-            Input.touchCount > 0;
-
-        bool pointerReleased =
-            pointerWasDown &&
-            !pointerDown;
-
-        pointerWasDown =
-            pointerDown;
-
-        if (!pointerReleased)
-            return;
-
-        HandlePointer(
-            GetPointerPositionGUI()
-        );
+        // The active Game Over screen is owned by HUDController's Canvas.
+        // Keep this compatibility singleton inert for legacy callers without
+        // loading duplicate textures or registering per-frame callbacks.
     }
 
     private bool ShouldDraw()
@@ -142,7 +117,7 @@ public sealed class GameOverController : MonoBehaviour
             GameManager.Instance.ReturnToMenu();
     }
 
-    private void OnGUI()
+    private void DrawLegacyGui()
     {
         if (!ShouldDraw())
             return;
