@@ -458,6 +458,8 @@ public sealed class GameController : MonoBehaviour
     private bool pauseQuitConfirmationOpen;
     private bool tutorialVisible;
     private bool roundSummaryVisible;
+    private double uncommittedPlayTimeSeconds;
+    private bool applicationHasFocus = true;
     private int roundSummaryReward;
     private int roundSummaryLevel;
 
@@ -696,6 +698,13 @@ public sealed class GameController : MonoBehaviour
 
     private void Update()
     {
+        if (state == GameFlowState.Playing &&
+            Time.timeScale > 0f &&
+            applicationHasFocus)
+        {
+            uncommittedPlayTimeSeconds += Time.unscaledDeltaTime;
+        }
+
         if (!IsGameplayInterfaceActive())
         {
             ResetShotInput();
@@ -4232,6 +4241,8 @@ public sealed class GameController : MonoBehaviour
 
     private void SaveProgress()
     {
+        CommitPlayTime();
+
         if (score > save.bestScore)
             save.bestScore = score;
 
@@ -4287,6 +4298,7 @@ public sealed class GameController : MonoBehaviour
 
     private void Restart()
     {
+        SaveProgress();
         AcquireSharedSave();
 
         Time.timeScale = 1f;
@@ -5379,6 +5391,8 @@ public sealed class GameController : MonoBehaviour
         if (Instance != this)
             return;
 
+        CommitPlayTimeAndSave();
+
         charging = false;
         charge01 = 0f;
         pointerWasDown = false;
@@ -5394,6 +5408,43 @@ public sealed class GameController : MonoBehaviour
         }
 
         Time.timeScale = 1f;
+    }
+
+    private void OnApplicationFocus(bool hasFocus)
+    {
+        applicationHasFocus = hasFocus;
+        if (!hasFocus)
+            CommitPlayTimeAndSave();
+    }
+
+    private void OnApplicationPause(bool paused)
+    {
+        if (paused)
+            CommitPlayTimeAndSave();
+    }
+
+    private void OnApplicationQuit()
+    {
+        CommitPlayTimeAndSave();
+    }
+
+    private void CommitPlayTime()
+    {
+        if (save == null || uncommittedPlayTimeSeconds <= 0d)
+            return;
+
+        save.totalPlayTimeSeconds += uncommittedPlayTimeSeconds;
+        uncommittedPlayTimeSeconds = 0d;
+        save.SanitizeForV4();
+    }
+
+    private void CommitPlayTimeAndSave()
+    {
+        if (uncommittedPlayTimeSeconds <= 0d)
+            return;
+
+        CommitPlayTime();
+        CommitSharedSave();
     }
 
 }

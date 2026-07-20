@@ -1,28 +1,30 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-/// <summary>
-/// Écran autonome des statistiques globales. Il lit toujours la sauvegarde
-/// au moment de l'ouverture afin d'éviter tout affichage périmé.
-/// </summary>
+/// <summary>Vue synthétique des statistiques persistantes du joueur.</summary>
 public sealed class StatisticsMenuController : MonoBehaviour
 {
     public bool IsOpen => root != null && root.activeSelf;
 
-    private MainMenuView mainMenuView;
     private GameObject root;
     private CanvasGroup group;
-    private Text bestScoreValue;
-    private Text highestLevelValue;
-    private Text bestComboValue;
-    private Text gamesValue;
-    private Text shotsValue;
-    private Text hitsValue;
-    private Text rankValue;
+    private RectTransform safeAreaRect;
+    private RectTransform panelRect;
+    private GridLayoutGroup grid;
+    private Button closeButton;
+    private Vector2 lastScreenSize;
+    private StatisticCardView bestScore;
+    private StatisticCardView highestLevel;
+    private StatisticCardView playTime;
+    private StatisticCardView games;
+    private StatisticCardView bestCombo;
+    private StatisticCardView shots;
+    private StatisticCardView hits;
+    private StatisticCardView rank;
 
     public void Initialize(MainMenuView view)
     {
-        mainMenuView = view;
         Build();
         CloseImmediate();
     }
@@ -37,17 +39,23 @@ public sealed class StatisticsMenuController : MonoBehaviour
         group.alpha = 1f;
         group.interactable = true;
         group.blocksRaycasts = true;
+        UpdateResponsiveLayout(true);
+
+        if (EventSystem.current != null)
+            EventSystem.current.SetSelectedGameObject(closeButton.gameObject);
     }
 
-    public void Close()
-    {
-        CloseImmediate();
-    }
+    public void Close() => CloseImmediate();
 
     private void Update()
     {
-        if (IsOpen && Input.GetKeyDown(KeyCode.Escape))
+        if (!IsOpen)
+            return;
+
+        if (Input.GetKeyDown(KeyCode.Escape))
             Close();
+        else
+            UpdateResponsiveLayout(false);
     }
 
     private void Build()
@@ -57,7 +65,6 @@ public sealed class StatisticsMenuController : MonoBehaviour
 
         root = new GameObject("StatisticsMenu");
         root.transform.SetParent(transform, false);
-
         Canvas canvas = root.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 180;
@@ -67,63 +74,103 @@ public sealed class StatisticsMenuController : MonoBehaviour
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
         scaler.matchWidthOrHeight = 0.5f;
-
         root.AddComponent<GraphicRaycaster>();
         group = root.AddComponent<CanvasGroup>();
-
-        RectTransform full = root.GetComponent<RectTransform>();
-        full.anchorMin = Vector2.zero;
-        full.anchorMax = Vector2.one;
-        full.offsetMin = Vector2.zero;
-        full.offsetMax = Vector2.zero;
+        Stretch(root.GetComponent<RectTransform>());
 
         Image dim = CreateImage(root.transform, "Dim", FruitGardenUITheme.NightPlum);
         Stretch(dim.rectTransform);
 
-        Image panel = CreateImage(root.transform, "Panel", Color.white);
+        GameObject safeArea = new GameObject("SafeArea");
+        safeArea.transform.SetParent(root.transform, false);
+        safeAreaRect = safeArea.AddComponent<RectTransform>();
+        Stretch(safeAreaRect);
+
+        Image panel = CreateImage(safeArea.transform, "Panel", Color.white);
         panel.sprite = FruitGardenUITheme.GetPanelSprite();
         panel.type = Image.Type.Sliced;
-        RectTransform panelRect = panel.rectTransform;
-        panelRect.anchorMin = new Vector2(0.5f, 0.5f);
-        panelRect.anchorMax = new Vector2(0.5f, 0.5f);
-        panelRect.pivot = new Vector2(0.5f, 0.5f);
-        panelRect.sizeDelta = new Vector2(1160f, 850f);
-
+        panelRect = panel.rectTransform;
+        panelRect.anchorMin = panelRect.anchorMax = panelRect.pivot = new Vector2(0.5f, 0.5f);
         Outline border = panel.gameObject.AddComponent<Outline>();
         border.effectColor = FruitGardenUITheme.RipeGold;
         border.effectDistance = new Vector2(4f, -4f);
 
-        Text title = CreateText(panel.transform, "Title", "STATISTIQUES", 54, TextAnchor.MiddleCenter);
-        SetRect(title.rectTransform, new Vector2(0.08f, 0.82f), new Vector2(0.92f, 0.97f));
+        Text title = CreateText(panel.transform, "Title", "STATISTIQUES", 52, TextAnchor.MiddleCenter);
+        SetRect(title.rectTransform, new Vector2(0.08f, 0.84f), new Vector2(0.92f, 0.97f));
 
-        CreateStat(panel.transform, "MEILLEUR SCORE", 0.69f, out bestScoreValue);
-        CreateStat(panel.transform, "MEILLEUR NIVEAU", 0.56f, out highestLevelValue);
-        CreateStat(panel.transform, "MEILLEUR COMBO", 0.43f, out bestComboValue);
-        CreateStat(panel.transform, "PARTIES JOUÉES", 0.30f, out gamesValue);
+        GameObject gridObject = new GameObject("StatisticsGrid");
+        gridObject.transform.SetParent(panel.transform, false);
+        RectTransform gridRect = gridObject.AddComponent<RectTransform>();
+        SetRect(gridRect, new Vector2(0.065f, 0.15f), new Vector2(0.935f, 0.83f));
+        grid = gridObject.AddComponent<GridLayoutGroup>();
+        grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+        grid.childAlignment = TextAnchor.MiddleCenter;
 
-        CreateSmallStat(panel.transform, "CARREAUX TIRÉS", 0.11f, 0.34f, out shotsValue);
-        CreateSmallStat(panel.transform, "TOUCHES", 0.34f, 0.57f, out hitsValue);
-        CreateSmallStat(panel.transform, "RANG ACTUEL", 0.57f, 0.80f, out rankValue);
+        bestScore = CreateCard(gridObject.transform, "MEILLEUR SCORE");
+        highestLevel = CreateCard(gridObject.transform, "MEILLEUR NIVEAU");
+        playTime = CreateCard(gridObject.transform, "TEMPS DE JEU");
+        games = CreateCard(gridObject.transform, "PARTIES JOUÉES");
+        bestCombo = CreateCard(gridObject.transform, "MEILLEUR COMBO");
+        shots = CreateCard(gridObject.transform, "CARREAUX TIRÉS");
+        hits = CreateCard(gridObject.transform, "TOUCHES");
+        rank = CreateCard(gridObject.transform, "RANG ACTUEL");
 
-        Button close = CreateButton(panel.transform, "Close", "RETOUR");
-        RectTransform closeRect = close.GetComponent<RectTransform>();
-        closeRect.anchorMin = new Vector2(0.80f, 0.025f);
-        closeRect.anchorMax = new Vector2(0.96f, 0.105f);
-        closeRect.offsetMin = Vector2.zero;
-        closeRect.offsetMax = Vector2.zero;
-        close.onClick.AddListener(Close);
+        closeButton = CreateButton(panel.transform, "Close", "RETOUR");
+        RectTransform closeRect = closeButton.GetComponent<RectTransform>();
+        SetRect(closeRect, new Vector2(0.79f, 0.035f), new Vector2(0.94f, 0.12f));
+        closeButton.onClick.AddListener(Close);
     }
 
     private void Refresh()
     {
-        SaveData save = SaveSystem.Load() ?? new SaveData();
-        bestScoreValue.text = Mathf.Max(0, save.bestScore).ToString("N0");
-        highestLevelValue.text = Mathf.Max(1, save.highestLevel).ToString();
-        bestComboValue.text = Mathf.Max(0, save.bestCombo).ToString();
-        gamesValue.text = Mathf.Max(0, save.totalGames).ToString();
-        shotsValue.text = Mathf.Max(0, save.totalShots).ToString();
-        hitsValue.text = Mathf.Max(0, save.totalHits).ToString();
-        rankValue.text = Mathf.Max(1, save.playerRank).ToString();
+        SaveData save = GameManager.Instance != null
+            ? GameManager.Instance.GetSharedSave()
+            : SaveSystem.Load();
+        if (save == null)
+            save = new SaveData();
+
+        bestScore.SetValue(Mathf.Max(0, save.bestScore).ToString("N0"));
+        highestLevel.SetValue(Mathf.Max(1, save.highestLevel).ToString("N0"));
+        playTime.SetValue(PlayTimeFormatter.Format(save.totalPlayTimeSeconds));
+        games.SetValue(Mathf.Max(0, save.totalGames).ToString("N0"));
+        bestCombo.SetValue(Mathf.Max(0, save.bestCombo).ToString("N0"));
+        shots.SetValue(Mathf.Max(0, save.totalShots).ToString("N0"));
+        hits.SetValue(Mathf.Max(0, save.totalHits).ToString("N0"));
+        rank.SetValue(Mathf.Max(1, save.playerRank).ToString("N0"));
+    }
+
+    private void UpdateResponsiveLayout(bool force)
+    {
+        Vector2 screen = new Vector2(Screen.width, Screen.height);
+        if (!force && screen == lastScreenSize)
+            return;
+        lastScreenSize = screen;
+
+        Rect safe = Screen.safeArea;
+        if (Screen.width > 0 && Screen.height > 0)
+        {
+            safeAreaRect.anchorMin = new Vector2(
+                safe.xMin / Screen.width,
+                safe.yMin / Screen.height);
+            safeAreaRect.anchorMax = new Vector2(
+                safe.xMax / Screen.width,
+                safe.yMax / Screen.height);
+            safeAreaRect.offsetMin = Vector2.zero;
+            safeAreaRect.offsetMax = Vector2.zero;
+        }
+
+        float aspect = Screen.height > 0 ? Screen.width / (float)Screen.height : 16f / 9f;
+        bool narrow = aspect < 1.55f;
+        int columns = narrow ? 2 : 3;
+        int rows = Mathf.CeilToInt(8f / columns);
+        panelRect.sizeDelta = narrow ? new Vector2(1120f, 900f) : new Vector2(1360f, 850f);
+        grid.constraintCount = columns;
+        grid.spacing = narrow ? new Vector2(20f, 16f) : new Vector2(22f, 18f);
+        float availableWidth = panelRect.sizeDelta.x * 0.87f;
+        float availableHeight = panelRect.sizeDelta.y * 0.68f;
+        grid.cellSize = new Vector2(
+            (availableWidth - grid.spacing.x * (columns - 1)) / columns,
+            (availableHeight - grid.spacing.y * (rows - 1)) / rows);
     }
 
     private void CloseImmediate()
@@ -136,29 +183,26 @@ public sealed class StatisticsMenuController : MonoBehaviour
         root.SetActive(false);
     }
 
-    private static void CreateStat(Transform parent, string label, float y, out Text value)
+    private static StatisticCardView CreateCard(Transform parent, string label)
     {
         Image card = CreateImage(parent, label.Replace(" ", "") + "Card", new Color(0.18f, 0.095f, 0.055f, 1f));
-        RectTransform rect = card.rectTransform;
-        rect.anchorMin = new Vector2(0.10f, y);
-        rect.anchorMax = new Vector2(0.90f, y + 0.105f);
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
+        card.sprite = FruitGardenUITheme.GetPanelSprite();
+        card.type = Image.Type.Sliced;
+        card.raycastTarget = false;
+        Outline outline = card.gameObject.AddComponent<Outline>();
+        outline.effectColor = new Color(FruitGardenUITheme.RipeGold.r, FruitGardenUITheme.RipeGold.g, FruitGardenUITheme.RipeGold.b, 0.65f);
+        outline.effectDistance = new Vector2(2f, -2f);
 
-        Text name = CreateText(card.transform, "Label", label, 29, TextAnchor.MiddleLeft);
-        SetRect(name.rectTransform, new Vector2(0.04f, 0f), new Vector2(0.62f, 1f));
-        value = CreateText(card.transform, "Value", "0", 39, TextAnchor.MiddleRight);
+        Text name = CreateText(card.transform, "Label", label, 23, TextAnchor.LowerCenter);
+        name.color = new Color(1f, 0.86f, 0.62f, 1f);
+        SetRect(name.rectTransform, new Vector2(0.06f, 0.52f), new Vector2(0.94f, 0.88f));
+        Text value = CreateText(card.transform, "Value", "0", 38, TextAnchor.UpperCenter);
         value.color = FruitGardenUITheme.LeafGreen;
-        SetRect(value.rectTransform, new Vector2(0.60f, 0f), new Vector2(0.95f, 1f));
-    }
+        SetRect(value.rectTransform, new Vector2(0.06f, 0.12f), new Vector2(0.94f, 0.53f));
 
-    private static void CreateSmallStat(Transform parent, string label, float x1, float x2, out Text value)
-    {
-        Text name = CreateText(parent, label + "Label", label, 22, TextAnchor.MiddleCenter);
-        SetRect(name.rectTransform, new Vector2(x1, 0.14f), new Vector2(x2, 0.20f));
-        value = CreateText(parent, label + "Value", "0", 34, TextAnchor.MiddleCenter);
-        value.color = FruitGardenUITheme.LeafGreen;
-        SetRect(value.rectTransform, new Vector2(x1, 0.08f), new Vector2(x2, 0.15f));
+        StatisticCardView view = card.gameObject.AddComponent<StatisticCardView>();
+        view.Initialize(name, value);
+        return view;
     }
 
     private static Button CreateButton(Transform parent, string name, string label)
@@ -204,8 +248,5 @@ public sealed class StatisticsMenuController : MonoBehaviour
         rect.offsetMax = Vector2.zero;
     }
 
-    private static void Stretch(RectTransform rect)
-    {
-        SetRect(rect, Vector2.zero, Vector2.one);
-    }
+    private static void Stretch(RectTransform rect) => SetRect(rect, Vector2.zero, Vector2.one);
 }

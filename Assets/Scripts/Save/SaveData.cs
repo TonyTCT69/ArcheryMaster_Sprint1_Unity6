@@ -20,6 +20,9 @@ public sealed class SaveData
     public int totalShots = 0;
     public int totalHits = 0;
     public int totalMisses = 0;
+    // Temps actif cumulé en gameplay. Double conserve une précision stable
+    // même après plusieurs milliers d'heures.
+    public double totalPlayTimeSeconds = 0d;
     // Statistique historique conservée pour lire les anciennes sauvegardes.
     // Elle ne pilote plus aucun objectif, déblocage ou récompense.
     public int perfectHits = 0;
@@ -141,6 +144,13 @@ public sealed class SaveData
 
     public void SanitizeForV4()
     {
+        if (double.IsNaN(totalPlayTimeSeconds) ||
+            double.IsInfinity(totalPlayTimeSeconds) ||
+            totalPlayTimeSeconds < 0d)
+        {
+            totalPlayTimeSeconds = 0d;
+        }
+
         // Legacy systems removed from gameplay/UI in V4.
         totalStars = 0;
         completedRounds = 0;

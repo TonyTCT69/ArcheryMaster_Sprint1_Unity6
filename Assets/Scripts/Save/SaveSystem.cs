@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using UnityEngine;
 
 public static class SaveSystem
@@ -51,6 +52,8 @@ public static class SaveSystem
     private const string TotalShotsKey = "ARCHERY_MASTER_TOTAL_SHOTS";
     private const string TotalHitsKey = "ARCHERY_MASTER_TOTAL_HITS";
     private const string TotalMissesKey = "ARCHERY_MASTER_TOTAL_MISSES";
+    private const string TotalPlayTimeSecondsKey =
+        "ARCHERY_MASTER_TOTAL_PLAY_TIME_SECONDS";
     private const string PerfectHitsKey = "ARCHERY_MASTER_PERFECT_HITS";
     private const string AchievementsMaskKey = "ARCHERY_MASTER_ACHIEVEMENTS_MASK";
     private const string WeatherEffectsEnabledKey =
@@ -213,6 +216,8 @@ public static class SaveSystem
             totalShots = PlayerPrefs.GetInt(TotalShotsKey, 0),
             totalHits = PlayerPrefs.GetInt(TotalHitsKey, 0),
             totalMisses = PlayerPrefs.GetInt(TotalMissesKey, 0),
+            totalPlayTimeSeconds = ReadNonNegativeDouble(
+                TotalPlayTimeSecondsKey),
             perfectHits = PlayerPrefs.GetInt(PerfectHitsKey, 0),
             achievementsMask = PlayerPrefs.GetInt(AchievementsMaskKey, 0),
             weatherEffectsEnabled =
@@ -397,6 +402,9 @@ public static class SaveSystem
         PlayerPrefs.SetInt(TotalShotsKey, data.totalShots);
         PlayerPrefs.SetInt(TotalHitsKey, data.totalHits);
         PlayerPrefs.SetInt(TotalMissesKey, data.totalMisses);
+        PlayerPrefs.SetString(
+            TotalPlayTimeSecondsKey,
+            data.totalPlayTimeSeconds.ToString("R", CultureInfo.InvariantCulture));
         PlayerPrefs.SetInt(PerfectHitsKey, data.perfectHits);
         PlayerPrefs.SetInt(AchievementsMaskKey, data.achievementsMask);
         PlayerPrefs.SetInt(
@@ -571,6 +579,7 @@ public static class SaveSystem
         PlayerPrefs.DeleteKey(TotalShotsKey);
         PlayerPrefs.DeleteKey(TotalHitsKey);
         PlayerPrefs.DeleteKey(TotalMissesKey);
+        PlayerPrefs.DeleteKey(TotalPlayTimeSecondsKey);
         PlayerPrefs.DeleteKey(PerfectHitsKey);
         PlayerPrefs.DeleteKey(AchievementsMaskKey);
         PlayerPrefs.DeleteKey(WeatherEffectsEnabledKey);
@@ -649,5 +658,21 @@ public static class SaveSystem
         PlayerPrefs.DeleteKey(PendingCosmeticRewardsKey);
         PlayerPrefs.DeleteKey(CosmeticDuplicateCompensationTotalKey);
         PlayerPrefs.Save();
+    }
+
+    private static double ReadNonNegativeDouble(string key)
+    {
+        string value = PlayerPrefs.GetString(key, "0");
+        double parsed;
+        return double.TryParse(
+                   value,
+                   NumberStyles.Float,
+                   CultureInfo.InvariantCulture,
+                   out parsed) &&
+               !double.IsNaN(parsed) &&
+               !double.IsInfinity(parsed) &&
+               parsed >= 0d
+            ? parsed
+            : 0d;
     }
 }
