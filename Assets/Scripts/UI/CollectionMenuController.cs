@@ -15,12 +15,7 @@ public sealed class CollectionMenuController : MonoBehaviour
 
     private enum CollectionTab
     {
-        Character = 0,
-        Bow = 1,
-        Arrow = 2,
-        Effect = 3,
-        Rewards = 4,
-        Target = 5
+        Target = 0
     }
 
     public bool IsOpen
@@ -33,15 +28,12 @@ public sealed class CollectionMenuController : MonoBehaviour
     {
         get
         {
-            return
-                IsOpen &&
-                currentTab ==
-                CollectionTab.Rewards;
+            return false;
         }
     }
 
     private CollectionTab currentTab =
-        CollectionTab.Bow;
+        CollectionTab.Target;
 
     private GameObject root;
     private RectTransform safeAreaRect;
@@ -133,7 +125,7 @@ public sealed class CollectionMenuController : MonoBehaviour
     public void Open()
     {
         currentTab =
-            CollectionTab.Bow;
+            CollectionTab.Target;
 
         OpenInternal();
     }
@@ -597,8 +589,6 @@ public sealed class CollectionMenuController : MonoBehaviour
     {
         string[] labels =
         {
-            "ARBALÈTES",
-            "CARREAUX",
             "CIBLES"
         };
 
@@ -606,11 +596,7 @@ public sealed class CollectionMenuController : MonoBehaviour
              i < labels.Length;
              i++)
         {
-            int tabIndex = i == 0
-                ? (int)CollectionTab.Bow
-                : i == 1
-                    ? (int)CollectionTab.Arrow
-                    : (int)CollectionTab.Target;
+            int tabIndex = (int)CollectionTab.Target;
 
             GameObject buttonObject =
                 new GameObject(
@@ -1134,12 +1120,7 @@ public sealed class CollectionMenuController : MonoBehaviour
     private void SelectTab(
         int tabIndex)
     {
-        currentTab =
-            tabIndex == (int)CollectionTab.Arrow
-            ? CollectionTab.Arrow
-            : tabIndex == (int)CollectionTab.Target
-                ? CollectionTab.Target
-                : CollectionTab.Bow;
+        currentTab = CollectionTab.Target;
 
         lastScreenSize = Vector2.zero;
         UpdateResponsiveLayout();
@@ -1152,12 +1133,7 @@ public sealed class CollectionMenuController : MonoBehaviour
         ClearContent();
 
         titleText.text = "COLLECTION";
-        subtitleText.text =
-            currentTab == CollectionTab.Arrow
-            ? "CHOISISSEZ LE CARREAU À ÉQUIPER"
-            : currentTab == CollectionTab.Target
-                ? "FRUITS ET LÉGUMES DÉBLOQUÉS"
-                : "CHOISISSEZ L’ARBALÈTE À ÉQUIPER";
+        subtitleText.text = "FRUITS ET LÉGUMES DÉBLOQUÉS";
 
         if (targetModeBar != null)
             targetModeBar.SetActive(currentTab == CollectionTab.Target);
@@ -1167,12 +1143,7 @@ public sealed class CollectionMenuController : MonoBehaviour
         {
             tabButtons[i].gameObject.SetActive(true);
 
-            CollectionTab representedTab =
-                i == 0
-                ? CollectionTab.Bow
-                : i == 1
-                    ? CollectionTab.Arrow
-                    : CollectionTab.Target;
+            CollectionTab representedTab = CollectionTab.Target;
 
             tabImages[i].color =
                 representedTab == currentTab
@@ -1266,7 +1237,7 @@ public sealed class CollectionMenuController : MonoBehaviour
             new Color(1f, 0.91f, 0.69f, 1f));
         Stretch(name.rectTransform);
 
-        // Cadre d'aperçu : carré pour les arbalètes, rectangle pour les carreaux.
+        // Cadre d'aperçu des cibles.
         GameObject previewFrameObject = new GameObject("PreviewFrame");
         previewFrameObject.transform.SetParent(cardRect, false);
         Image previewFrame = previewFrameObject.AddComponent<Image>();
@@ -1275,9 +1246,7 @@ public sealed class CollectionMenuController : MonoBehaviour
         previewOutline.effectColor = new Color(0.55f, 0.35f, 0.12f, 0.90f);
         previewOutline.effectDistance = new Vector2(2f, -2f);
 
-        if (category == CollectionCategory.Bow)
-            SetRect(previewFrame.rectTransform, 0.16f, 0.35f, 0.84f, 0.80f);
-        else if (category == CollectionCategory.Target)
+        if (category == CollectionCategory.Target)
         {
             RectTransform targetFrame = previewFrame.rectTransform;
             targetFrame.anchorMin = new Vector2(0.18f, 0.575f);
@@ -1290,8 +1259,6 @@ public sealed class CollectionMenuController : MonoBehaviour
             ratio.aspectMode = AspectRatioFitter.AspectMode.WidthControlsHeight;
             ratio.aspectRatio = 1f;
         }
-        else
-            SetRect(previewFrame.rectTransform, 0.08f, 0.47f, 0.92f, 0.73f);
 
         Texture2D preview = CollectionManager.Instance.LoadPreview(category, item.Id);
         CreatePreview(previewFrame.rectTransform, preview, unlocked, category);
@@ -1327,19 +1294,6 @@ public sealed class CollectionMenuController : MonoBehaviour
             TextAnchor.MiddleCenter,
             CollectionManager.GetRarityColor(item.Rarity));
         Stretch(rarity.rectTransform);
-
-        if (category == CollectionCategory.Arrow)
-        {
-            Text effectText = CreateText(
-                cardRect,
-                "ArrowEffect",
-                "EFFET : " + GetArrowEffectName(item.Id),
-                15,
-                FontStyle.Bold,
-                TextAnchor.MiddleCenter,
-                new Color(0.17f, 0.36f, 0.50f, 1f));
-            SetRect(effectText.rectTransform, 0.07f, 0.36f, 0.93f, 0.45f);
-        }
 
         if (!unlocked && linkedReward != null && RewardManager.Instance != null)
         {
@@ -1621,9 +1575,7 @@ public sealed class CollectionMenuController : MonoBehaviour
             ? Color.white
             : new Color(0.18f, 0.18f, 0.18f, 1f);
         preview.raycastTarget = false;
-        preview.uvRect = category == CollectionCategory.Target
-            ? new Rect(0f, 0f, 1f, 1f)
-            : GetVisibleUvRect(texture);
+        preview.uvRect = new Rect(0f, 0f, 1f, 1f);
 
         RectTransform previewRect = preview.rectTransform;
         previewRect.pivot = new Vector2(0.5f, 0.5f);
@@ -1642,21 +1594,6 @@ public sealed class CollectionMenuController : MonoBehaviour
             preserveAspect.aspectRatio = texture != null && texture.height > 0
                 ? texture.width / (float)texture.height
                 : 1f;
-        }
-        else
-        {
-            previewRect.anchorMin = previewRect.anchorMax =
-                new Vector2(0.5f, 0.5f);
-            previewRect.anchoredPosition = Vector2.zero;
-        }
-
-        // Le contenant d'arbalète reste strictement carré.
-        // Le contenant de carreau reste strictement rectangulaire horizontal.
-        if (category != CollectionCategory.Target)
-        {
-            previewRect.sizeDelta = category == CollectionCategory.Bow
-                ? new Vector2(188f, 188f)
-                : new Vector2(242f, 96f);
         }
 
         if (!visible)
@@ -1747,28 +1684,6 @@ public sealed class CollectionMenuController : MonoBehaviour
         return null;
     }
 
-    private string GetArrowEffectName(int arrowId)
-    {
-        switch (arrowId)
-        {
-            case 1: return "FEU";
-            case 2: return "GLACE";
-            case 3: return "POISON";
-            default: return "ÉTINCELLE";
-        }
-    }
-
-    private int GetArrowEffectId(int arrowId)
-    {
-        switch (arrowId)
-        {
-            case 1: return 3;
-            case 2: return 1;
-            case 3: return 2;
-            default: return 0;
-        }
-    }
-
     private void HandleCollectionItem(
         CollectionCategory category,
         int itemId)
@@ -1793,25 +1708,7 @@ public sealed class CollectionMenuController : MonoBehaviour
             }
         }
 
-        if (category == CollectionCategory.Target)
-        {
-            PlayClick();
-            return;
-        }
-
-        CollectionManager.Instance.Equip(category, itemId);
-
-        // Les effets ne sont plus choisis séparément : chaque carreau équipe
-        // automatiquement son effet associé.
-        if (category == CollectionCategory.Arrow)
-        {
-            int effectId = GetArrowEffectId(itemId);
-            CollectionManager.Instance.Unlock(CollectionCategory.Effect, effectId, true);
-        }
-
         PlayClick();
-        RebuildContent();
-        RefreshCurrency();
     }
 
     private void HandleReward(
@@ -1873,23 +1770,11 @@ public sealed class CollectionMenuController : MonoBehaviour
     {
         switch (currentTab)
         {
-            case CollectionTab.Bow:
-                return
-                    CollectionCategory.Bow;
-
-            case CollectionTab.Arrow:
-                return
-                    CollectionCategory.Arrow;
-
-            case CollectionTab.Effect:
-                return CollectionCategory.Effect;
-
             case CollectionTab.Target:
                 return CollectionCategory.Target;
 
             default:
-                return
-                    CollectionCategory.Bow;
+                return CollectionCategory.Target;
         }
     }
 
@@ -1907,8 +1792,7 @@ public sealed class CollectionMenuController : MonoBehaviour
         panelRect.sizeDelta = new Vector2(1920f, 1080f);
         panelRect.localScale = new Vector3(PanelScale, PanelScale, 1f);
 
-        const float tabWidth = 350f;
-        const float tabGap = 58f;
+        const float tabWidth = 420f;
 
         for (int i = 0; i < tabButtons.Count; i++)
         {
@@ -1917,7 +1801,7 @@ public sealed class CollectionMenuController : MonoBehaviour
             tab.pivot = new Vector2(0.5f, 1f);
             tab.sizeDelta = new Vector2(tabWidth, 88f);
             tab.anchoredPosition = new Vector2(
-                (i - 1) * (tabWidth + tabGap),
+                0f,
                 -214f);
         }
 

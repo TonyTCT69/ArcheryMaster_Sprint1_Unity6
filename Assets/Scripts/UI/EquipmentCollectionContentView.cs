@@ -1,0 +1,345 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+/// <summary>Runtime view for one equipment category. Data and mutations remain owned by CollectionManager.</summary>
+public sealed class EquipmentCollectionContentView : MonoBehaviour
+{
+    private CollectionCategory category;
+    private RectTransform content;
+    private ScrollRect scrollRect;
+    private readonly List<Button> cards = new List<Button>();
+    private GameObject lockedPopup;
+    private Text lockedName;
+    private Text lockedCondition;
+    private Button popupClose;
+    private Button tabButton;
+    private Button menuCloseButton;
+
+    public void Initialize(CollectionCategory equipmentCategory, Button ownerTab, Button closeButton)
+    {
+        category = equipmentCategory;
+        tabButton = ownerTab;
+        menuCloseButton = closeButton;
+        Build();
+    }
+
+    private void OnEnable()
+    {
+        Subscribe();
+        Refresh();
+    }
+
+    private void OnDisable()
+    {
+        Unsubscribe();
+        if (lockedPopup != null)
+            lockedPopup.SetActive(false);
+    }
+
+    private void Subscribe()
+    {
+        Unsubscribe();
+        if (CollectionManager.Instance != null)
+            CollectionManager.Instance.CollectionChanged += Refresh;
+        if (RewardManager.Instance != null)
+            RewardManager.Instance.RewardsChanged += Refresh;
+    }
+
+    private void Unsubscribe()
+    {
+        if (CollectionManager.Instance != null)
+            CollectionManager.Instance.CollectionChanged -= Refresh;
+        if (RewardManager.Instance != null)
+            RewardManager.Instance.RewardsChanged -= Refresh;
+    }
+
+    public void Refresh()
+    {
+        if (content == null || CollectionManager.Instance == null)
+            return;
+
+        GameObject previous = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+        int selectedId = ParseItemId(previous);
+        for (int i = content.childCount - 1; i >= 0; i--)
+        {
+            content.GetChild(i).gameObject.SetActive(false);
+            Destroy(content.GetChild(i).gameObject);
+        }
+        cards.Clear();
+
+        IReadOnlyList<CollectionItemData> items = CollectionManager.Instance.GetItems(category);
+        for (int i = 0; i < items.Count; i++)
+            CreateCard(items[i]);
+
+        Canvas.ForceUpdateCanvases();
+        ConfigureNavigation();
+        if (selectedId >= 0 && selectedId < cards.Count)
+            Select(cards[selectedId]);
+    }
+
+    public void FocusFirstCard()
+    {
+        if (cards.Count > 0)
+            Select(cards[0]);
+    }
+
+    private void Build()
+    {
+        GameObject viewportObject = new GameObject("Viewport");
+        viewportObject.transform.SetParent(transform, false);
+        Image viewportImage = viewportObject.AddComponent<Image>();
+        viewportImage.sprite = FruitGardenUITheme.GetPanelSprite();
+        viewportImage.type = viewportImage.sprite != null ? Image.Type.Sliced : Image.Type.Simple;
+        viewportImage.color = new Color(0.24f, 0.12f, 0.045f, 0.72f);
+        StretchInset(viewportImage.rectTransform, 24f);
+        viewportObject.AddComponent<RectMask2D>();
+
+        GameObject contentObject = new GameObject("ContentContainer");
+        contentObject.transform.SetParent(viewportObject.transform, false);
+        content = contentObject.AddComponent<RectTransform>();
+        content.anchorMin = new Vector2(0f, 1f);
+        content.anchorMax = new Vector2(1f, 1f);
+        content.pivot = new Vector2(0.5f, 1f);
+        content.anchoredPosition = Vector2.zero;
+        GridLayoutGroup grid = contentObject.AddComponent<GridLayoutGroup>();
+        grid.padding = new RectOffset(26, 26, 24, 24);
+        grid.spacing = new Vector2(20f, 20f);
+        grid.cellSize = new Vector2(330f, 455f);
+        grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+        grid.constraintCount = 4;
+        grid.childAlignment = TextAnchor.UpperCenter;
+        ContentSizeFitter fitter = contentObject.AddComponent<ContentSizeFitter>();
+        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        scrollRect = viewportObject.AddComponent<ScrollRect>();
+        scrollRect.viewport = viewportImage.rectTransform;
+        scrollRect.content = content;
+        scrollRect.horizontal = false;
+        scrollRect.vertical = true;
+        scrollRect.movementType = ScrollRect.MovementType.Clamped;
+        scrollRect.scrollSensitivity = 42f;
+        CreateLockedPopup();
+    }
+
+    private void CreateCard(CollectionItemData item)
+    {
+        bool unlocked = CollectionManager.Instance.IsUnlocked(category, item.Id);
+        bool equipped = CollectionManager.Instance.IsEquipped(category, item.Id);
+        GameObject cardObject = CreateImage("Item_" + item.Id, content, FruitGardenUITheme.GetPanelSprite(),
+            equipped ? new Color(0.92f, 0.77f, 0.40f, 1f) : new Color(0.72f, 0.57f, 0.34f, 1f));
+        Outline border = cardObject.AddComponent<Outline>();
+        border.effectColor = equipped ? FruitGardenUITheme.RipeGold : new Color(0.31f, 0.14f, 0.04f, 1f);
+        border.effectDistance = equipped ? new Vector2(5f, -5f) : new Vector2(3f, -3f);
+
+        GameObject ribbon = CreateImage("NameRibbon", cardObject.transform, FruitGardenUITheme.GetButtonSprite(),
+            equipped ? new Color(0.28f, 0.50f, 0.10f, 1f) : new Color(0.35f, 0.16f, 0.05f, 1f));
+        SetRect(ribbon.GetComponent<RectTransform>(), 0.06f, 0.84f, 0.94f, 0.97f);
+        CreateText("Name", ribbon.transform, item.Name.ToUpperInvariant(), 21, FruitGardenUITheme.Cream);
+
+        GameObject previewFrame = CreateImage("PreviewFrame", cardObject.transform, FruitGardenUITheme.GetPanelSprite(), new Color(0.16f, 0.075f, 0.025f, 1f));
+        SetRect(previewFrame.GetComponent<RectTransform>(), category == CollectionCategory.Bow ? 0.15f : 0.08f,
+            category == CollectionCategory.Bow ? 0.35f : 0.47f, category == CollectionCategory.Bow ? 0.85f : 0.92f,
+            category == CollectionCategory.Bow ? 0.80f : 0.73f);
+        CreatePreview(previewFrame.transform, CollectionManager.Instance.LoadPreview(category, item.Id), unlocked);
+
+        Text rarity = CreateText("Rarity", cardObject.transform,
+            "★ " + CollectionManager.GetRarityLabel(item.Rarity), 17, CollectionManager.GetRarityColor(item.Rarity));
+        SetRect(rarity.rectTransform, 0.12f, 0.245f, 0.88f, 0.335f);
+
+        if (category == CollectionCategory.Arrow)
+        {
+            Text effect = CreateText("BoltEffect", cardObject.transform, "EFFET : " + GetArrowEffectName(item.Id), 16,
+                new Color(0.14f, 0.31f, 0.43f, 1f));
+            SetRect(effect.rectTransform, 0.07f, 0.36f, 0.93f, 0.45f);
+        }
+
+        RewardDefinition reward = FindReward(item.Id);
+        if (!unlocked && reward != null && RewardManager.Instance != null)
+        {
+            Text condition = CreateText("UnlockCondition", cardObject.transform,
+                reward.Description + "\n" + Mathf.Min(RewardManager.Instance.GetProgress(reward.Id), reward.RequiredValue) + " / " + reward.RequiredValue,
+                14, new Color(0.30f, 0.20f, 0.12f, 1f));
+            SetRect(condition.rectTransform, 0.06f, 0.105f, 0.94f, 0.235f);
+        }
+
+        GameObject action = CreateImage("Action", cardObject.transform, FruitGardenUITheme.GetButtonSprite(),
+            equipped ? new Color(0.28f, 0.50f, 0.10f, 1f) : unlocked ? Color.white : new Color(0.42f, 0.39f, 0.34f, 1f));
+        SetRect(action.GetComponent<RectTransform>(), 0.10f, 0.025f, 0.90f, 0.145f);
+        string status = equipped ? "ÉQUIPÉ" : unlocked ? "SÉLECTIONNER" : reward != null && RewardManager.Instance != null && RewardManager.Instance.CanClaim(reward.Id) ? "DÉBLOQUER" : "VERROUILLÉ";
+        CreateText("Status", action.transform, status, 18, FruitGardenUITheme.Cream);
+
+        Button button = cardObject.AddComponent<Button>();
+        button.targetGraphic = cardObject.GetComponent<Image>();
+        button.onClick.AddListener(() => ActivateItem(item.Id));
+        cards.Add(button);
+    }
+
+    private void ActivateItem(int itemId)
+    {
+        if (!CollectionManager.Instance.IsUnlocked(category, itemId))
+        {
+            RewardDefinition reward = FindReward(itemId);
+            if (reward != null && RewardManager.Instance != null && RewardManager.Instance.CanClaim(reward.Id))
+                RewardManager.Instance.Claim(reward.Id, false);
+            else
+            {
+                ShowLockedPopup(itemId, reward);
+                PlayClick();
+                return;
+            }
+        }
+        CollectionManager.Instance.Equip(category, itemId);
+        PlayClick();
+        Refresh();
+    }
+
+    private RewardDefinition FindReward(int itemId)
+    {
+        if (RewardManager.Instance == null)
+            return null;
+        IReadOnlyList<RewardDefinition> rewards = RewardManager.Instance.GetRewards();
+        for (int i = 0; i < rewards.Count; i++)
+            if (rewards[i].Category == category && rewards[i].CollectionItemId == itemId)
+                return rewards[i];
+        return null;
+    }
+
+    private void CreateLockedPopup()
+    {
+        lockedPopup = CreateImage("LockedPopup", transform, FruitGardenUITheme.GetPanelSprite(), new Color(0.20f, 0.09f, 0.025f, 0.98f));
+        RectTransform rect = lockedPopup.GetComponent<RectTransform>();
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = new Vector2(620f, 310f);
+        lockedPopup.AddComponent<Outline>().effectColor = FruitGardenUITheme.RipeGold;
+        lockedName = CreateText("ItemName", lockedPopup.transform, "", 30, FruitGardenUITheme.RipeGold);
+        SetRect(lockedName.rectTransform, 0.08f, 0.68f, 0.92f, 0.92f);
+        lockedCondition = CreateText("Condition", lockedPopup.transform, "", 21, FruitGardenUITheme.Cream);
+        SetRect(lockedCondition.rectTransform, 0.08f, 0.31f, 0.92f, 0.68f);
+        GameObject close = CreateImage("ClosePopup", lockedPopup.transform, FruitGardenUITheme.GetButtonSprite(), Color.white);
+        SetRect(close.GetComponent<RectTransform>(), 0.30f, 0.08f, 0.70f, 0.28f);
+        CreateText("Label", close.transform, "Fermer", 20, FruitGardenUITheme.Cream);
+        popupClose = close.AddComponent<Button>();
+        popupClose.onClick.AddListener(() => { lockedPopup.SetActive(false); FocusFirstCard(); PlayClick(); });
+        lockedPopup.SetActive(false);
+    }
+
+    private void ShowLockedPopup(int itemId, RewardDefinition reward)
+    {
+        CollectionItemData item = CollectionManager.Instance.GetItem(category, itemId);
+        lockedName.text = item != null ? item.Name : "OBJET VERROUILLÉ";
+        lockedCondition.text = reward != null ? reward.Description : "Cet objet se débloque avec la progression.";
+        lockedPopup.SetActive(true);
+        lockedPopup.transform.SetAsLastSibling();
+        Select(popupClose);
+    }
+
+    private void ConfigureNavigation()
+    {
+        if (cards.Count == 0)
+            return;
+
+        for (int i = 0; i < cards.Count; i++)
+        {
+            Navigation nav = cards[i].navigation;
+            nav.mode = Navigation.Mode.Explicit;
+            nav.selectOnLeft = cards[(i + cards.Count - 1) % cards.Count];
+            nav.selectOnRight = cards[(i + 1) % cards.Count];
+            nav.selectOnUp = tabButton;
+            nav.selectOnDown = menuCloseButton;
+            cards[i].navigation = nav;
+        }
+
+        Navigation tabNavigation = tabButton.navigation;
+        tabNavigation.selectOnDown = cards[0];
+        tabButton.navigation = tabNavigation;
+
+        Navigation closeNavigation = menuCloseButton.navigation;
+        closeNavigation.selectOnUp = cards[0];
+        menuCloseButton.navigation = closeNavigation;
+    }
+
+    private void CreatePreview(Transform parent, Texture2D texture, bool unlocked)
+    {
+        GameObject go = new GameObject("Preview");
+        go.transform.SetParent(parent, false);
+        RawImage image = go.AddComponent<RawImage>();
+        image.texture = texture;
+        image.color = unlocked ? Color.white : new Color(0.16f, 0.16f, 0.16f, 1f);
+        image.raycastTarget = false;
+        RectTransform rect = image.rectTransform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = category == CollectionCategory.Bow ? new Vector2(205f, 205f) : new Vector2(250f, 100f);
+        if (!unlocked)
+            CreateText("Lock", parent, "VERROUILLÉ", 17, new Color(0.90f, 0.28f, 0.16f, 1f));
+    }
+
+    private static int ParseItemId(GameObject selected)
+    {
+        if (selected == null || !selected.name.StartsWith("Item_"))
+            return -1;
+        int id;
+        return int.TryParse(selected.name.Substring(5), out id) ? id : -1;
+    }
+
+    private static string GetArrowEffectName(int id)
+    {
+        switch (id) { case 1: return "FEU"; case 2: return "GLACE"; case 3: return "POISON"; default: return "ÉTINCELLE"; }
+    }
+
+    private static GameObject CreateImage(string name, Transform parent, Sprite sprite, Color color)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        Image image = go.AddComponent<Image>();
+        image.sprite = sprite;
+        image.type = sprite != null ? Image.Type.Sliced : Image.Type.Simple;
+        image.color = color;
+        return go;
+    }
+
+    private static Text CreateText(string name, Transform parent, string value, int size, Color color)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        Text text = go.AddComponent<Text>();
+        text.text = value;
+        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.fontSize = size;
+        text.fontStyle = FontStyle.Bold;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.color = color;
+        text.resizeTextForBestFit = true;
+        text.resizeTextMinSize = Mathf.Max(13, size - 7);
+        text.resizeTextMaxSize = size;
+        text.raycastTarget = false;
+        StretchInset(text.rectTransform, 8f);
+        MainMenuButtonVisualStyle.ApplyLabel(text);
+        return text;
+    }
+
+    private static void SetRect(RectTransform rect, float minX, float minY, float maxX, float maxY)
+    {
+        rect.anchorMin = new Vector2(minX, minY); rect.anchorMax = new Vector2(maxX, maxY);
+        rect.offsetMin = Vector2.zero; rect.offsetMax = Vector2.zero;
+    }
+
+    private static void StretchInset(RectTransform rect, float inset)
+    {
+        rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
+        rect.offsetMin = new Vector2(inset, inset); rect.offsetMax = new Vector2(-inset, -inset);
+    }
+
+    private static void Select(Button button)
+    {
+        if (EventSystem.current != null && button != null && button.gameObject.activeInHierarchy)
+            EventSystem.current.SetSelectedGameObject(button.gameObject);
+    }
+
+    private static void PlayClick()
+    {
+        if (AudioController.Instance != null) AudioController.Instance.PlayClick();
+        else if (AudioManager.Instance != null) AudioManager.Instance.PlayClick();
+    }
+}

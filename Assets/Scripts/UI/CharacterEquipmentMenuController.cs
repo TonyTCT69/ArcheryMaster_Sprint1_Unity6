@@ -24,6 +24,8 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
     private RectTransform safeArea;
     private RectTransform mainPanel;
     private Button closeButton;
+    private EquipmentCollectionContentView crossbowsView;
+    private EquipmentCollectionContentView boltsView;
     private GameObject returnSelection;
     private Rect lastSafeArea = new Rect(-1f, -1f, -1f, -1f);
     private MainTab currentMainTab;
@@ -70,6 +72,13 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
 
         currentMainTab = MainTab.Characters;
         currentTargetTab = TargetTab.Fruits;
+        if (CollectionManager.Instance != null)
+            CollectionManager.Instance.ReloadSave();
+        if (RewardManager.Instance != null)
+        {
+            RewardManager.Instance.ReloadSave();
+            RewardManager.Instance.RefreshAvailability();
+        }
         IsOpen = true;
         root.SetActive(true);
         UpdateSafeArea();
@@ -142,6 +151,7 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
         CreateMainTabs();
         CreateContents();
         CreateCloseButton();
+        CreateEquipmentViews();
         ConfigureNavigation();
         root.SetActive(false);
     }
@@ -220,6 +230,23 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
         return content;
     }
 
+    private void CreateEquipmentViews()
+    {
+        GameObject crossbowsContent = mainContents[(int)MainTab.Crossbows];
+        Transform crossbowsPlaceholder = crossbowsContent.transform.Find("Viewport");
+        if (crossbowsPlaceholder != null)
+            Destroy(crossbowsPlaceholder.gameObject);
+        crossbowsView = crossbowsContent.AddComponent<EquipmentCollectionContentView>();
+        crossbowsView.Initialize(CollectionCategory.Bow, mainButtons[(int)MainTab.Crossbows], closeButton);
+
+        GameObject boltsContent = mainContents[(int)MainTab.Bolts];
+        Transform boltsPlaceholder = boltsContent.transform.Find("Viewport");
+        if (boltsPlaceholder != null)
+            Destroy(boltsPlaceholder.gameObject);
+        boltsView = boltsContent.AddComponent<EquipmentCollectionContentView>();
+        boltsView.Initialize(CollectionCategory.Arrow, mainButtons[(int)MainTab.Bolts], closeButton);
+    }
+
     private void CreateTargetTabs(Transform targets)
     {
         GameObject subTabs = new GameObject("TargetSubTabs");
@@ -272,6 +299,10 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
             currentTargetTab = TargetTab.Fruits;
         Refresh();
         PlayClick();
+        if (tab == MainTab.Crossbows && crossbowsView != null)
+            crossbowsView.FocusFirstCard();
+        else if (tab == MainTab.Bolts && boltsView != null)
+            boltsView.FocusFirstCard();
     }
 
     private void SelectTargetTab(TargetTab tab)
@@ -291,6 +322,10 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
             SetTabVisual(mainImages[i], i == (int)currentMainTab);
         for (int i = 0; i < targetImages.Count; i++)
             SetTabVisual(targetImages[i], i == (int)currentTargetTab);
+        if (currentMainTab == MainTab.Crossbows && crossbowsView != null)
+            crossbowsView.Refresh();
+        else if (currentMainTab == MainTab.Bolts && boltsView != null)
+            boltsView.Refresh();
     }
 
     private static void SetTabVisual(Image image, bool active)
