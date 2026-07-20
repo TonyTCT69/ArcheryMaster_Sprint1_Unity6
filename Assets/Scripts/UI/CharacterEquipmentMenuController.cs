@@ -24,6 +24,7 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
     private RectTransform safeArea;
     private RectTransform mainPanel;
     private Button closeButton;
+    private CharacterSelectionContentView charactersView;
     private EquipmentCollectionContentView crossbowsView;
     private EquipmentCollectionContentView boltsView;
     private readonly List<EquipmentCollectionContentView> targetViews = new List<EquipmentCollectionContentView>();
@@ -240,6 +241,13 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
 
     private void CreateEquipmentViews()
     {
+        GameObject charactersContent = mainContents[(int)MainTab.Characters];
+        Transform charactersPlaceholder = charactersContent.transform.Find("Viewport");
+        if (charactersPlaceholder != null)
+            Destroy(charactersPlaceholder.gameObject);
+        charactersView = charactersContent.AddComponent<CharacterSelectionContentView>();
+        charactersView.Initialize(mainButtons[(int)MainTab.Characters], closeButton);
+
         GameObject crossbowsContent = mainContents[(int)MainTab.Crossbows];
         Transform crossbowsPlaceholder = crossbowsContent.transform.Find("Viewport");
         if (crossbowsPlaceholder != null)
@@ -326,6 +334,8 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
         PlayClick();
         if (tab == MainTab.Crossbows && crossbowsView != null)
             crossbowsView.FocusFirstCard();
+        else if (tab == MainTab.Characters && charactersView != null)
+            charactersView.FocusSelectedCard();
         else if (tab == MainTab.Bolts && boltsView != null)
             boltsView.FocusFirstCard();
         else if (tab == MainTab.Targets && (int)currentTargetTab < targetViews.Count)
@@ -386,7 +396,9 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
             SetTabVisual(mainImages[i], i == (int)currentMainTab);
         for (int i = 0; i < targetImages.Count; i++)
             SetTabVisual(targetImages[i], i == (int)currentTargetTab);
-        if (currentMainTab == MainTab.Crossbows && crossbowsView != null)
+        if (currentMainTab == MainTab.Characters && charactersView != null)
+            charactersView.Refresh();
+        else if (currentMainTab == MainTab.Crossbows && crossbowsView != null)
             crossbowsView.Refresh();
         else if (currentMainTab == MainTab.Bolts && boltsView != null)
             boltsView.Refresh();
