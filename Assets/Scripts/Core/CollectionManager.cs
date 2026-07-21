@@ -1437,7 +1437,7 @@ public sealed class CollectionManager : MonoBehaviour
                     750,
                     80,
                     "Textures/Collection/Crossbows/crossbow_frost",
-                    gameplayHorizontalOffsetPixels: 20f,
+                    gameplayHorizontalOffsetPixels: 70f,
                     requiresCurrentRank: true
                 ),
                 new CollectionItemData(

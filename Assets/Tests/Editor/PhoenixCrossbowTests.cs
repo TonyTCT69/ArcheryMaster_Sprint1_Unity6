@@ -38,7 +38,7 @@ public sealed class PhoenixCrossbowTests
     }
 
     [Test]
-    public void ExistingCrossbowId_HasPhoenixMythicDataAndTwentyPixelOffset()
+    public void ExistingCrossbowId_HasPhoenixMythicDataAndSeventyPixelOffset()
     {
         object item = GetItem(2);
 
@@ -46,7 +46,7 @@ public sealed class PhoenixCrossbowTests
         Assert.AreEqual("ARBALÈTE DU PHÉNIX", Field(item, "Name"));
         Assert.AreEqual("Mythic", Field(item, "Rarity").ToString());
         Assert.AreEqual(80, Property(item, "RequiredRank"));
-        Assert.AreEqual(20f, Field(item, "GameplayHorizontalOffsetPixels"));
+        Assert.AreEqual(70f, Field(item, "GameplayHorizontalOffsetPixels"));
         Assert.AreEqual(true, Field(item, "RequiresCurrentRank"));
     }
 
@@ -80,7 +80,7 @@ public sealed class PhoenixCrossbowTests
     }
 
     [Test]
-    public void TwentyPixels_UsesOrthographicCameraConversion()
+    public void SeventyPixels_UsesOrthographicCameraConversion()
     {
         GameObject cameraObject = new GameObject("Camera_Test");
         Camera camera = cameraObject.AddComponent<Camera>();
@@ -90,8 +90,8 @@ public sealed class PhoenixCrossbowTests
 
         MethodInfo conversion = RequireType("GameController").GetMethod(
             "GetHorizontalWorldOffset", BindingFlags.Public | BindingFlags.Static);
-        float result = (float)conversion.Invoke(null, new object[] { camera, 20f });
-        Assert.AreEqual(0.4f, result, 0.0001f);
+        float result = (float)conversion.Invoke(null, new object[] { camera, 70f });
+        Assert.AreEqual(1.4f, result, 0.0001f);
 
         UnityEngine.Object.DestroyImmediate(camera.targetTexture);
         UnityEngine.Object.DestroyImmediate(cameraObject);
