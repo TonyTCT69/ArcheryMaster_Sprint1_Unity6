@@ -1,0 +1,127 @@
+using NUnit.Framework;
+using System;
+using System.Reflection;
+using UnityEngine;
+
+public sealed class GameplayLayoutSettingsTests
+{
+    private const float Tolerance = 0.0001f;
+    private Type settingsType;
+    private object settings;
+
+    [SetUp]
+    public void SetUp()
+    {
+        settingsType = Type.GetType("GameplayLayoutSettings, Assembly-CSharp");
+        Assert.IsNotNull(settingsType, "Missing runtime type: GameplayLayoutSettings");
+        settings = Activator.CreateInstance(settingsType);
+    }
+
+    [TestCase(1f, 1.5f)]
+    [TestCase(0.8f, 1.2f)]
+    [TestCase(1.2f, 1.8f)]
+    public void ShooterScaleIsReferenceTimesOnePointFive(float reference, float expected)
+    {
+        Vector3 result = InvokeVector("GetShooterScale", Vector3.one * reference);
+        Assert.That(result.x, Is.EqualTo(expected).Within(Tolerance));
+        Assert.That(result.y, Is.EqualTo(expected).Within(Tolerance));
+        Assert.That(result.z, Is.EqualTo(expected).Within(Tolerance));
+    }
+
+    [TestCase(1f, 1.5f)]
+    [TestCase(0.8f, 1.2f)]
+    [TestCase(1.2f, 1.8f)]
+    public void VictimScaleIsReferenceTimesOnePointFive(float reference, float expected)
+    {
+        Vector3 result = InvokeVector("GetVictimScale", Vector3.one * reference);
+        Assert.That(result.x, Is.EqualTo(expected).Within(Tolerance));
+        Assert.That(result.y, Is.EqualTo(expected).Within(Tolerance));
+        Assert.That(result.z, Is.EqualTo(expected).Within(Tolerance));
+    }
+
+    [Test]
+    public void RepeatedCalculationsDoNotAccumulateScaleAndPreserveProportions()
+    {
+        Vector3 reference = new Vector3(0.8f, 1.2f, 1f);
+        Vector3 first = InvokeVector("GetShooterScale", reference);
+        Vector3 second = InvokeVector("GetShooterScale", reference);
+        Assert.AreEqual(first, second);
+        Assert.That(first.x / first.y, Is.EqualTo(reference.x / reference.y).Within(Tolerance));
+    }
+
+    [Test]
+    public void PlacementUsesVisibleBoundsAndKeepsShooterLeftOfVictim()
+    {
+        Bounds shooter = new Bounds(Vector3.zero, new Vector3(2f, 3f, 0f));
+        Bounds victim = new Bounds(Vector3.zero, new Vector3(1.5f, 3f, 0f));
+        float shooterX = InvokeStaticFloat("PlaceLeft", -8f, 0.42f, shooter);
+        float victimX = InvokeStaticFloat("PlaceRight", 8f, 0.42f, victim);
+
+        Assert.That(shooterX - shooter.extents.x, Is.EqualTo(-7.58f).Within(Tolerance));
+        Assert.That(victimX + victim.extents.x, Is.EqualTo(7.58f).Within(Tolerance));
+        Assert.Less(shooterX, victimX);
+        Assert.Greater(victimX - shooterX, 6.40f);
+    }
+
+    [Test]
+    public void AllPlayableCharacterReferenceScalesReceiveSameGlobalMultiplier()
+    {
+        float[] characterReferenceScales = { 1.62f, 1.62f, 1.62f, 1.62f, 1.62f, 1.62f };
+        foreach (float reference in characterReferenceScales)
+        {
+            Assert.That(
+                InvokeVector("GetShooterScale", Vector3.one * reference).x,
+                Is.EqualTo(reference * 1.5f).Within(Tolerance));
+        }
+    }
+
+    [TestCase(16f / 9f)]
+    [TestCase(18f / 9f)]
+    [TestCase(19.5f / 9f)]
+    [TestCase(20f / 9f)]
+    public void SupportedLandscapeRatiosKeepBoundsVisibleAndIncreaseDistance(float aspect)
+    {
+        GameObject cameraObject = new GameObject("LayoutTestCamera");
+        try
+        {
+            Camera camera = cameraObject.AddComponent<Camera>();
+            camera.orthographic = true;
+            camera.orthographicSize = 4.75f;
+            camera.aspect = aspect;
+
+            MethodInfo rangeMethod = settingsType.GetMethod(
+                "GetSafeWorldHorizontalRange",
+                BindingFlags.Public | BindingFlags.Static);
+            Vector2 range = (Vector2)rangeMethod.Invoke(
+                null,
+                new object[] { camera, new Rect(0f, 0f, Screen.width, Screen.height) });
+
+            Bounds shooter = new Bounds(Vector3.zero, new Vector3(2f, 3f, 0f));
+            Bounds victim = new Bounds(Vector3.zero, new Vector3(1.5f, 3f, 0f));
+            float shooterX = InvokeStaticFloat("PlaceLeft", range.x, 0.42f, shooter);
+            float victimX = InvokeStaticFloat("PlaceRight", range.y, 0.42f, victim);
+
+            Assert.That(shooterX - shooter.extents.x, Is.GreaterThanOrEqualTo(range.x + 0.42f - Tolerance));
+            Assert.That(victimX + victim.extents.x, Is.LessThanOrEqualTo(range.y - 0.42f + Tolerance));
+            Assert.Greater(victimX - shooterX, 6.40f);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(cameraObject);
+        }
+    }
+
+    private Vector3 InvokeVector(string methodName, Vector3 value)
+    {
+        MethodInfo method = settingsType.GetMethod(methodName);
+        Assert.IsNotNull(method);
+        return (Vector3)method.Invoke(settings, new object[] { value });
+    }
+
+    private float InvokeStaticFloat(string methodName, float edge, float margin, Bounds bounds)
+    {
+        MethodInfo method = settingsType.GetMethod(methodName, BindingFlags.Public | BindingFlags.Static);
+        Assert.IsNotNull(method);
+        return (float)method.Invoke(null, new object[] { edge, margin, bounds });
+    }
+}

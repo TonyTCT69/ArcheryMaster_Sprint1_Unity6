@@ -288,6 +288,13 @@ public sealed class GameController : MonoBehaviour
     private Transform victimHeadAnchor;
     private Transform victimVisualHeadAnchor;
     private Transform effectsRoot;
+    private Transform playerRoot;
+    private int layoutScreenWidth;
+    private int layoutScreenHeight;
+    private Rect layoutSafeArea;
+
+    [SerializeField]
+    private GameplayLayoutSettings gameplayLayout = new GameplayLayoutSettings();
 
     private Vector3 archerVisualRestPosition =
         new Vector3(
@@ -489,8 +496,9 @@ public sealed class GameController : MonoBehaviour
     // Correctif 14 : taille visuelle unique du Carreau de Base à toutes les étapes.
     private const float ArrowVisualScale = 1.35f;
 
-    // V2.0.3 : agrandissement strictement visuel des personnages. La victime
-    // conserve l'échelle de son root afin que ses colliders restent inchangés.
+    // Échelles de référence des personnages avant le facteur de mise en scène.
+    // GameplayLayoutSettings applique le facteur global aux références
+    // historiques sans accumulation à chaque nouvelle manche.
     private const float CharacterVisualScaleFactor = 1.12f;
     private const float ArcherBaseScale = 1.62f;
     private const float VictimBaseScale = 1.56f;
@@ -498,7 +506,6 @@ public sealed class GameController : MonoBehaviour
 
     // V4 Sprint 5 : fruits smaller and resting directly on the victim's head.
     private const float FruitScaleFactor = 0.60f;
-    private const float FruitHeadGap = 0.002f;
     private float currentFruitBaseScale = 0.60f;
 
     private void AcquireSharedSave()
@@ -733,6 +740,7 @@ public sealed class GameController : MonoBehaviour
         UpdateScreenShake();
         UpdateSlowMotion();
         UpdateAimCamera();
+        RefreshGameplayLayoutForDisplayChange();
 
         if (backgroundRenderer != null)
             FitBackgroundToCamera();
@@ -1612,6 +1620,7 @@ public sealed class GameController : MonoBehaviour
         Transform player = new GameObject("Player").transform;
         player.SetParent(world);
         player.position = new Vector3(-3.35f,-2.35f,0f);
+        playerRoot = player;
 
         GameObject archer =
             CreateSprite(
@@ -1623,12 +1632,17 @@ public sealed class GameController : MonoBehaviour
                     0.10f +
                     archerFrames[0].bounds.extents.y *
                     ArcherBaseScale *
-                    (CharacterVisualScaleFactor - 1f),
+                    (
+                        CharacterVisualScaleFactor *
+                        gameplayLayout.ShooterScaleMultiplier -
+                        1f
+                    ),
                     0f
                 ),
-                Vector3.one *
-                ArcherBaseScale *
-                CharacterVisualScaleFactor,
+                gameplayLayout.GetShooterScale(
+                    Vector3.one *
+                    ArcherBaseScale *
+                    CharacterVisualScaleFactor),
                 5
             );
         archerRenderer = archer.GetComponent<SpriteRenderer>();
@@ -1649,9 +1663,12 @@ public sealed class GameController : MonoBehaviour
         bowPivot.SetParent(player);
         // Correctif 14 : l'arbalète garde exactement la même taille.
         // Position adaptée à la silhouette du personnage actif.
-        bowRestLocalPosition = currentArcherSkin == 0
+        Vector3 referenceWeaponOffset = currentArcherSkin == 0
             ? new Vector3(0.70f,0.54f,0f)   // Rowan
             : new Vector3(0.62f,0.58f,0f);  // Catalogue alternatif
+        bowRestLocalPosition =
+            referenceWeaponOffset *
+            gameplayLayout.ShooterScaleMultiplier;
         bowPivot.localPosition = bowRestLocalPosition;
 
         CreateSprite("Bow", bowSprite, bowPivot, Vector3.zero, Vector3.one, 8);
@@ -1662,7 +1679,7 @@ public sealed class GameController : MonoBehaviour
         // de l'arbalète au lieu de flotter trop loin devant.
         // Correctif 23 : le carreau est encore légèrement déplacé vers
         // la gauche afin d'être mieux engagé dans le rail de l'arbalète.
-        arrowSpawn.localPosition = new Vector3(0.56f,0.02f,0f);
+        arrowSpawn.localPosition = new Vector3(0.62f,0.02f,0f);
 
         arrowContainer = new GameObject("ArrowContainer").transform;
         arrowContainer.SetParent(world);
@@ -1679,7 +1696,8 @@ public sealed class GameController : MonoBehaviour
         victimObject.transform.localPosition = Vector3.zero;
         victimObject.transform.localRotation = Quaternion.identity;
         victimObject.transform.localScale =
-            Vector3.one * VictimBaseScale;
+            gameplayLayout.GetVictimScale(
+                Vector3.one * VictimBaseScale);
         victim = victimObject.transform;
 
         GameObject victimVisualObject =
@@ -1835,6 +1853,51 @@ public sealed class GameController : MonoBehaviour
         }
 
         SetTrajectoryVisible(false);
+        ApplyGameplayLayout();
+    }
+
+    private void ApplyGameplayLayout()
+    {
+        if (cam == null || playerRoot == null || targetRoot == null ||
+            archerRenderer == null || victimRenderer == null)
+        {
+            return;
+        }
+
+        Vector2 safeRange =
+            GameplayLayoutSettings.GetSafeWorldHorizontalRange(
+                cam,
+                Screen.safeArea);
+
+        Vector3 playerPosition = playerRoot.position;
+        playerPosition.x = GameplayLayoutSettings.PlaceLeft(
+            safeRange.x,
+            gameplayLayout.ShooterScreenMargin,
+            archerRenderer.bounds);
+        playerRoot.position = playerPosition;
+
+        Vector3 targetPosition = targetRoot.position;
+        targetPosition.x = GameplayLayoutSettings.PlaceRight(
+            safeRange.y,
+            gameplayLayout.VictimScreenMargin,
+            victimRenderer.bounds);
+        targetRoot.position = targetPosition;
+
+        layoutScreenWidth = Screen.width;
+        layoutScreenHeight = Screen.height;
+        layoutSafeArea = Screen.safeArea;
+    }
+
+    private void RefreshGameplayLayoutForDisplayChange()
+    {
+        if (layoutScreenWidth == Screen.width &&
+            layoutScreenHeight == Screen.height &&
+            layoutSafeArea == Screen.safeArea)
+        {
+            return;
+        }
+
+        ApplyGameplayLayout();
     }
 
     private void AnimateCharacters()
@@ -2105,7 +2168,13 @@ public sealed class GameController : MonoBehaviour
         displayedLives = lives;
 
         float difficulty = Mathf.Clamp01((level - 1) / 12f);
-        targetBaseY = Mathf.Lerp(-2.55f,-2.20f,difficulty * Random.value);
+        float victimGroundCompensation =
+            victimFrames[0].bounds.extents.y *
+            VictimBaseScale *
+            (gameplayLayout.VictimScaleMultiplier - 1f);
+        targetBaseY =
+            Mathf.Lerp(-2.55f,-2.20f,difficulty * Random.value) +
+            victimGroundCompensation;
         targetAmplitude =
             level >= 3 ? Mathf.Lerp(0.18f,1.02f,difficulty) : 0f;
 
@@ -2114,10 +2183,11 @@ public sealed class GameController : MonoBehaviour
         targetPhase = Random.value * Mathf.PI * 2f;
 
         targetRoot.position = new Vector3(
-            Mathf.Lerp(2.35f,3.05f,Random.value),
+            targetRoot.position.x,
             targetBaseY,
             0f
         );
+        ApplyGameplayLayout();
 
         bool spawnHealingPotion =
             healingPotionSprite != null &&
@@ -2143,7 +2213,8 @@ public sealed class GameController : MonoBehaviour
         RefreshFruitCollider();
         fruit.gameObject.SetActive(true);
         victimRenderer.sprite = victimFrames[0];
-        victim.localScale = Vector3.one * VictimBaseScale;
+        victim.localScale = gameplayLayout.GetVictimScale(
+            Vector3.one * VictimBaseScale);
 
         currentFruitBaseScale =
             GetFruitScaleForCurrentSprite();
@@ -2329,10 +2400,12 @@ public sealed class GameController : MonoBehaviour
 
         // Use an explicit head contact point instead of reading texture pixels.
         // This works even when the sprite texture is not marked Read/Write.
-        float headContactY =
+        Vector3 headContact =
             victimVisualHeadAnchor != null
-            ? victimVisualHeadAnchor.localPosition.y
-            : VictimHeadAnchorY;
+            ? targetRoot.InverseTransformPoint(
+                victimVisualHeadAnchor.position)
+            : victim.localPosition +
+              Vector3.up * VictimHeadAnchorY;
 
         float fruitBottom =
             fruitRenderer.sprite.bounds.min.y *
@@ -2342,12 +2415,10 @@ public sealed class GameController : MonoBehaviour
 
         fruit.localPosition =
             new Vector3(
-                victimVisualHeadAnchor != null
-                    ? victimVisualHeadAnchor.localPosition.x
-                    : 0.01f,
-                headContactY -
+                headContact.x,
+                headContact.y -
                 fruitBottom +
-                FruitHeadGap,
+                gameplayLayout.TargetVerticalGap,
                 0f
             );
 
