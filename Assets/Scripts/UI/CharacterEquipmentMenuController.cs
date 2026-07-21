@@ -24,6 +24,7 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
     private RectTransform safeArea;
     private RectTransform mainPanel;
     private Button closeButton;
+    private ItemInformationPopup itemInformationPopup;
     private CharacterSelectionContentView charactersView;
     private EquipmentCollectionContentView crossbowsView;
     private EquipmentCollectionContentView boltsView;
@@ -64,7 +65,12 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
 
         UpdateSafeArea();
         if (Input.GetKeyDown(KeyCode.Escape))
-            Close();
+        {
+            if (itemInformationPopup != null && itemInformationPopup.IsVisible)
+                itemInformationPopup.Hide();
+            else
+                Close();
+        }
     }
 
     public void Open()
@@ -105,6 +111,8 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
             return;
 
         IsOpen = false;
+        if (itemInformationPopup != null)
+            itemInformationPopup.Hide();
         root.SetActive(false);
 
         if (UIManager.Instance != null)
@@ -160,6 +168,8 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
         CreateMainTabs();
         CreateContents();
         CreateCloseButton();
+        itemInformationPopup = gameObject.AddComponent<ItemInformationPopup>();
+        itemInformationPopup.Initialize(mainPanel, Refresh);
         CreateEquipmentViews();
         ConfigureNavigation();
         root.SetActive(false);
@@ -246,21 +256,21 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
         if (charactersPlaceholder != null)
             Destroy(charactersPlaceholder.gameObject);
         charactersView = charactersContent.AddComponent<CharacterSelectionContentView>();
-        charactersView.Initialize(mainButtons[(int)MainTab.Characters], closeButton);
+        charactersView.Initialize(mainButtons[(int)MainTab.Characters], closeButton, itemInformationPopup);
 
         GameObject crossbowsContent = mainContents[(int)MainTab.Crossbows];
         Transform crossbowsPlaceholder = crossbowsContent.transform.Find("Viewport");
         if (crossbowsPlaceholder != null)
             Destroy(crossbowsPlaceholder.gameObject);
         crossbowsView = crossbowsContent.AddComponent<EquipmentCollectionContentView>();
-        crossbowsView.Initialize(CollectionCategory.Bow, mainButtons[(int)MainTab.Crossbows], closeButton);
+        crossbowsView.Initialize(CollectionCategory.Bow, mainButtons[(int)MainTab.Crossbows], closeButton, itemInformationPopup);
 
         GameObject boltsContent = mainContents[(int)MainTab.Bolts];
         Transform boltsPlaceholder = boltsContent.transform.Find("Viewport");
         if (boltsPlaceholder != null)
             Destroy(boltsPlaceholder.gameObject);
         boltsView = boltsContent.AddComponent<EquipmentCollectionContentView>();
-        boltsView.Initialize(CollectionCategory.Arrow, mainButtons[(int)MainTab.Bolts], closeButton);
+        boltsView.Initialize(CollectionCategory.Arrow, mainButtons[(int)MainTab.Bolts], closeButton, itemInformationPopup);
 
         TargetSelectionMode[] modes =
         {

@@ -18,12 +18,14 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
     private Button popupClose;
     private Button tabButton;
     private Button menuCloseButton;
+    private ItemInformationPopup informationPopup;
 
-    public void Initialize(CollectionCategory equipmentCategory, Button ownerTab, Button closeButton)
+    public void Initialize(CollectionCategory equipmentCategory, Button ownerTab, Button closeButton, ItemInformationPopup popup)
     {
         category = equipmentCategory;
         tabButton = ownerTab;
         menuCloseButton = closeButton;
+        informationPopup = popup;
         Build();
     }
 
@@ -224,11 +226,19 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         Button button = cardObject.AddComponent<Button>();
         button.targetGraphic = cardObject.GetComponent<Image>();
         button.onClick.AddListener(() => ActivateItem(item.Id));
+        MainMenuPressFeedback feedback = cardObject.AddComponent<MainMenuPressFeedback>();
+        feedback.Target = cardObject.GetComponent<RectTransform>();
         cards.Add(button);
     }
 
     private void ActivateItem(int itemId)
     {
+        if (!filtersTargets)
+        {
+            informationPopup.Show(category, itemId, FindCard(itemId));
+            return;
+        }
+
         if (!CollectionManager.Instance.IsUnlocked(category, itemId))
         {
             RewardDefinition reward = FindReward(itemId);
@@ -245,6 +255,14 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
             CollectionManager.Instance.Equip(category, itemId);
         PlayClick();
         Refresh();
+    }
+
+    private Button FindCard(int itemId)
+    {
+        for (int i = 0; i < cards.Count; i++)
+            if (cards[i].name == "Item_" + itemId)
+                return cards[i];
+        return null;
     }
 
     private RewardDefinition FindReward(int itemId)

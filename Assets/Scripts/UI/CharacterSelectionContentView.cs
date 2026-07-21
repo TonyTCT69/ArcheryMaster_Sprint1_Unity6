@@ -12,11 +12,13 @@ public sealed class CharacterSelectionContentView : MonoBehaviour
     private readonly List<Button> cards = new List<Button>();
     private Button tabButton;
     private Button closeButton;
+    private ItemInformationPopup informationPopup;
 
-    public void Initialize(Button ownerTab, Button menuCloseButton)
+    public void Initialize(Button ownerTab, Button menuCloseButton, ItemInformationPopup popup)
     {
         tabButton = ownerTab;
         closeButton = menuCloseButton;
+        informationPopup = popup;
         Build();
     }
 
@@ -127,21 +129,12 @@ public sealed class CharacterSelectionContentView : MonoBehaviour
 
         Button button = card.AddComponent<Button>();
         button.targetGraphic = card.GetComponent<Image>();
-        button.interactable = unlocked;
         int characterId = item.Id;
-        button.onClick.AddListener(() => SelectCharacter(characterId));
+        button.onClick.AddListener(() => informationPopup.Show(CollectionCategory.Character, characterId, button));
+        MainMenuPressFeedback feedback = card.AddComponent<MainMenuPressFeedback>();
+        feedback.Target = card.GetComponent<RectTransform>();
         cards.Add(button);
         card.transform.SetSiblingIndex(listIndex);
-    }
-
-    private void SelectCharacter(int characterId)
-    {
-        if (CollectionManager.Instance == null ||
-            !CollectionManager.Instance.Equip(CollectionCategory.Character, characterId))
-            return;
-
-        PlayClick();
-        FocusCard(characterId);
     }
 
     private void ConfigureNavigation()
@@ -173,15 +166,10 @@ public sealed class CharacterSelectionContentView : MonoBehaviour
     {
         if (cards.Count == 0)
             return null;
-        for (int step = 1; step <= cards.Count; step++)
-        {
-            int index = (start + direction * step) % cards.Count;
-            if (index < 0)
-                index += cards.Count;
-            if (cards[index].interactable)
-                return cards[index];
-        }
-        return null;
+        int index = (start + direction) % cards.Count;
+        if (index < 0)
+            index += cards.Count;
+        return cards[index];
     }
 
     private void FocusCard(int characterId)
