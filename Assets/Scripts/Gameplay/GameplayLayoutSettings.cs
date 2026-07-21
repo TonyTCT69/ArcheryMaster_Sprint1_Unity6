@@ -35,12 +35,60 @@ public sealed class GameplayLayoutSettings
     [SerializeField]
     private Vector2 firePointOffset = new Vector2(0.62f, 0.08f);
 
+    [SerializeField]
+    private Vector2 shooterFootViewport = new Vector2(0.338088f, 0.184151f);
+
+    [SerializeField]
+    private Vector2 targetContactViewport = new Vector2(0.857298f, 0.460233f);
+
+    [SerializeField]
+    private Vector2 weaponSpawnViewport = new Vector2(0.357729f, 0.413001f);
+
+    [SerializeField]
+    private Vector2 victimFootViewport = new Vector2(0.744500f, 0.148028f);
+
+    [SerializeField]
+    private Vector2 victimFootLocalAnchor = new Vector2(0.1778f, -0.6861f);
+
+    [SerializeField]
+    private Vector2[] frontFootLocalAnchors =
+    {
+        new Vector2(0.2861f, -0.6056f), // Rowan
+        new Vector2(0.3083f, -0.5417f), // Evora
+        new Vector2(0.3167f, -0.5806f), // Heline
+        new Vector2(0.3333f, -0.5528f), // Kaelys
+        new Vector2(0.3028f, -0.5806f), // Gavron
+        new Vector2(0.3111f, -0.5222f)  // Anthor
+    };
+
     public float ShooterScaleMultiplier => shooterScaleMultiplier;
     public float VictimScaleMultiplier => victimScaleMultiplier;
     public float ShooterScreenMargin => shooterScreenMargin;
     public float VictimScreenMargin => victimScreenMargin;
     public float TargetVerticalGap => targetVerticalGap;
     public Vector2 FirePointOffset => firePointOffset;
+    public Vector2 ShooterFootViewport => shooterFootViewport;
+    public Vector2 TargetContactViewport => targetContactViewport;
+    public Vector2 WeaponSpawnViewport => weaponSpawnViewport;
+    public Vector2 VictimFootViewport => victimFootViewport;
+    public Vector2 VictimFootLocalAnchor => victimFootLocalAnchor;
+
+    public Vector2 GetFrontFootLocalAnchor(int characterId)
+    {
+        if (frontFootLocalAnchors == null || frontFootLocalAnchors.Length == 0)
+            return Vector2.zero;
+
+        return frontFootLocalAnchors[
+            Mathf.Clamp(characterId, 0, frontFootLocalAnchors.Length - 1)];
+    }
+
+    public static float AlignRootX(
+        float rootX,
+        float currentAnchorX,
+        float desiredAnchorX)
+    {
+        return rootX + desiredAnchorX - currentAnchorX;
+    }
 
     public Vector2 GetWeaponOffset(int characterId)
     {

@@ -1862,24 +1862,70 @@ public sealed class GameController : MonoBehaviour
             return;
         }
 
-        Vector2 safeRange =
-            GameplayLayoutSettings.GetSafeWorldHorizontalRange(
-                cam,
-                Screen.safeArea);
+        Vector3 targetPosition = targetRoot.position;
+        Vector3 desiredTargetContact = cam.ViewportToWorldPoint(
+            new Vector3(
+                gameplayLayout.TargetContactViewport.x,
+                gameplayLayout.TargetContactViewport.y,
+                0f));
+        targetPosition.x = GameplayLayoutSettings.AlignRootX(
+            targetPosition.x,
+            victimVisualHeadAnchor.position.x,
+            desiredTargetContact.x);
+        float targetVerticalDelta =
+            desiredTargetContact.y - victimVisualHeadAnchor.position.y;
+        targetPosition.y += targetVerticalDelta;
+        targetBaseY += targetVerticalDelta;
+        targetRoot.position = targetPosition;
+
+        Vector2 victimFootLocal = gameplayLayout.VictimFootLocalAnchor;
+        Vector3 victimFoot = victimVisual.TransformPoint(
+            new Vector3(victimFootLocal.x, victimFootLocal.y, 0f));
+        Vector3 desiredVictimFoot = cam.ViewportToWorldPoint(
+            new Vector3(
+                gameplayLayout.VictimFootViewport.x,
+                gameplayLayout.VictimFootViewport.y,
+                0f));
+        Vector3 victimDelta = desiredVictimFoot - victimFoot;
+        victimDelta.z = 0f;
+        targetRoot.position += victimDelta;
+        targetBaseY += victimDelta.y;
 
         Vector3 playerPosition = playerRoot.position;
-        playerPosition.x = GameplayLayoutSettings.PlaceLeft(
-            safeRange.x,
-            gameplayLayout.ShooterScreenMargin,
-            archerRenderer.bounds);
-        playerRoot.position = playerPosition;
+        Vector2 frontFootLocal =
+            gameplayLayout.GetFrontFootLocalAnchor(activeCharacterId);
+        Vector3 currentFrontFoot = archerRenderer.transform.TransformPoint(
+            new Vector3(frontFootLocal.x, frontFootLocal.y, 0f));
+        Vector3 desiredFrontFoot = cam.ViewportToWorldPoint(
+            new Vector3(
+                gameplayLayout.ShooterFootViewport.x,
+                gameplayLayout.ShooterFootViewport.y,
+                0f));
+        Vector3 playerDelta = desiredFrontFoot - currentFrontFoot;
+        playerDelta.z = 0f;
+        playerRoot.position = playerPosition + playerDelta;
 
-        Vector3 targetPosition = targetRoot.position;
-        targetPosition.x = GameplayLayoutSettings.PlaceRight(
-            safeRange.y,
-            gameplayLayout.VictimScreenMargin,
-            victimRenderer.bounds);
-        targetRoot.position = targetPosition;
+        if (bowPivot != null && arrowSpawn != null)
+        {
+            Vector2 baseWeaponOffset =
+                gameplayLayout.GetWeaponOffset(activeCharacterId);
+            bowRestLocalPosition = new Vector3(
+                baseWeaponOffset.x,
+                baseWeaponOffset.y,
+                0f);
+            bowPivot.localPosition = bowRestLocalPosition;
+
+            Vector3 desiredWeaponSpawn = cam.ViewportToWorldPoint(
+                new Vector3(
+                    gameplayLayout.WeaponSpawnViewport.x,
+                    gameplayLayout.WeaponSpawnViewport.y,
+                    0f));
+            Vector3 weaponDelta = desiredWeaponSpawn - arrowSpawn.position;
+            weaponDelta.z = 0f;
+            bowRestLocalPosition = bowRestLocalPosition +
+                playerRoot.InverseTransformVector(weaponDelta);
+            bowPivot.localPosition = bowRestLocalPosition;
+        }
 
         layoutScreenWidth = Screen.width;
         layoutScreenHeight = Screen.height;
