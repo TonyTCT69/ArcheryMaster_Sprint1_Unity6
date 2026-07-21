@@ -441,6 +441,9 @@ public sealed class GameController : MonoBehaviour
     // V6.0.3 : détente visible de l'arc, ressort amorti et flash au départ.
     // Le système reste entièrement piloté par script : aucun prefab requis.
     private Vector3 bowRestLocalPosition;
+    private Vector3 crossbowReferenceLocalPosition;
+    private Quaternion crossbowReferenceLocalRotation;
+    private bool crossbowPositionInitialized;
     private float bowReleaseStartedAt = -10f;
     private float bowReleaseDuration = 0.42f;
     private float bowReleaseStrength;
@@ -1858,7 +1861,7 @@ public sealed class GameController : MonoBehaviour
         ApplyGameplayLayout();
     }
 
-    private void ApplyGameplayLayout()
+    private void ApplyGameplayLayout(bool initializeCrossbowPosition = false)
     {
         if (cam == null || playerRoot == null || targetRoot == null ||
             archerRenderer == null || victimRenderer == null)
@@ -1911,24 +1914,40 @@ public sealed class GameController : MonoBehaviour
 
         if (bowPivot != null && arrowSpawn != null)
         {
-            Vector2 baseWeaponOffset =
-                gameplayLayout.GetWeaponOffset(activeCharacterId);
-            bowRestLocalPosition = new Vector3(
-                baseWeaponOffset.x,
-                baseWeaponOffset.y,
-                0f);
-            bowPivot.localPosition = bowRestLocalPosition;
+            if (!crossbowPositionInitialized)
+            {
+                Vector2 baseWeaponOffset =
+                    gameplayLayout.GetWeaponOffset(activeCharacterId);
+                bowRestLocalPosition = new Vector3(
+                    baseWeaponOffset.x,
+                    baseWeaponOffset.y,
+                    0f);
+                bowPivot.localPosition = bowRestLocalPosition;
 
-            Vector3 desiredWeaponSpawn = cam.ViewportToWorldPoint(
-                new Vector3(
-                    gameplayLayout.WeaponSpawnViewport.x,
-                    gameplayLayout.WeaponSpawnViewport.y,
-                    0f));
-            Vector3 weaponDelta = desiredWeaponSpawn - arrowSpawn.position;
-            weaponDelta.z = 0f;
-            bowRestLocalPosition = bowRestLocalPosition +
-                playerRoot.InverseTransformVector(weaponDelta);
-            bowPivot.localPosition = bowRestLocalPosition;
+                Vector3 desiredWeaponSpawn = cam.ViewportToWorldPoint(
+                    new Vector3(
+                        gameplayLayout.WeaponSpawnViewport.x,
+                        gameplayLayout.WeaponSpawnViewport.y,
+                        0f));
+                Vector3 weaponDelta = desiredWeaponSpawn - arrowSpawn.position;
+                weaponDelta.z = 0f;
+                bowRestLocalPosition = bowRestLocalPosition +
+                    playerRoot.InverseTransformVector(weaponDelta);
+                bowPivot.localPosition = bowRestLocalPosition;
+
+                if (initializeCrossbowPosition)
+                {
+                    crossbowReferenceLocalPosition = bowPivot.localPosition;
+                    crossbowReferenceLocalRotation = bowPivot.localRotation;
+                    crossbowPositionInitialized = true;
+                }
+            }
+            else
+            {
+                bowRestLocalPosition = crossbowReferenceLocalPosition;
+                bowPivot.localPosition = crossbowReferenceLocalPosition;
+                bowPivot.localRotation = crossbowReferenceLocalRotation;
+            }
         }
 
         layoutScreenWidth = Screen.width;
@@ -2237,7 +2256,7 @@ public sealed class GameController : MonoBehaviour
             targetBaseY,
             0f
         );
-        ApplyGameplayLayout();
+        ApplyGameplayLayout(true);
 
         bool spawnHealingPotion =
             healingPotionSprite != null &&
@@ -4581,6 +4600,7 @@ public sealed class GameController : MonoBehaviour
         heartBreakUntil = 0f;
         victimReactionUntil = 0f;
         victimHitCount = 0;
+        crossbowPositionInitialized = false;
 
         StartRound();
     }
