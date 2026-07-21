@@ -117,6 +117,7 @@ public static class HealingPotionRules
 {
     public const string StableId = "healing_potion";
     public const float DefaultSpawnChance = 0.05f;
+    public const float GameplayScaleMultiplier = 1.4f;
 
     public static bool CanSpawn(
         int currentLives,
@@ -133,6 +134,28 @@ public static class HealingPotionRules
     public static int RestoreOneLife(int currentLives, int maximumLives)
     {
         return Math.Min(Math.Max(0, maximumLives), Math.Max(0, currentLives) + 1);
+    }
+
+    public static float GetGameplayScale(float referenceScale)
+    {
+        return Math.Max(0f, referenceScale) * GameplayScaleMultiplier;
+    }
+}
+
+public static class VictimHitRules
+{
+    public const int GameOverHitCount = 2;
+
+    public static bool IsImmediateGameOver(int victimHitCount)
+    {
+        return victimHitCount >= GameOverHitCount;
+    }
+
+    public static int GetLivesAfterHit(int currentLives, int victimHitCount)
+    {
+        return IsImmediateGameOver(victimHitCount)
+            ? Math.Max(0, currentLives)
+            : Math.Max(0, currentLives - 1);
     }
 }
 

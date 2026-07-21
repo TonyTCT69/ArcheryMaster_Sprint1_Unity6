@@ -371,7 +371,6 @@ public sealed class GameController : MonoBehaviour
     private int level = 1;
     private int combo;
     private int bestComboThisRun;
-    private int lastProcessedLifeRecoveryCombo;
     private int currentFruit;
     [SerializeField, Range(0f, 1f)]
     private float healingPotionSpawnChance = HealingPotionRules.DefaultSpawnChance;
@@ -464,7 +463,7 @@ public sealed class GameController : MonoBehaviour
     private float targetCameraSize = 5f;
     private float victimReactionUntil;
     private int victimHitCount;
-    private const int MaxVictimHits = 2;
+    private const int MaxVictimHits = VictimHitRules.GameOverHitCount;
     private float heartBreakUntil;
     private int displayedLives = 3;
     private GUIStyle hudStyle;
@@ -2149,6 +2148,9 @@ public sealed class GameController : MonoBehaviour
         currentFruitBaseScale =
             GetFruitScaleForCurrentSprite();
 
+        if (currentTargetIsHealingPotion)
+            currentFruitBaseScale = HealingPotionRules.GetGameplayScale(currentFruitBaseScale);
+
         fruit.localScale =
             Vector3.one *
             currentFruitBaseScale;
@@ -3032,11 +3034,7 @@ public sealed class GameController : MonoBehaviour
 
         if (currentTargetIsHealingPotion)
         {
-            int restoredLives =
-                HealingPotionRules.RestoreOneLife(lives, MaxLives);
-            bool healed = restoredLives > lives;
-            lives = restoredLives;
-            displayedLives = lives;
+            bool healed = TryRestoreLifeFromHealingPotion();
             currentTargetIsHealingPotion = false;
             fruit.gameObject.SetActive(false);
             ClearResolvedArrows();
@@ -3068,7 +3066,6 @@ public sealed class GameController : MonoBehaviour
         }
 
         combo++;
-        TryGrantComboLife();
         bestComboThisRun = Mathf.Max(
             bestComboThisRun,
             combo
@@ -3162,32 +3159,20 @@ public sealed class GameController : MonoBehaviour
         StartCoroutine(NextRound());
     }
 
-    private bool TryGrantComboLife()
+    private bool TryRestoreLifeFromHealingPotion()
     {
-        if (lives <= 0 ||
-            combo <= 0 ||
-            combo % ProgressionManager.LifeRecoveryComboInterval != 0 ||
-            combo <= lastProcessedLifeRecoveryCombo)
+        if (state != GameFlowState.Playing || lives <= 0)
         {
             return false;
         }
 
-        // Un multiple atteint au maximum est définitivement consommé. Une
-        // perte de vie ultérieure ne peut donc pas déclencher sa récompense.
-        lastProcessedLifeRecoveryCombo = combo;
-
-        if (lives >= MaxLives)
+        int restoredLives = HealingPotionRules.RestoreOneLife(lives, MaxLives);
+        if (restoredLives == lives)
             return false;
 
-        lives++;
+        lives = restoredLives;
         displayedLives = lives;
 
-        ShowNotification(
-            "COEUR RÉCUPÉRÉ !",
-            new Color(1f,0.30f,0.36f)
-        );
-
-        AudioManager.Instance.Vibrate();
         return true;
     }
 
@@ -3208,7 +3193,6 @@ public sealed class GameController : MonoBehaviour
         victimHitCount++;
         save.totalMisses++;
         combo = 0;
-        lastProcessedLifeRecoveryCombo = 0;
         victimReactionUntil = Time.unscaledTime + 0.65f;
 
         AudioManager.Instance.PlayMiss();
@@ -3230,24 +3214,22 @@ public sealed class GameController : MonoBehaviour
 
         if (victimHitCount >= MaxVictimHits)
         {
-            state = GameFlowState.GameOver;
-            canShoot = false;
-
-            ResetShotInput(
-                0.30f
-            );
-
-            if (UIManager.Instance != null)
-                UIManager.Instance.ShowGameOver();
-
-            FinalizeRunReward();
-            SaveProgress();
-            AudioManager.Instance.PlayGameOver();
+            TryEndGame();
             return;
         }
 
-        // Toucher la victime ne retire pas une vie classique :
-        // ce danger possède désormais sa propre limite de deux impacts.
+        displayedLives = lives;
+        lives = VictimHitRules.GetLivesAfterHit(lives, victimHitCount);
+        heartBreakUntil = Time.unscaledTime + 1.10f;
+        AudioManager.Instance.PlayHeartBreak();
+        StartScreenShake(0.18f,0.075f);
+
+        if (lives <= 0)
+        {
+            TryEndGame();
+            return;
+        }
+
         StartCoroutine(RetryRound());
     }
 
@@ -3273,7 +3255,6 @@ public sealed class GameController : MonoBehaviour
             combo;
 
         combo = 0;
-        lastProcessedLifeRecoveryCombo = 0;
         displayedLives = lives;
         lives--;
         heartBreakUntil = Time.unscaledTime + 1.10f;
@@ -3312,22 +3293,29 @@ public sealed class GameController : MonoBehaviour
 
         if (lives <= 0)
         {
-            state = GameFlowState.GameOver;
-            canShoot = false;
-
-            ResetShotInput(
-                0.30f
-            );
-
-            if (UIManager.Instance != null)
-                UIManager.Instance.ShowGameOver();
-            FinalizeRunReward();
-            SaveProgress();
-            AudioManager.Instance.PlayGameOver();
+            TryEndGame();
             return;
         }
 
         StartCoroutine(RetryRound());
+    }
+
+    private bool TryEndGame()
+    {
+        if (state == GameFlowState.GameOver)
+            return false;
+
+        state = GameFlowState.GameOver;
+        canShoot = false;
+        ResetShotInput(0.30f);
+
+        if (UIManager.Instance != null)
+            UIManager.Instance.ShowGameOver();
+
+        FinalizeRunReward();
+        SaveProgress();
+        AudioManager.Instance.PlayGameOver();
+        return true;
     }
 
     public bool CheckNearMiss(Vector2 arrowPosition)
@@ -4447,7 +4435,6 @@ public sealed class GameController : MonoBehaviour
         lives = MaxLives;
         level = 1;
         combo = 0;
-        lastProcessedLifeRecoveryCombo = 0;
         currentTargetIsHealingPotion = false;
         previousSpawnWasHealingPotion = false;
         bestComboThisRun = 0;

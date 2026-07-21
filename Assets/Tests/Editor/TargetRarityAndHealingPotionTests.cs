@@ -10,6 +10,7 @@ public sealed class TargetRarityAndHealingPotionTests
     private Type weightType;
     private Type selectorType;
     private Type potionType;
+    private Type victimHitType;
 
     [SetUp]
     public void SetUp()
@@ -18,6 +19,7 @@ public sealed class TargetRarityAndHealingPotionTests
         weightType = RequireType("RaritySpawnWeight");
         selectorType = RequireType("TargetRaritySelector");
         potionType = RequireType("HealingPotionRules");
+        victimHitType = RequireType("VictimHitRules");
     }
 
     [TestCase(0, "Common")]
@@ -129,6 +131,29 @@ public sealed class TargetRarityAndHealingPotionTests
     {
         Assert.AreEqual("healing_potion", potionType.GetField("StableId").GetRawConstantValue());
         Assert.AreEqual(0.05f, (float)potionType.GetField("DefaultSpawnChance").GetRawConstantValue());
+    }
+
+    [Test]
+    public void PotionScaleUsesReferenceScaleAndDoesNotAccumulate()
+    {
+        MethodInfo scale = potionType.GetMethod("GetGameplayScale");
+        Assert.AreEqual(1.4f, (float)potionType.GetField("GameplayScaleMultiplier").GetRawConstantValue());
+        Assert.That((float)scale.Invoke(null, new object[] { 0.5f }), Is.EqualTo(0.7f).Within(0.0001f));
+        Assert.That((float)scale.Invoke(null, new object[] { 0.5f }), Is.EqualTo(0.7f).Within(0.0001f));
+    }
+
+    [TestCase(3, 1, 2, false)]
+    [TestCase(1, 1, 0, false)]
+    [TestCase(2, 2, 2, true)]
+    public void VictimHitRulesLoseOneLifeThenEndImmediately(
+        int lives, int hitCount, int expectedLives, bool expectedImmediateGameOver)
+    {
+        int result = (int)victimHitType.GetMethod("GetLivesAfterHit")
+            .Invoke(null, new object[] { lives, hitCount });
+        bool gameOver = (bool)victimHitType.GetMethod("IsImmediateGameOver")
+            .Invoke(null, new object[] { hitCount });
+        Assert.AreEqual(expectedLives, result);
+        Assert.AreEqual(expectedImmediateGameOver, gameOver);
     }
 
     private bool CanSpawn(int lives, int maximum, bool previous, bool active)
