@@ -867,8 +867,8 @@ public sealed class RewardManager : MonoBehaviour
             CollectionCategory.Arrow, 2, 35));
 
         rewards.Add(new RewardDefinition(
-            13, "ARBALÈTE DE GIVRE", "Atteindre le niveau 10.",
-            RewardSource.Progression, RewardStatistic.HighestLevel, 10,
+            13, "ARBALÈTE DU PHÉNIX", "Atteindre le rang 80.",
+            RewardSource.Progression, RewardStatistic.PlayerRank, 80,
             CollectionCategory.Bow, 2, 35));
 
         rewards.Add(new RewardDefinition(

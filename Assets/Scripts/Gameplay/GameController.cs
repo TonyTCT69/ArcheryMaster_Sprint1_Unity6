@@ -1933,6 +1933,19 @@ public sealed class GameController : MonoBehaviour
                 weaponDelta.z = 0f;
                 bowRestLocalPosition = bowRestLocalPosition +
                     playerRoot.InverseTransformVector(weaponDelta);
+
+                CollectionItemData activeCrossbow =
+                    CollectionManager.Instance != null
+                        ? CollectionManager.Instance.GetItem(
+                            CollectionCategory.Bow, activeCrossbowId)
+                        : null;
+                float horizontalOffsetPixels = activeCrossbow != null
+                    ? activeCrossbow.GameplayHorizontalOffsetPixels
+                    : 0f;
+                float horizontalWorldOffset =
+                    GetHorizontalWorldOffset(cam, horizontalOffsetPixels);
+                bowRestLocalPosition += playerRoot.InverseTransformVector(
+                    new Vector3(horizontalWorldOffset, 0f, 0f));
                 bowPivot.localPosition = bowRestLocalPosition;
 
                 if (initializeCrossbowPosition)
@@ -1953,6 +1966,15 @@ public sealed class GameController : MonoBehaviour
         layoutScreenWidth = Screen.width;
         layoutScreenHeight = Screen.height;
         layoutSafeArea = Screen.safeArea;
+    }
+
+    public static float GetHorizontalWorldOffset(Camera activeCamera, float pixels)
+    {
+        if (activeCamera == null || activeCamera.pixelHeight <= 0)
+            return 0f;
+
+        return pixels * (activeCamera.orthographicSize * 2f) /
+            activeCamera.pixelHeight;
     }
 
     private void RefreshGameplayLayoutForDisplayChange()

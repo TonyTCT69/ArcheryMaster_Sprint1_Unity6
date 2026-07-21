@@ -14,6 +14,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
     private Text description;
     private Text rarity;
     private Text state;
+    private Text unlockCondition;
     private Text equipLabel;
     private Button equipButton;
     private Button closeButton;
@@ -49,6 +50,9 @@ public sealed class ItemInformationPopup : MonoBehaviour
         rarity.text = "★ " + CollectionManager.GetRarityLabel(item.Rarity);
         rarity.color = CollectionManager.GetRarityColor(item.Rarity);
         state.text = equipped ? "ÉQUIPÉ" : unlocked ? "ÉQUIPER" : "VERROUILLÉ";
+        unlockCondition.text = item.RequiredRank > 0
+            ? "Rang " + item.RequiredRank
+            : string.Empty;
         equipLabel.text = state.text;
         equipButton.interactable = unlocked && !equipped;
 
@@ -110,7 +114,9 @@ public sealed class ItemInformationPopup : MonoBehaviour
         description = CreateText("Description", panelObject.transform, 22, FruitGardenUITheme.Cream);
         SetRect(description.rectTransform, 0.49f, 0.43f, 0.92f, 0.67f);
         state = CreateText("State", panelObject.transform, 25, FruitGardenUITheme.Cream);
-        SetRect(state.rectTransform, 0.49f, 0.32f, 0.92f, 0.43f);
+        SetRect(state.rectTransform, 0.49f, 0.35f, 0.92f, 0.45f);
+        unlockCondition = CreateText("UnlockCondition", panelObject.transform, 22, FruitGardenUITheme.Cream);
+        SetRect(unlockCondition.rectTransform, 0.49f, 0.27f, 0.92f, 0.36f);
 
         equipButton = CreateButton("EquipButton", panelObject.transform, out equipLabel, Equip);
         SetRect(equipButton.GetComponent<RectTransform>(), 0.12f, 0.08f, 0.47f, 0.22f);

@@ -120,6 +120,9 @@ public sealed class CollectionItemData
     [Min(0)]
     [Tooltip("Emplacement neutre reserve a un futur bonus de personnage.")]
     public int FutureCharacterBonus;
+    [Min(0f)]
+    public float GameplayHorizontalOffsetPixels;
+    public bool RequiresCurrentRank;
 
     public int ExperienceBonus
     {
@@ -152,7 +155,9 @@ public sealed class CollectionItemData
         int experienceBonusPerCompletedLevel = 0,
         string portraitResourcePath = null,
         int futureCharacterBonus = 0,
-        string description = null)
+        string description = null,
+        float gameplayHorizontalOffsetPixels = 0f,
+        bool requiresCurrentRank = false)
     {
         Id = id;
         Name = name;
@@ -167,6 +172,8 @@ public sealed class CollectionItemData
             Mathf.Max(0, experienceBonusPerCompletedLevel);
         FutureCharacterBonus = Mathf.Max(0, futureCharacterBonus);
         Description = description ?? string.Empty;
+        GameplayHorizontalOffsetPixels = Mathf.Max(0f, gameplayHorizontalOffsetPixels);
+        RequiresCurrentRank = requiresCurrentRank;
     }
 }
 
@@ -410,8 +417,14 @@ public sealed class CollectionManager : MonoBehaviour
             GetUnlockedMask(category);
 
         bool owned = (mask & (1 << id)) != 0;
-        return owned || (category == CollectionCategory.Character &&
-            MeetsRankRequirement(category, id));
+        CollectionItemData item = GetItem(category, id);
+        bool rankAllowsUse = item == null || !item.RequiresCurrentRank ||
+            MeetsRankRequirement(category, id);
+        bool availableByRank = item != null && item.RequiresCurrentRank &&
+            rankAllowsUse;
+        return ((owned || availableByRank) && rankAllowsUse) ||
+            (category == CollectionCategory.Character &&
+             MeetsRankRequirement(category, id));
     }
 
     public bool IsEquipped(
@@ -853,6 +866,15 @@ public sealed class CollectionManager : MonoBehaviour
                 CollectionCategory.Bow,
                 save.selectedBow
             );
+
+        // Une ancienne sauvegarde peut encore avoir l'arbalète d'id 2 équipée.
+        // Elle revient uniquement à l'arbalète de base si son nouveau rang
+        // Mythique n'est pas atteint; la possession reste intacte.
+        CollectionItemData selectedBow = GetItem(
+            CollectionCategory.Bow, save.selectedBow);
+        if (selectedBow != null && selectedBow.RequiresCurrentRank &&
+            !MeetsRankRequirement(CollectionCategory.Bow, selectedBow.Id))
+            save.selectedBow = 0;
 
         save.selectedArrow =
             ClampSelected(
@@ -1392,12 +1414,14 @@ public sealed class CollectionManager : MonoBehaviour
                 ),
                 new CollectionItemData(
                     2,
-                    "ARBALÈTE DE GIVRE",
+                    "ARBALÈTE DU PHÉNIX",
                     CollectionCategory.Bow,
-                    CollectionRarity.Epic,
+                    CollectionRarity.Mythic,
                     750,
-                    25,
-                    "Textures/Collection/Crossbows/crossbow_frost"
+                    80,
+                    "Textures/Collection/Crossbows/crossbow_frost",
+                    gameplayHorizontalOffsetPixels: 20f,
+                    requiresCurrentRank: true
                 ),
                 new CollectionItemData(
                     3,

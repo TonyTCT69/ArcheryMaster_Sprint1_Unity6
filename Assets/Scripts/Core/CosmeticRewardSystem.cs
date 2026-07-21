@@ -387,7 +387,7 @@ public static class CosmeticRewardSystem
             {
                 "ARBALÈTE DU CHASSEUR",
                 "ARBALÈTE ROYALE",
-                "ARBALÈTE DE GIVRE",
+                "ARBALÈTE DU PHÉNIX",
                 "ARBALÈTE DU DRAGON"
             },
             new[]
@@ -445,6 +445,9 @@ public static class CosmeticRewardSystem
 
         if (reward.Index == 1)
             return CollectionRarity.Rare;
+
+        if (reward.Type == CosmeticRewardType.Bow && reward.Index == 2)
+            return CollectionRarity.Mythic;
 
         if (reward.Index == 2 ||
             (
