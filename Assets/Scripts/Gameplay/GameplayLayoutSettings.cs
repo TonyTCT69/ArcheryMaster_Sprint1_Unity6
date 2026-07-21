@@ -5,6 +5,7 @@ using UnityEngine;
 public sealed class GameplayLayoutSettings
 {
     public const float RequiredCharacterScaleMultiplier = 1.5f;
+    public const float RequiredCrossbowScaleMultiplier = 1.3f;
 
     [SerializeField]
     private float shooterScaleMultiplier = RequiredCharacterScaleMultiplier;
@@ -18,8 +19,8 @@ public sealed class GameplayLayoutSettings
     [SerializeField, Min(0f)]
     private float victimScreenMargin = 0.72f;
 
-    [SerializeField, Min(0f)]
-    private float targetVerticalGap = 0.002f;
+    [SerializeField]
+    private float targetVerticalGap = -0.4124f;
 
     [SerializeField]
     private Vector2[] weaponOffsets =
@@ -106,6 +107,11 @@ public sealed class GameplayLayoutSettings
     public Vector3 GetVictimScale(Vector3 referenceScale)
     {
         return referenceScale * victimScaleMultiplier;
+    }
+
+    public Vector3 GetCrossbowScale(Vector3 referenceScale)
+    {
+        return referenceScale * RequiredCrossbowScaleMultiplier;
     }
 
     public static Vector2 GetSafeWorldHorizontalRange(Camera camera, Rect safeArea)

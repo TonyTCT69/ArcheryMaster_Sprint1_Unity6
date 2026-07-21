@@ -279,6 +279,7 @@ public sealed class GameController : MonoBehaviour
     private Camera cam;
     private Transform world;
     private Transform bowPivot;
+    private Vector3 bowReferenceLocalScale;
     private Transform arrowSpawn;
     private Transform arrowContainer;
     private Transform targetRoot;
@@ -1661,6 +1662,9 @@ public sealed class GameController : MonoBehaviour
 
         bowPivot = new GameObject("BowPivot").transform;
         bowPivot.SetParent(player);
+        bowReferenceLocalScale = bowPivot.localScale;
+        bowPivot.localScale =
+            gameplayLayout.GetCrossbowScale(bowReferenceLocalScale);
         // Correctif 14 : l'arbalète garde exactement la même taille.
         // Position adaptée à la silhouette du personnage actif.
         Vector2 weaponOffset =
@@ -1955,7 +1959,8 @@ public sealed class GameController : MonoBehaviour
                 // Correctif 24 : rétablissement de la pose de visée du personnage.
                 // Le zoom reste définitivement désactivé par le Correctif 23.
                 poseIndex = 1;
-                bowPivot.localScale = Vector3.one;
+                bowPivot.localScale =
+                    gameplayLayout.GetCrossbowScale(bowReferenceLocalScale);
             }
             else
             {
@@ -1972,7 +1977,8 @@ public sealed class GameController : MonoBehaviour
                     ? 2
                     : 0;
 
-                bowPivot.localScale = Vector3.one;
+                bowPivot.localScale =
+                    gameplayLayout.GetCrossbowScale(bowReferenceLocalScale);
             }
 
             ApplyBowReleaseFeel();
