@@ -1,3 +1,4 @@
+using System;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -6,41 +7,47 @@ public sealed class PhoenixCrossbowTests
 {
     private GameObject gameManagerObject;
     private GameObject collectionManagerObject;
-    private GameManager gameManager;
-    private CollectionManager collectionManager;
+    private Component gameManager;
+    private Component collectionManager;
+    private Type categoryType;
+    private object bowCategory;
 
     [SetUp]
     public void SetUp()
     {
-        ResetSingleton(typeof(GameManager));
-        ResetSingleton(typeof(CollectionManager));
+        Type gameManagerType = RequireType("GameManager");
+        Type collectionManagerType = RequireType("CollectionManager");
+        ResetSingleton(gameManagerType);
+        ResetSingleton(collectionManagerType);
 
+        categoryType = RequireType("CollectionCategory");
+        bowCategory = Enum.Parse(categoryType, "Bow");
         gameManagerObject = new GameObject("GameManager_Test");
-        gameManager = gameManagerObject.AddComponent<GameManager>();
+        gameManager = gameManagerObject.AddComponent(gameManagerType);
         collectionManagerObject = new GameObject("CollectionManager_Test");
-        collectionManager = collectionManagerObject.AddComponent<CollectionManager>();
+        collectionManager = collectionManagerObject.AddComponent(collectionManagerType);
     }
 
     [TearDown]
     public void TearDown()
     {
-        Object.DestroyImmediate(collectionManagerObject);
-        Object.DestroyImmediate(gameManagerObject);
-        ResetSingleton(typeof(CollectionManager));
-        ResetSingleton(typeof(GameManager));
+        UnityEngine.Object.DestroyImmediate(collectionManagerObject);
+        UnityEngine.Object.DestroyImmediate(gameManagerObject);
+        ResetSingleton(RequireType("CollectionManager"));
+        ResetSingleton(RequireType("GameManager"));
     }
 
     [Test]
     public void ExistingCrossbowId_HasPhoenixMythicDataAndTwentyPixelOffset()
     {
-        CollectionItemData item = collectionManager.GetItem(CollectionCategory.Bow, 2);
+        object item = GetItem(2);
 
-        Assert.That(item.Id, Is.EqualTo(2));
-        Assert.That(item.Name, Is.EqualTo("ARBALÈTE DU PHÉNIX"));
-        Assert.That(item.Rarity, Is.EqualTo(CollectionRarity.Mythic));
-        Assert.That(item.RequiredRank, Is.EqualTo(80));
-        Assert.That(item.GameplayHorizontalOffsetPixels, Is.EqualTo(20f));
-        Assert.That(item.RequiresCurrentRank, Is.True);
+        Assert.AreEqual(2, Field(item, "Id"));
+        Assert.AreEqual("ARBALÈTE DU PHÉNIX", Field(item, "Name"));
+        Assert.AreEqual("Mythic", Field(item, "Rarity").ToString());
+        Assert.AreEqual(80, Property(item, "RequiredRank"));
+        Assert.AreEqual(20f, Field(item, "GameplayHorizontalOffsetPixels"));
+        Assert.AreEqual(true, Field(item, "RequiresCurrentRank"));
     }
 
     [TestCase(79, false)]
@@ -48,28 +55,28 @@ public sealed class PhoenixCrossbowTests
     [TestCase(100, true)]
     public void PhoenixAvailability_FollowsMythicRank(int rank, bool expected)
     {
-        SetSave(rank, selectedBow: 0, unlockedBowsMask: 1);
+        SetSave(rank, 0, 1);
 
-        Assert.That(collectionManager.IsUnlocked(CollectionCategory.Bow, 2), Is.EqualTo(expected));
+        Assert.AreEqual(expected, InvokeCollection("IsUnlocked", bowCategory, 2));
     }
 
     [Test]
     public void DirectEquip_IsRejectedBelowRankEighty()
     {
-        SetSave(79, selectedBow: 0, unlockedBowsMask: 1 | (1 << 2));
+        object save = SetSave(79, 0, 1 | (1 << 2));
 
-        Assert.That(collectionManager.Equip(CollectionCategory.Bow, 2), Is.False);
-        Assert.That(gameManager.Save.selectedBow, Is.EqualTo(0));
+        Assert.AreEqual(false, InvokeCollection("Equip", bowCategory, 2));
+        Assert.AreEqual(0, Field(save, "selectedBow"));
     }
 
     [Test]
     public void LegacyEquippedPhoenix_BelowRankFallsBackWithoutRemovingOwnership()
     {
-        SetSave(79, selectedBow: 2, unlockedBowsMask: 1 | (1 << 2));
+        object save = SetSave(79, 2, 1 | (1 << 2));
         InvokePrivate(collectionManager, "EnsureDefaultItems");
 
-        Assert.That(gameManager.Save.selectedBow, Is.EqualTo(0));
-        Assert.That(gameManager.Save.unlockedBowsMask & (1 << 2), Is.Not.Zero);
+        Assert.AreEqual(0, Field(save, "selectedBow"));
+        Assert.AreNotEqual(0, (int)Field(save, "unlockedBowsMask") & (1 << 2));
     }
 
     [Test]
@@ -81,32 +88,68 @@ public sealed class PhoenixCrossbowTests
         camera.orthographicSize = 5f;
         camera.targetTexture = new RenderTexture(1000, 500, 0);
 
-        Assert.That(GameController.GetHorizontalWorldOffset(camera, 20f), Is.EqualTo(0.4f).Within(0.0001f));
+        MethodInfo conversion = RequireType("GameController").GetMethod(
+            "GetHorizontalWorldOffset", BindingFlags.Public | BindingFlags.Static);
+        float result = (float)conversion.Invoke(null, new object[] { camera, 20f });
+        Assert.AreEqual(0.4f, result, 0.0001f);
 
-        Object.DestroyImmediate(camera.targetTexture);
-        Object.DestroyImmediate(cameraObject);
+        UnityEngine.Object.DestroyImmediate(camera.targetTexture);
+        UnityEngine.Object.DestroyImmediate(cameraObject);
     }
 
-    private void SetSave(int rank, int selectedBow, int unlockedBowsMask)
+    private object GetItem(int id)
     {
-        SaveData save = new SaveData
-        {
-            playerRank = rank,
-            selectedBow = selectedBow,
-            unlockedBowsMask = unlockedBowsMask
-        };
-        gameManager.ReplaceSharedSave(save, false);
-        collectionManager.ReloadSave();
+        return InvokeCollection("GetItem", bowCategory, id);
+    }
+
+    private object SetSave(int rank, int selectedBow, int unlockedBowsMask)
+    {
+        object save = Activator.CreateInstance(RequireType("SaveData"));
+        SetField(save, "playerRank", rank);
+        SetField(save, "selectedBow", selectedBow);
+        SetField(save, "unlockedBowsMask", unlockedBowsMask);
+        gameManager.GetType().GetMethod("ReplaceSharedSave").Invoke(
+            gameManager, new[] { save, (object)false });
+        collectionManager.GetType().GetMethod("ReloadSave").Invoke(collectionManager, null);
+        return save;
+    }
+
+    private object InvokeCollection(string method, params object[] arguments)
+    {
+        return collectionManager.GetType().GetMethod(method).Invoke(collectionManager, arguments);
     }
 
     private static void InvokePrivate(object target, string methodName)
     {
-        target.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(target, null);
+        target.GetType().GetMethod(
+            methodName, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(target, null);
     }
 
-    private static void ResetSingleton(System.Type type)
+    private static object Field(object target, string name)
+    {
+        return target.GetType().GetField(name).GetValue(target);
+    }
+
+    private static object Property(object target, string name)
+    {
+        return target.GetType().GetProperty(name).GetValue(target, null);
+    }
+
+    private static void SetField(object target, string name, object value)
+    {
+        target.GetType().GetField(name).SetValue(target, value);
+    }
+
+    private static void ResetSingleton(Type type)
     {
         PropertyInfo property = type.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static);
         property.GetSetMethod(true).Invoke(null, new object[] { null });
+    }
+
+    private static Type RequireType(string name)
+    {
+        Type result = Type.GetType(name + ", Assembly-CSharp");
+        Assert.IsNotNull(result, "Missing runtime type: " + name);
+        return result;
     }
 }

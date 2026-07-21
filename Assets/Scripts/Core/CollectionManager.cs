@@ -151,6 +151,23 @@ public sealed class CollectionItemData
         int coinCost,
         int requiredLevel,
         string resourcePath,
+        TargetType targetType,
+        int experienceBonusPerCompletedLevel)
+        : this(
+            id, name, category, rarity, coinCost, requiredLevel,
+            resourcePath, targetType, experienceBonusPerCompletedLevel,
+            null, 0, null, 0f, false)
+    {
+    }
+
+    public CollectionItemData(
+        int id,
+        string name,
+        CollectionCategory category,
+        CollectionRarity rarity,
+        int coinCost,
+        int requiredLevel,
+        string resourcePath,
         TargetType targetType = TargetType.Fruit,
         int experienceBonusPerCompletedLevel = 0,
         string portraitResourcePath = null,
