@@ -13,19 +13,42 @@ public sealed class GameplayLayoutSettings
     private float victimScaleMultiplier = RequiredCharacterScaleMultiplier;
 
     [SerializeField, Min(0f)]
-    private float shooterScreenMargin = 0.42f;
+    private float shooterScreenMargin = 0.72f;
 
     [SerializeField, Min(0f)]
-    private float victimScreenMargin = 0.42f;
+    private float victimScreenMargin = 0.72f;
 
     [SerializeField, Min(0f)]
     private float targetVerticalGap = 0.002f;
+
+    [SerializeField]
+    private Vector2[] weaponOffsets =
+    {
+        new Vector2(1.05f, 1.02f), // Rowan
+        new Vector2(0.93f, 1.05f), // Evora
+        new Vector2(0.93f, 1.03f), // Heline
+        new Vector2(0.93f, 1.02f), // Kaelys
+        new Vector2(0.93f, 1.05f), // Gavron
+        new Vector2(0.93f, 1.04f)  // Anthor
+    };
+
+    [SerializeField]
+    private Vector2 firePointOffset = new Vector2(0.62f, 0.08f);
 
     public float ShooterScaleMultiplier => shooterScaleMultiplier;
     public float VictimScaleMultiplier => victimScaleMultiplier;
     public float ShooterScreenMargin => shooterScreenMargin;
     public float VictimScreenMargin => victimScreenMargin;
     public float TargetVerticalGap => targetVerticalGap;
+    public Vector2 FirePointOffset => firePointOffset;
+
+    public Vector2 GetWeaponOffset(int characterId)
+    {
+        if (weaponOffsets == null || weaponOffsets.Length == 0)
+            return Vector2.zero;
+
+        return weaponOffsets[Mathf.Clamp(characterId, 0, weaponOffsets.Length - 1)];
+    }
 
     public Vector3 GetShooterScale(Vector3 referenceScale)
     {

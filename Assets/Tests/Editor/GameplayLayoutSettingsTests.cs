@@ -54,13 +54,38 @@ public sealed class GameplayLayoutSettingsTests
     {
         Bounds shooter = new Bounds(Vector3.zero, new Vector3(2f, 3f, 0f));
         Bounds victim = new Bounds(Vector3.zero, new Vector3(1.5f, 3f, 0f));
-        float shooterX = InvokeStaticFloat("PlaceLeft", -8f, 0.42f, shooter);
-        float victimX = InvokeStaticFloat("PlaceRight", 8f, 0.42f, victim);
+        float shooterX = InvokeStaticFloat("PlaceLeft", -8f, 0.72f, shooter);
+        float victimX = InvokeStaticFloat("PlaceRight", 8f, 0.72f, victim);
 
-        Assert.That(shooterX - shooter.extents.x, Is.EqualTo(-7.58f).Within(Tolerance));
-        Assert.That(victimX + victim.extents.x, Is.EqualTo(7.58f).Within(Tolerance));
+        Assert.That(shooterX - shooter.extents.x, Is.EqualTo(-7.28f).Within(Tolerance));
+        Assert.That(victimX + victim.extents.x, Is.EqualTo(7.28f).Within(Tolerance));
         Assert.Less(shooterX, victimX);
         Assert.Greater(victimX - shooterX, 6.40f);
+    }
+
+    [Test]
+    public void EveryCharacterHasADataDrivenWeaponOffset()
+    {
+        Vector2[] expected =
+        {
+            new Vector2(1.05f, 1.02f), new Vector2(0.93f, 1.05f),
+            new Vector2(0.93f, 1.03f), new Vector2(0.93f, 1.02f),
+            new Vector2(0.93f, 1.05f), new Vector2(0.93f, 1.04f)
+        };
+        MethodInfo method = settingsType.GetMethod("GetWeaponOffset");
+
+        for (int characterId = 0; characterId < expected.Length; characterId++)
+        {
+            Vector2 actual = (Vector2)method.Invoke(settings, new object[] { characterId });
+            Assert.That(actual, Is.EqualTo(expected[characterId]));
+        }
+    }
+
+    [Test]
+    public void FirePointIsAlignedWithCrossbowRail()
+    {
+        PropertyInfo property = settingsType.GetProperty("FirePointOffset");
+        Assert.That((Vector2)property.GetValue(settings), Is.EqualTo(new Vector2(0.62f, 0.08f)));
     }
 
     [Test]
@@ -98,11 +123,11 @@ public sealed class GameplayLayoutSettingsTests
 
             Bounds shooter = new Bounds(Vector3.zero, new Vector3(2f, 3f, 0f));
             Bounds victim = new Bounds(Vector3.zero, new Vector3(1.5f, 3f, 0f));
-            float shooterX = InvokeStaticFloat("PlaceLeft", range.x, 0.42f, shooter);
-            float victimX = InvokeStaticFloat("PlaceRight", range.y, 0.42f, victim);
+            float shooterX = InvokeStaticFloat("PlaceLeft", range.x, 0.72f, shooter);
+            float victimX = InvokeStaticFloat("PlaceRight", range.y, 0.72f, victim);
 
-            Assert.That(shooterX - shooter.extents.x, Is.GreaterThanOrEqualTo(range.x + 0.42f - Tolerance));
-            Assert.That(victimX + victim.extents.x, Is.LessThanOrEqualTo(range.y - 0.42f + Tolerance));
+            Assert.That(shooterX - shooter.extents.x, Is.GreaterThanOrEqualTo(range.x + 0.72f - Tolerance));
+            Assert.That(victimX + victim.extents.x, Is.LessThanOrEqualTo(range.y - 0.72f + Tolerance));
             Assert.Greater(victimX - shooterX, 6.40f);
         }
         finally

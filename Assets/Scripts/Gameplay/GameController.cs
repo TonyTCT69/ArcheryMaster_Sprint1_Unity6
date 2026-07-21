@@ -1663,12 +1663,10 @@ public sealed class GameController : MonoBehaviour
         bowPivot.SetParent(player);
         // Correctif 14 : l'arbalète garde exactement la même taille.
         // Position adaptée à la silhouette du personnage actif.
-        Vector3 referenceWeaponOffset = currentArcherSkin == 0
-            ? new Vector3(0.70f,0.54f,0f)   // Rowan
-            : new Vector3(0.62f,0.58f,0f);  // Catalogue alternatif
+        Vector2 weaponOffset =
+            gameplayLayout.GetWeaponOffset(activeCharacterId);
         bowRestLocalPosition =
-            referenceWeaponOffset *
-            gameplayLayout.ShooterScaleMultiplier;
+            new Vector3(weaponOffset.x, weaponOffset.y, 0f);
         bowPivot.localPosition = bowRestLocalPosition;
 
         CreateSprite("Bow", bowSprite, bowPivot, Vector3.zero, Vector3.one, 8);
@@ -1679,7 +1677,9 @@ public sealed class GameController : MonoBehaviour
         // de l'arbalète au lieu de flotter trop loin devant.
         // Correctif 23 : le carreau est encore légèrement déplacé vers
         // la gauche afin d'être mieux engagé dans le rail de l'arbalète.
-        arrowSpawn.localPosition = new Vector3(0.62f,0.02f,0f);
+        Vector2 firePointOffset = gameplayLayout.FirePointOffset;
+        arrowSpawn.localPosition =
+            new Vector3(firePointOffset.x, firePointOffset.y, 0f);
 
         arrowContainer = new GameObject("ArrowContainer").transform;
         arrowContainer.SetParent(world);
@@ -1786,16 +1786,14 @@ public sealed class GameController : MonoBehaviour
             ).transform;
 
         victimVisualHeadAnchor.SetParent(
-            victim,
+            victimVisual,
             false
         );
 
         victimVisualHeadAnchor.localPosition =
             new Vector3(
-                0.01f,
-                victimVisual.localPosition.y +
-                VictimHeadAnchorY *
-                CharacterVisualScaleFactor,
+                victimRenderer.sprite.bounds.center.x,
+                victimRenderer.sprite.bounds.max.y,
                 0f
             );
 
