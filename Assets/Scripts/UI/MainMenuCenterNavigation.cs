@@ -10,6 +10,7 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
     private MainMenuView view;
     private RectTransform columnRect;
     private Texture2D buttonTexture;
+    private Texture2D playButtonTexture;
     private Vector2 lastScreenSize;
 
     public void Initialize(
@@ -26,6 +27,9 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
 
         buttonTexture = Resources.Load<Texture2D>(
             "Textures/UI/Theme/button_iron_gold"
+        );
+        playButtonTexture = Resources.Load<Texture2D>(
+            "Textures/UI/Theme/button_play_logo_frame"
         );
 
         CreateColumn();
@@ -70,7 +74,9 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         go.transform.SetParent(columnRect, false);
 
         RawImage background = go.AddComponent<RawImage>();
-        background.texture = buttonTexture;
+        background.texture = name == "PlayButton"
+            ? playButtonTexture
+            : buttonTexture;
         background.color = Color.white;
         background.raycastTarget = true;
 
