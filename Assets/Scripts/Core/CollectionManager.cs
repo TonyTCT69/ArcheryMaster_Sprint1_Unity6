@@ -1065,7 +1065,7 @@ public sealed class CollectionManager : MonoBehaviour
         RefreshTargetUnlocks();
 
         TargetSelectionMode mode = GetTargetSelectionMode();
-        List<int> candidates = new List<int>();
+        List<CollectionItemData> candidates = new List<CollectionItemData>();
 
         IReadOnlyList<CollectionItemData> targets =
             GetItems(CollectionCategory.Target);
@@ -1082,8 +1082,8 @@ public sealed class CollectionManager : MonoBehaviour
                 (mode == TargetSelectionMode.Fruits && type == TargetType.Fruit) ||
                 (mode == TargetSelectionMode.Vegetables && type == TargetType.Vegetable);
 
-            if (accepted)
-                candidates.Add(target.Id);
+            if (accepted && target.Rarity != CollectionRarity.Ancestral)
+                candidates.Add(target);
         }
 
         // Sécurité : si aucun légume n'est encore débloqué, on utilise les
@@ -1094,9 +1094,10 @@ public sealed class CollectionManager : MonoBehaviour
             {
                 CollectionItemData target = targets[index];
                 if (target.TargetType == TargetType.Fruit &&
+                    target.Rarity != CollectionRarity.Ancestral &&
                     IsUnlocked(CollectionCategory.Target, target.Id) &&
                     HasValidTargetResource(target))
-                    candidates.Add(target.Id);
+                    candidates.Add(target);
             }
 
             Debug.LogWarning(
@@ -1108,13 +1109,39 @@ public sealed class CollectionManager : MonoBehaviour
             return 0;
 
         if (candidates.Count == 1)
-            return candidates[0];
+            return candidates[0].Id;
 
-        int selected = candidates[UnityEngine.Random.Range(0, candidates.Count)];
-        if (selected == previousTargetId)
+        HashSet<CollectionRarity> availableRarities =
+            new HashSet<CollectionRarity>();
+        for (int index = 0; index < candidates.Count; index++)
+            availableRarities.Add(candidates[index].Rarity);
+
+        // Les raretes absentes de la categorie active sont retirees pour ce
+        // cycle. Le tirage sur leur total restant renormalise naturellement
+        // les proportions sans modifier la table officielle 60/25/10/4/1.
+        List<RaritySpawnWeight> availableWeights =
+            TargetRaritySelector.GetAvailableWeights(availableRarities);
+        int rarityRoll = UnityEngine.Random.Range(
+            0,
+            TargetRaritySelector.GetTotalWeight(availableWeights));
+        CollectionRarity selectedRarity =
+            TargetRaritySelector.RollAvailable(availableWeights, rarityRoll);
+
+        List<int> rarityCandidates = new List<int>();
+        for (int index = 0; index < candidates.Count; index++)
         {
-            int previousIndex = candidates.IndexOf(selected);
-            selected = candidates[(previousIndex + UnityEngine.Random.Range(1, candidates.Count)) % candidates.Count];
+            if (candidates[index].Rarity == selectedRarity)
+                rarityCandidates.Add(candidates[index].Id);
+        }
+
+        int selected = rarityCandidates[
+            UnityEngine.Random.Range(0, rarityCandidates.Count)];
+        if (selected == previousTargetId && rarityCandidates.Count > 1)
+        {
+            int previousIndex = rarityCandidates.IndexOf(selected);
+            selected = rarityCandidates[
+                (previousIndex + UnityEngine.Random.Range(1, rarityCandidates.Count)) %
+                rarityCandidates.Count];
         }
 
         #if UNITY_EDITOR

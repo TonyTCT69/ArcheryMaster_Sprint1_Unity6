@@ -312,6 +312,7 @@ public sealed class GameController : MonoBehaviour
     private int currentArcherSkin;
     private Sprite[] victimFrames;
     private Sprite[] fruitSprites;
+    private Sprite healingPotionSprite;
     private Sprite bowSprite;
     private Sprite[] bowSprites;
     private Sprite arrowSprite;
@@ -365,13 +366,17 @@ public sealed class GameController : MonoBehaviour
     private GameFlowState state = GameFlowState.Playing;
 
     private int score;
-    private const int MaxLives = 3;
+    private const int MaxLives = ProgressionManager.MaximumLives;
     private int lives = MaxLives;
     private int level = 1;
     private int combo;
     private int bestComboThisRun;
     private int lastProcessedLifeRecoveryCombo;
     private int currentFruit;
+    [SerializeField, Range(0f, 1f)]
+    private float healingPotionSpawnChance = HealingPotionRules.DefaultSpawnChance;
+    private bool currentTargetIsHealingPotion;
+    private bool previousSpawnWasHealingPotion;
 
     private bool heartRestoredAtCheckpoint;
     private int roundCoins;
@@ -1238,6 +1243,9 @@ public sealed class GameController : MonoBehaviour
             LoadSprite("Gameplay/Fruits/fruit_29_papaya",288f),
             LoadSprite("Gameplay/Fruits/fruit_30_guava",288f)
         };
+
+        healingPotionSprite =
+            LoadSprite("Gameplay/Special/healing_potion",288f);
 
         bowSprites = new[]
         {
@@ -2112,8 +2120,27 @@ public sealed class GameController : MonoBehaviour
             0f
         );
 
-        currentFruit = GetRandomUnlockedFruit();
-        fruitRenderer.sprite = fruitSprites[currentFruit];
+        bool spawnHealingPotion =
+            healingPotionSprite != null &&
+            HealingPotionRules.CanSpawn(
+                lives,
+                MaxLives,
+                previousSpawnWasHealingPotion,
+                currentTargetIsHealingPotion) &&
+            Random.value < healingPotionSpawnChance;
+
+        currentTargetIsHealingPotion = spawnHealingPotion;
+        previousSpawnWasHealingPotion = spawnHealingPotion;
+
+        if (spawnHealingPotion)
+        {
+            fruitRenderer.sprite = healingPotionSprite;
+        }
+        else
+        {
+            currentFruit = GetRandomUnlockedFruit();
+            fruitRenderer.sprite = fruitSprites[currentFruit];
+        }
         RefreshFruitCollider();
         fruit.gameObject.SetActive(true);
         victimRenderer.sprite = victimFrames[0];
@@ -3003,6 +3030,31 @@ public sealed class GameController : MonoBehaviour
         if (state != GameFlowState.Playing || canShoot)
             return;
 
+        if (currentTargetIsHealingPotion)
+        {
+            int restoredLives =
+                HealingPotionRules.RestoreOneLife(lives, MaxLives);
+            bool healed = restoredLives > lives;
+            lives = restoredLives;
+            displayedLives = lives;
+            currentTargetIsHealingPotion = false;
+            fruit.gameObject.SetActive(false);
+            ClearResolvedArrows();
+
+            if (healed)
+            {
+                ShowNotification(
+                    SpecialTargetLocalization.LifeRestoredFr.ToUpperInvariant(),
+                    new Color(1f,0.30f,0.48f));
+                AudioManager.Instance.PlayHit();
+                AudioManager.Instance.Vibrate();
+                SpawnFlash(impactPoint);
+            }
+
+            StartCoroutine(NextSpecialTargetRound());
+            return;
+        }
+
         bool perfect = normalizedDistance <= 0.30f;
 
         save.totalHits++;
@@ -3144,6 +3196,15 @@ public sealed class GameController : MonoBehaviour
         if (state != GameFlowState.Playing || canShoot)
             return;
 
+        if (currentTargetIsHealingPotion)
+        {
+            currentTargetIsHealingPotion = false;
+            fruit.gameObject.SetActive(false);
+            ClearResolvedArrows();
+            StartCoroutine(NextSpecialTargetRound());
+            return;
+        }
+
         victimHitCount++;
         save.totalMisses++;
         combo = 0;
@@ -3194,6 +3255,17 @@ public sealed class GameController : MonoBehaviour
     {
         if (state != GameFlowState.Playing || canShoot)
             return;
+
+        // La fiole est un bonus facultatif : la manquer ne retire aucune vie,
+        // ne casse pas le combo et n'alimente aucune statistique de cible.
+        if (currentTargetIsHealingPotion)
+        {
+            currentTargetIsHealingPotion = false;
+            fruit.gameObject.SetActive(false);
+            ClearResolvedArrows();
+            StartCoroutine(NextSpecialTargetRound());
+            return;
+        }
 
         save.totalMisses++;
 
@@ -4158,6 +4230,13 @@ public sealed class GameController : MonoBehaviour
         StartRound();
     }
 
+    private IEnumerator NextSpecialTargetRound()
+    {
+        yield return new WaitForSeconds(0.55f);
+        if (state != GameFlowState.GameOver)
+            StartRound();
+    }
+
     private IEnumerator RetryRound()
     {
         yield return new WaitForSeconds(0.85f);
@@ -4369,6 +4448,8 @@ public sealed class GameController : MonoBehaviour
         level = 1;
         combo = 0;
         lastProcessedLifeRecoveryCombo = 0;
+        currentTargetIsHealingPotion = false;
+        previousSpawnWasHealingPotion = false;
         bestComboThisRun = 0;
         earnedXpThisRun = 0;
         completedLevelExperienceRewardTracker.Reset();
