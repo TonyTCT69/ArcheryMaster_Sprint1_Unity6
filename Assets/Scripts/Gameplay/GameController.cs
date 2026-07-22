@@ -443,7 +443,28 @@ public sealed class GameController : MonoBehaviour
     private Vector3 bowRestLocalPosition;
     private Vector3 crossbowReferenceLocalPosition;
     private Quaternion crossbowReferenceLocalRotation;
+    private Vector3 crossbowReferenceLocalScale;
     private bool crossbowPositionInitialized;
+    private bool runTransformReferencesCaptured;
+    private Vector3 worldReferencePosition;
+    private Quaternion worldReferenceRotation;
+    private Vector3 worldReferenceScale;
+    private Vector3 playerReferencePosition;
+    private Quaternion playerReferenceRotation;
+    private Vector3 playerReferenceScale;
+    private Vector3 archerReferenceLocalPosition;
+    private Quaternion archerReferenceLocalRotation;
+    private Vector3 archerReferenceLocalScale;
+    private Vector3 arrowSpawnReferenceLocalPosition;
+    private Quaternion arrowSpawnReferenceLocalRotation;
+    private Vector3 arrowSpawnReferenceLocalScale;
+    private Vector3 targetReferencePosition;
+    private Quaternion targetReferenceRotation;
+    private Vector3 targetReferenceScale;
+    private Vector3 victimReferenceLocalPosition;
+    private Quaternion victimReferenceLocalRotation;
+    private Vector3 victimReferenceLocalScale;
+    private float targetBaseYReference;
     private float bowReleaseStartedAt = -10f;
     private float bowReleaseDuration = 0.42f;
     private float bowReleaseStrength;
@@ -613,6 +634,7 @@ public sealed class GameController : MonoBehaviour
         CreateScene();
         SetupAmbientMusic();
         StartRound();
+        CaptureRunTransformReferences();
 
         if (UIManager.Instance != null)
             UIManager.Instance.ResetToHUD();
@@ -4622,9 +4644,93 @@ public sealed class GameController : MonoBehaviour
         heartBreakUntil = 0f;
         victimReactionUntil = 0f;
         victimHitCount = 0;
-        crossbowPositionInitialized = false;
+
+        RestoreRunTransformReferences();
+
+        if (HUDController.Instance != null)
+            HUDController.Instance.RestoreGameplayTransformReferences();
 
         StartRound();
+    }
+
+    private void CaptureRunTransformReferences()
+    {
+        if (world == null || playerRoot == null || archerRenderer == null ||
+            bowPivot == null || arrowSpawn == null || targetRoot == null ||
+            victim == null)
+        {
+            return;
+        }
+
+        worldReferencePosition = world.position;
+        worldReferenceRotation = world.rotation;
+        worldReferenceScale = world.localScale;
+
+        playerReferencePosition = playerRoot.position;
+        playerReferenceRotation = playerRoot.rotation;
+        playerReferenceScale = playerRoot.localScale;
+
+        archerReferenceLocalPosition = archerRenderer.transform.localPosition;
+        archerReferenceLocalRotation = archerRenderer.transform.localRotation;
+        archerReferenceLocalScale = archerRenderer.transform.localScale;
+
+        crossbowReferenceLocalPosition = bowPivot.localPosition;
+        crossbowReferenceLocalRotation = bowPivot.localRotation;
+        crossbowReferenceLocalScale = bowPivot.localScale;
+
+        arrowSpawnReferenceLocalPosition = arrowSpawn.localPosition;
+        arrowSpawnReferenceLocalRotation = arrowSpawn.localRotation;
+        arrowSpawnReferenceLocalScale = arrowSpawn.localScale;
+
+        targetReferencePosition = targetRoot.position;
+        targetReferenceRotation = targetRoot.rotation;
+        targetReferenceScale = targetRoot.localScale;
+
+        victimReferenceLocalPosition = victim.localPosition;
+        victimReferenceLocalRotation = victim.localRotation;
+        victimReferenceLocalScale = victim.localScale;
+        targetBaseYReference = targetBaseY;
+
+        runTransformReferencesCaptured = true;
+    }
+
+    private void RestoreRunTransformReferences()
+    {
+        if (!runTransformReferencesCaptured)
+            return;
+
+        world.position = worldReferencePosition;
+        world.rotation = worldReferenceRotation;
+        world.localScale = worldReferenceScale;
+
+        playerRoot.position = playerReferencePosition;
+        playerRoot.rotation = playerReferenceRotation;
+        playerRoot.localScale = playerReferenceScale;
+
+        archerRenderer.transform.localPosition = archerReferenceLocalPosition;
+        archerRenderer.transform.localRotation = archerReferenceLocalRotation;
+        archerRenderer.transform.localScale = archerReferenceLocalScale;
+
+        bowPivot.localPosition = crossbowReferenceLocalPosition;
+        bowPivot.localRotation = crossbowReferenceLocalRotation;
+        bowPivot.localScale = crossbowReferenceLocalScale;
+        bowRestLocalPosition = crossbowReferenceLocalPosition;
+        crossbowPositionInitialized = true;
+        bowReleaseStartedAt = -10f;
+        bowReleaseStrength = 0f;
+
+        arrowSpawn.localPosition = arrowSpawnReferenceLocalPosition;
+        arrowSpawn.localRotation = arrowSpawnReferenceLocalRotation;
+        arrowSpawn.localScale = arrowSpawnReferenceLocalScale;
+
+        targetRoot.position = targetReferencePosition;
+        targetRoot.rotation = targetReferenceRotation;
+        targetRoot.localScale = targetReferenceScale;
+
+        victim.localPosition = victimReferenceLocalPosition;
+        victim.localRotation = victimReferenceLocalRotation;
+        victim.localScale = victimReferenceLocalScale;
+        targetBaseY = targetBaseYReference;
     }
 
     private void ReturnToMenu()

@@ -56,6 +56,10 @@ public sealed class HUDController : MonoBehaviour
     private RectTransform livesPanelRect;
     private RectTransform powerBarRect;
     private RectTransform pauseButtonRect;
+    private bool gameplayTransformReferencesCaptured;
+    private Vector2 pauseButtonReferenceAnchoredPosition;
+    private Quaternion pauseButtonReferenceLocalRotation;
+    private Vector3 pauseButtonReferenceLocalScale;
 
     private int previousScore = -1;
     private int previousLives = -1;
@@ -2551,6 +2555,14 @@ public sealed class HUDController : MonoBehaviour
                 38f
             );
 
+        pauseButtonReferenceAnchoredPosition =
+            pause.anchoredPosition;
+        pauseButtonReferenceLocalRotation =
+            pause.localRotation;
+        pauseButtonReferenceLocalScale =
+            Vector3.one;
+        gameplayTransformReferencesCaptured = true;
+
         feedback.sizeDelta =
             new Vector2(
                 940f,
@@ -2644,6 +2656,19 @@ public sealed class HUDController : MonoBehaviour
 
         lastScreenSize =
             Vector2.zero;
+    }
+
+    public void RestoreGameplayTransformReferences()
+    {
+        if (!gameplayTransformReferencesCaptured || pauseButtonRect == null)
+            return;
+
+        pauseButtonRect.anchoredPosition =
+            pauseButtonReferenceAnchoredPosition;
+        pauseButtonRect.localRotation =
+            pauseButtonReferenceLocalRotation;
+        pauseButtonRect.localScale =
+            pauseButtonReferenceLocalScale;
     }
 
     private void HandlePause()
