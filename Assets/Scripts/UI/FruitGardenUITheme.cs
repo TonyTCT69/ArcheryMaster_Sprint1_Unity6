@@ -96,6 +96,9 @@ public sealed class FruitGardenUITheme : MonoBehaviour
 
         if (button != null)
         {
+            if (IsArmoryItemOrTargetSubTab(image.gameObject.name))
+                return;
+
             // Keep invisible hit targets invisible when the approved artwork
             // already contains the complete button visual.
             if (image.color.a <= 0.02f)
@@ -140,6 +143,15 @@ public sealed class FruitGardenUITheme : MonoBehaviour
             outline.effectDistance = new Vector2(3f, -3f);
             outline.useGraphicAlpha = true;
         }
+    }
+
+    private static bool IsArmoryItemOrTargetSubTab(string objectName)
+    {
+        return objectName.StartsWith("character_") ||
+            objectName.StartsWith("item_") ||
+            objectName == "fruitssubtab" ||
+            objectName == "vegetablessubtab" ||
+            objectName == "mixedsubtab";
     }
 
     public static Sprite GetPanelSprite()
