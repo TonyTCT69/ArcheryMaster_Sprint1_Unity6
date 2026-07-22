@@ -383,7 +383,15 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
 
     private static string GetArrowEffectName(int id)
     {
-        switch (id) { case 1: return "FEU"; case 2: return "GLACE"; case 3: return "POISON"; default: return "ÉTINCELLE"; }
+        switch (id)
+        {
+            case 1: return "FLAMME RENAISSANTE";
+            case 2: return "PRÉCISION ROYALE";
+            case 3: return "INSTINCT DU CHASSEUR";
+            case 4: return "IMPACT DRACONIQUE";
+            case 5: return "BÉNÉDICTION DIVINE";
+            default: return "AUCUN BONUS";
+        }
     }
 
     private static GameObject CreateImage(string name, Transform parent, Sprite sprite, Color color)

@@ -354,7 +354,7 @@ public static class CosmeticRewardSystem
                     Mathf.Clamp(
                         reward.Index,
                         0,
-                        3
+                        5
                     );
                 break;
 
@@ -372,7 +372,7 @@ public static class CosmeticRewardSystem
                     Mathf.Clamp(
                         reward.Index,
                         0,
-                        3
+                        5
                     );
                 break;
         }
@@ -392,10 +392,12 @@ public static class CosmeticRewardSystem
             },
             new[]
             {
-                "CARREAU AZUR",
-                "CARREAU BRAISE",
-                "CARREAU DORÉ",
-                "CARREAU ÉMERAUDE"
+                "CARREAU DE BASE",
+                "CARREAU DU PHÉNIX",
+                "CARREAU ROYAL",
+                "CARREAU DE CHASSE",
+                "CARREAU ÉCAILLE DE DRAGON",
+                "CARREAU DIVIN"
             },
             new[]
             {
@@ -406,10 +408,12 @@ public static class CosmeticRewardSystem
             },
             new[]
             {
-                "ÉTINCELLE",
-                "GLACE",
-                "POISON",
-                "FEU"
+                "STANDARD",
+                "FLAMME RENAISSANTE",
+                "PRÉCISION ROYALE",
+                "INSTINCT DU CHASSEUR",
+                "IMPACT DRACONIQUE",
+                "BÉNÉDICTION DIVINE"
             }
         };
 
@@ -440,6 +444,14 @@ public static class CosmeticRewardSystem
     private static CollectionRarity GetCollectionRarity(
         PendingCosmeticReward reward)
     {
+        CollectionCategory category = GetCollectionCategory(reward.Type);
+        if (CollectionManager.Instance != null)
+        {
+            CollectionItemData item = CollectionManager.Instance.GetItem(category, reward.Index);
+            if (item != null)
+                return item.Rarity;
+        }
+
         if (reward.Index <= 0)
             return CollectionRarity.Common;
 
@@ -497,7 +509,7 @@ public static class CosmeticRewardSystem
                     Mathf.Clamp(
                         reward.Index,
                         0,
-                        3
+                        5
                     );
 
             case CosmeticRewardType.Character:
@@ -663,7 +675,7 @@ public static class CosmeticRewardSystem
 
             case CosmeticRewardType.Arrow:
                 data.unlockedArrowsMask |=
-                    1 << Mathf.Clamp(index,0,3);
+                    1 << Mathf.Clamp(index,0,5);
                 break;
 
             case CosmeticRewardType.Character:
@@ -673,7 +685,7 @@ public static class CosmeticRewardSystem
 
             case CosmeticRewardType.Effect:
                 data.unlockedEffectsMask |=
-                    1 << Mathf.Clamp(index,0,3);
+                    1 << Mathf.Clamp(index,0,5);
                 break;
         }
 

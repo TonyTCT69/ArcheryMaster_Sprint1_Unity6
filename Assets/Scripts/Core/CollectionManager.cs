@@ -277,6 +277,7 @@ public sealed class CollectionManager : MonoBehaviour
 
         save = sharedSave;
         save.SanitizeForV4();
+        RefreshArrowRankUnlocks();
 
         CollectionChanged?.Invoke();
     }
@@ -744,6 +745,11 @@ public sealed class CollectionManager : MonoBehaviour
                 item.ResourcePath
             );
 
+        // Emplacement temporaire pour arrow_4 et arrow_5 : aucun nouveau sprite
+        // n'est créé, et l'Armurerie reste fonctionnelle jusqu'à leur livraison.
+        if (texture == null && category == CollectionCategory.Arrow && id >= 4)
+            texture = Resources.Load<Texture2D>("Textures/Gameplay/Arrows/arrow_0");
+
         if (texture == null && category == CollectionCategory.Target)
         {
             Debug.LogWarning(
@@ -865,6 +871,8 @@ public sealed class CollectionManager : MonoBehaviour
             true
         );
 
+        RefreshArrowRankUnlocks();
+
         // Quatre fruits de départ pour que chaque mode possède
         // immédiatement une rotation jouable et lisible.
         for (int targetId = 0; targetId < 4; targetId++)
@@ -899,11 +907,9 @@ public sealed class CollectionManager : MonoBehaviour
                 save.selectedArrow
             );
 
-        save.selectedEffect =
-            ClampSelected(
-                CollectionCategory.Effect,
-                save.selectedEffect
-            );
+        // L'effet suit toujours le carreau équipé. Les IDs 0 à 3 sont conservés,
+        // ce qui préserve automatiquement les anciennes sélections.
+        save.selectedEffect = GetEffectIdForArrow(save.selectedArrow);
 
         save.selectedTarget =
             ClampSelected(
@@ -912,6 +918,22 @@ public sealed class CollectionManager : MonoBehaviour
             );
 
         SaveCurrentData();
+    }
+
+    private void RefreshArrowRankUnlocks()
+    {
+        // Les bits déjà acquis restent intacts. Les nouveaux carreaux deviennent
+        // disponibles dès que le rang partagé atteint le seuil de leur rareté.
+        IReadOnlyList<CollectionItemData> arrows = GetItems(CollectionCategory.Arrow);
+        for (int i = 0; i < arrows.Count; i++)
+        {
+            CollectionItemData arrow = arrows[i];
+            if (save.playerRank >= arrow.RequiredRank)
+            {
+                SetUnlocked(CollectionCategory.Arrow, arrow.Id, true);
+                SetUnlocked(CollectionCategory.Effect, GetEffectIdForArrow(arrow.Id), true);
+            }
+        }
     }
 
     private int ClampSelected(
@@ -1343,13 +1365,8 @@ public sealed class CollectionManager : MonoBehaviour
 
     public int GetEffectIdForArrow(int arrowId)
     {
-        switch (arrowId)
-        {
-            case 1: return 3; // Carreau Braise -> Feu
-            case 2: return 1; // Carreau Doré -> Glace
-            case 3: return 2; // Carreau Émeraude -> Poison
-            default: return 0; // Carreau de Base -> Étincelle
-        }
+        // Les IDs persistants des carreaux et de leurs effets sont identiques.
+        return Mathf.Clamp(arrowId, 0, 5);
     }
 
     private void BuildCatalog()
@@ -1463,34 +1480,58 @@ public sealed class CollectionManager : MonoBehaviour
                     CollectionRarity.Common,
                     0,
                     1,
-                    "Textures/Gameplay/Arrows/arrow_0"
+                    "Textures/Gameplay/Arrows/arrow_0",
+                    description: "Un carreau simple et fiable, sans effet particulier."
                 ),
                 new CollectionItemData(
                     1,
-                    "CARREAU BRAISE",
+                    "CARREAU DU PHÉNIX",
                     CollectionCategory.Arrow,
-                    CollectionRarity.Rare,
+                    CollectionRarity.Mythic,
                     250,
-                    10,
-                    "Textures/Gameplay/Arrows/arrow_1"
+                    80,
+                    "Textures/Gameplay/Arrows/arrow_1",
+                    description: "Un carreau mythique enveloppé des flammes renaissantes du phénix."
                 ),
                 new CollectionItemData(
                     2,
-                    "CARREAU DORÉ",
+                    "CARREAU ROYAL",
                     CollectionCategory.Arrow,
                     CollectionRarity.Epic,
                     500,
-                    25,
-                    "Textures/Gameplay/Arrows/arrow_2"
+                    40,
+                    "Textures/Gameplay/Arrows/arrow_2",
+                    description: "Un carreau noble dont chaque impact porte la marque de la couronne."
                 ),
                 new CollectionItemData(
                     3,
-                    "CARREAU ÉMERAUDE",
+                    "CARREAU DE CHASSE",
+                    CollectionCategory.Arrow,
+                    CollectionRarity.Rare,
+                    900,
+                    20,
+                    "Textures/Gameplay/Arrows/arrow_3",
+                    description: "Un carreau discret conçu pour les tireurs précis."
+                ),
+                new CollectionItemData(
+                    4,
+                    "CARREAU ÉCAILLE DE DRAGON",
                     CollectionCategory.Arrow,
                     CollectionRarity.Legendary,
-                    900,
-                    50,
-                    "Textures/Gameplay/Arrows/arrow_3"
+                    0,
+                    60,
+                    "Textures/Gameplay/Arrows/arrow_4",
+                    description: "Un projectile forgé dans une matière draconique légendaire."
+                ),
+                new CollectionItemData(
+                    5,
+                    "CARREAU DIVIN",
+                    CollectionCategory.Arrow,
+                    CollectionRarity.Ancestral,
+                    0,
+                    100,
+                    "Textures/Gameplay/Arrows/arrow_5",
+                    description: "Un carreau ancestral chargé d’une puissance céleste."
                 )
             };
 
@@ -1501,7 +1542,7 @@ public sealed class CollectionManager : MonoBehaviour
             {
                 new CollectionItemData(
                     0,
-                    "ÉTINCELLE",
+                    "STANDARD",
                     CollectionCategory.Effect,
                     CollectionRarity.Common,
                     0,
@@ -1510,30 +1551,40 @@ public sealed class CollectionManager : MonoBehaviour
                 ),
                 new CollectionItemData(
                     1,
-                    "GLACE",
+                    "FLAMME RENAISSANTE",
                     CollectionCategory.Effect,
-                    CollectionRarity.Rare,
+                    CollectionRarity.Mythic,
                     450,
                     25,
-                    "Textures/Gameplay/Effects/effect_ice"
+                    "Textures/Gameplay/Effects/effect_fire"
                 ),
                 new CollectionItemData(
                     2,
-                    "POISON",
+                    "PRÉCISION ROYALE",
                     CollectionCategory.Effect,
                     CollectionRarity.Epic,
                     700,
                     40,
-                    "Textures/Gameplay/Effects/effect_poison"
+                    "Textures/Gameplay/Effects/effect_spark"
                 ),
                 new CollectionItemData(
                     3,
-                    "FEU",
+                    "INSTINCT DU CHASSEUR",
                     CollectionCategory.Effect,
-                    CollectionRarity.Legendary,
+                    CollectionRarity.Rare,
                     1000,
                     60,
+                    "Textures/Gameplay/Effects/effect_poison"
+                ),
+                new CollectionItemData(
+                    4, "IMPACT DRACONIQUE", CollectionCategory.Effect,
+                    CollectionRarity.Legendary, 0, 60,
                     "Textures/Gameplay/Effects/effect_fire"
+                ),
+                new CollectionItemData(
+                    5, "BÉNÉDICTION DIVINE", CollectionCategory.Effect,
+                    CollectionRarity.Ancestral, 0, 100,
+                    "Textures/Gameplay/Effects/effect_spark"
                 )
             };
 

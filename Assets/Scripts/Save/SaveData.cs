@@ -239,9 +239,9 @@ public sealed class SaveData
             effectDataMigrationVersion = 2;
         }
 
-        unlockedEffectsMask &= 0x0F;
+        unlockedEffectsMask &= 0x3F;
         unlockedEffectsMask |= 1;
-        selectedEffect = UnityEngine.Mathf.Clamp(selectedEffect,0,3);
+        selectedEffect = UnityEngine.Mathf.Clamp(selectedEffect,0,5);
 
         // Miroir de compatibilité. Le jeu n'utilise plus ces champs.
         unlockedFruitsMask = unlockedEffectsMask;
@@ -255,11 +255,11 @@ public sealed class SaveData
         unlockedTargetsMask |= 0x0F;
 
         selectedBow = UnityEngine.Mathf.Clamp(selectedBow,0,3);
-        selectedArrow = UnityEngine.Mathf.Clamp(selectedArrow,0,3);
+        selectedArrow = UnityEngine.Mathf.Clamp(selectedArrow,0,5);
         selectedArcherSkin = UnityEngine.Mathf.Clamp(selectedArcherSkin,0,5);
         rowanEvolutionLevel = UnityEngine.Mathf.Clamp(rowanEvolutionLevel,1,5);
         lyraEvolutionLevel = UnityEngine.Mathf.Clamp(lyraEvolutionLevel,1,5);
-        selectedEffect = UnityEngine.Mathf.Clamp(selectedEffect,0,3);
+        selectedEffect = UnityEngine.Mathf.Clamp(selectedEffect,0,5);
         selectedFruit = selectedEffect;
 
         if (pendingCosmeticRewards == null)

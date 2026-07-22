@@ -1206,7 +1206,7 @@ public sealed class GameController : MonoBehaviour
 
         activeCharacterId = archerSkin;
         activeCrossbowId = Mathf.Clamp(save.selectedBow,0,3);
-        activeBoltId = Mathf.Clamp(save.selectedArrow,0,3);
+        activeBoltId = Mathf.Clamp(save.selectedArrow,0,5);
 
         currentArcherSkin = archerSkin;
 
@@ -1296,6 +1296,10 @@ public sealed class GameController : MonoBehaviour
             "Gameplay/Arrows/arrow_" + arrowIndex,
             720f
         );
+        // Les sprites 4 et 5 seront fournis par l'utilisateur. Le carreau neutre
+        // existant évite toute référence manquante jusque-là.
+        if (arrowSprite == null)
+            arrowSprite = LoadSprite("Gameplay/Arrows/arrow_0",720f);
         sparkSprite = LoadSprite("Gameplay/fx_spark",128f);
         fragmentSprite = LoadSprite("Gameplay/fx_fragment",128f);
         rainDropSprite = LoadSprite("Environment/rain_drop",64f);
@@ -2608,8 +2612,8 @@ public sealed class GameController : MonoBehaviour
         }
 
         TrailRenderer trail = loadedArrow.AddComponent<TrailRenderer>();
-        trail.time = 0.24f;
-        trail.startWidth = 0.090f;
+        trail.time = ArrowEffectSelection.GetTrailDuration();
+        trail.startWidth = ArrowEffectSelection.GetTrailStartWidth();
         trail.endWidth = 0.002f;
         trail.minVertexDistance = 0.025f;
         trail.numCornerVertices = 3;
@@ -2618,13 +2622,9 @@ public sealed class GameController : MonoBehaviour
         trail.textureMode = LineTextureMode.Stretch;
         trail.material = new Material(Shader.Find("Sprites/Default"));
         // Effet de carreau équipé.
-        Color trailColor =
-            save.selectedEffect == 1 ? new Color(1f,0.32f,0.08f,0.88f) :
-            save.selectedEffect == 2 ? new Color(0.46f,0.88f,1f,0.88f) :
-            save.selectedEffect == 3 ? new Color(0.22f,1f,0.48f,0.88f) :
-            save.selectedEffect == 4 ? new Color(0.92f,0.88f,1f,0.92f) :
-            save.selectedEffect == 5 ? new Color(1f,0.70f,0.12f,0.92f) :
-            Color.white;
+        Color trailColor = ArrowEffectSelection.GetColor();
+        trailColor.a = save.selectedEffect == 0 ? 0.38f :
+            save.selectedEffect == 3 ? 0.62f : 0.88f;
 
         trail.startColor = trailColor;
         trail.endColor =
@@ -4045,7 +4045,7 @@ public sealed class GameController : MonoBehaviour
                 perfect ? 0.58f : 0.42f,
                 elementalColor,
                 Random.Range(0.24f,0.58f),
-                equippedEffect == EquippedArrowEffect.Ice
+                equippedEffect == EquippedArrowEffect.DragonScale
                     ? 0.18f
                     : 0.42f
             );
@@ -4079,28 +4079,44 @@ public sealed class GameController : MonoBehaviour
 
         switch (effect)
         {
-            case EquippedArrowEffect.Fire:
-                count = perfect ? 24 : 14;
+            case EquippedArrowEffect.Phoenix:
+                count = perfect ? 22 : 13;
                 minimumSpeed = 1.8f;
                 maximumSpeed = perfect ? 7.0f : 5.3f;
-                lifetime = 0.82f;
-                gravity = -0.12f;
+                lifetime = 0.72f;
+                gravity = -0.20f;
                 break;
 
-            case EquippedArrowEffect.Ice:
-                count = perfect ? 16 : 9;
+            case EquippedArrowEffect.Royal:
+                count = perfect ? 14 : 8;
+                minimumSpeed = 1.4f;
+                maximumSpeed = perfect ? 4.8f : 3.7f;
+                lifetime = 0.54f;
+                gravity = 0.08f;
+                break;
+
+            case EquippedArrowEffect.Hunting:
+                count = perfect ? 9 : 5;
+                minimumSpeed = 0.9f;
+                maximumSpeed = perfect ? 3.5f : 2.7f;
+                lifetime = 0.42f;
+                gravity = 0.48f;
+                break;
+
+            case EquippedArrowEffect.DragonScale:
+                count = perfect ? 17 : 10;
                 minimumSpeed = 1.1f;
                 maximumSpeed = perfect ? 4.5f : 3.4f;
-                lifetime = 0.88f;
-                gravity = 0.12f;
+                lifetime = 0.68f;
+                gravity = 0.62f;
                 break;
 
-            case EquippedArrowEffect.Poison:
+            case EquippedArrowEffect.Divine:
                 count = perfect ? 20 : 12;
-                minimumSpeed = 1.05f;
-                maximumSpeed = perfect ? 4.8f : 3.6f;
-                lifetime = 1.02f;
-                gravity = 0.28f;
+                minimumSpeed = 1.25f;
+                maximumSpeed = perfect ? 5.2f : 4.0f;
+                lifetime = 0.64f;
+                gravity = -0.05f;
                 break;
 
 
@@ -4117,7 +4133,7 @@ public sealed class GameController : MonoBehaviour
         for (int i = 0; i < count; i++)
         {
             Sprite particleSprite =
-                effect == EquippedArrowEffect.Ice
+                effect == EquippedArrowEffect.DragonScale
                     ? fragmentSprite
                     : sparkSprite;
 
@@ -4135,7 +4151,7 @@ public sealed class GameController : MonoBehaviour
                 maximumSpeed,
                 lifetime * Random.Range(0.76f,1.16f),
                 particleColor,
-                effect == EquippedArrowEffect.Spark
+                effect == EquippedArrowEffect.Standard
                     ? Random.Range(0.16f,0.34f)
                     : Random.Range(0.26f,0.60f),
                 gravity

@@ -2,10 +2,12 @@ using UnityEngine;
 
 public enum EquippedArrowEffect
 {
-    Spark = 0,
-    Ice = 1,
-    Poison = 2,
-    Fire = 3
+    Standard = 0,
+    Phoenix = 1,
+    Royal = 2,
+    Hunting = 3,
+    DragonScale = 4,
+    Divine = 5
 }
 
 public static class ArrowEffectSelection
@@ -29,7 +31,7 @@ public static class ArrowEffectSelection
                 Mathf.Clamp(
                     selected,
                     0,
-                    3
+                    5
                 );
         }
     }
@@ -38,17 +40,49 @@ public static class ArrowEffectSelection
     {
         switch (Current)
         {
-            case EquippedArrowEffect.Ice:
-                return new Color(0.38f,0.86f,1f);
+            case EquippedArrowEffect.Phoenix:
+                return new Color(1f,0.30f,0.055f);
 
-            case EquippedArrowEffect.Poison:
-                return new Color(0.36f,1f,0.24f);
+            case EquippedArrowEffect.Royal:
+                return new Color(1f,0.72f,0.18f);
 
-            case EquippedArrowEffect.Fire:
-                return new Color(1f,0.24f,0.04f);
+            case EquippedArrowEffect.Hunting:
+                return new Color(0.34f,0.48f,0.20f);
+
+            case EquippedArrowEffect.DragonScale:
+                return new Color(0.64f,0.18f,0.08f);
+
+            case EquippedArrowEffect.Divine:
+                return new Color(1f,0.93f,0.68f);
 
             default:
-                return new Color(1f,0.92f,0.45f);
+                return new Color(0.72f,0.76f,0.78f);
+        }
+    }
+
+    public static float GetTrailDuration()
+    {
+        switch (Current)
+        {
+            case EquippedArrowEffect.Hunting: return 0.12f;
+            case EquippedArrowEffect.Royal: return 0.20f;
+            case EquippedArrowEffect.Phoenix: return 0.30f;
+            case EquippedArrowEffect.DragonScale: return 0.18f;
+            case EquippedArrowEffect.Divine: return 0.34f;
+            default: return 0.10f;
+        }
+    }
+
+    public static float GetTrailStartWidth()
+    {
+        switch (Current)
+        {
+            case EquippedArrowEffect.Hunting: return 0.035f;
+            case EquippedArrowEffect.Royal: return 0.055f;
+            case EquippedArrowEffect.Phoenix: return 0.085f;
+            case EquippedArrowEffect.DragonScale: return 0.070f;
+            case EquippedArrowEffect.Divine: return 0.095f;
+            default: return 0.025f;
         }
     }
 }

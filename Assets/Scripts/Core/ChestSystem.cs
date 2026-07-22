@@ -244,7 +244,7 @@ public static class ChestSystem
                     data,
                     CollectionCategory.Arrow,
                     data.unlockedArrowsMask,
-                    4
+                    6
                 );
 
                 if (index < 0)

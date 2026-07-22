@@ -90,9 +90,9 @@ public static class AchievementSystem
         new("RANG 30","Atteindre le rang joueur 30.",AchievementCategory.Progression,30,175,1000,s=>s.playerRank),
 
         new("COLLECTION D'ARBALÈTES","Débloquer les 4 arbalètes.",AchievementCategory.Collection,4,90,250,s=>CountBits(s.unlockedBowsMask)),
-        new("CARQUOIS COMPLET","Débloquer les 4 carreaux.",AchievementCategory.Collection,4,90,250,s=>CountBits(s.unlockedArrowsMask)),
+        new("CARQUOIS COMPLET","Débloquer les 6 carreaux.",AchievementCategory.Collection,6,90,250,s=>CountBits(s.unlockedArrowsMask)),
         new("GARDE-ROBE","Débloquer les 4 archers.",AchievementCategory.Collection,4,100,300,s=>CountBits(s.unlockedArcherSkinsMask)),
-        new("ARSENAL MAGIQUE","Débloquer les 4 effets.",AchievementCategory.Collection,6,35,300,s=>CountBits(s.unlockedEffectsMask))
+        new("ARSENAL MAGIQUE","Débloquer les 6 effets.",AchievementCategory.Collection,6,35,300,s=>CountBits(s.unlockedEffectsMask))
     };
 
     public static int Count => All.Length;

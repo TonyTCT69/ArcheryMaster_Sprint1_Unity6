@@ -852,8 +852,8 @@ public sealed class RewardManager : MonoBehaviour
         // Les identifiants 10 à 15 évitent de réutiliser les anciens bits de
         // récompenses et préservent les sauvegardes déjà existantes.
         rewards.Add(new RewardDefinition(
-            10, "CARREAU BRAISE", "Toucher 50 cibles.",
-            RewardSource.Progression, RewardStatistic.TotalHits, 50,
+            10, "CARREAU DU PHÉNIX", "Atteindre le rang 80.",
+            RewardSource.Progression, RewardStatistic.PlayerRank, 80,
             CollectionCategory.Arrow, 1, 20));
 
         rewards.Add(new RewardDefinition(
@@ -862,8 +862,8 @@ public sealed class RewardManager : MonoBehaviour
             CollectionCategory.Bow, 1, 25));
 
         rewards.Add(new RewardDefinition(
-            12, "CARREAU DORÉ", "Réaliser un combo de 10.",
-            RewardSource.Progression, RewardStatistic.BestCombo, 10,
+            12, "CARREAU ROYAL", "Atteindre le rang 40.",
+            RewardSource.Progression, RewardStatistic.PlayerRank, 40,
             CollectionCategory.Arrow, 2, 35));
 
         rewards.Add(new RewardDefinition(
@@ -872,8 +872,8 @@ public sealed class RewardManager : MonoBehaviour
             CollectionCategory.Bow, 2, 35));
 
         rewards.Add(new RewardDefinition(
-            14, "CARREAU ÉMERAUDE", "Jouer 20 parties.",
-            RewardSource.Progression, RewardStatistic.TotalGames, 20,
+            14, "CARREAU DE CHASSE", "Atteindre le rang 20.",
+            RewardSource.Progression, RewardStatistic.PlayerRank, 20,
             CollectionCategory.Arrow, 3, 40));
 
         rewards.Add(new RewardDefinition(
