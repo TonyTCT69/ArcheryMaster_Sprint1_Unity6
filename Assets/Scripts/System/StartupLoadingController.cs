@@ -11,6 +11,7 @@ public sealed class StartupLoadingController : MonoBehaviour
     [SerializeField, Min(0.01f)] private float smoothingSpeed = 2.5f;
     private Image progressFill;
     private RectTransform safeArea;
+    private Canvas loadingCanvas;
 
     private Rect lastSafeArea = new Rect(-1f, -1f, -1f, -1f);
 
@@ -28,9 +29,9 @@ public sealed class StartupLoadingController : MonoBehaviour
     {
         GameObject canvasObject = new GameObject("LoadingCanvas", typeof(RectTransform));
         canvasObject.transform.SetParent(transform, false);
-        Canvas canvas = canvasObject.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 32760;
+        loadingCanvas = canvasObject.AddComponent<Canvas>();
+        loadingCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        loadingCanvas.sortingOrder = 32760;
 
         CanvasScaler scaler = canvasObject.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -52,8 +53,8 @@ public sealed class StartupLoadingController : MonoBehaviour
         logo.texture = Resources.Load<Texture2D>("Textures/Menu/MainTitlePanel");
         logo.raycastTarget = false;
         RectTransform logoRect = logo.rectTransform;
-        logoRect.anchorMin = new Vector2(0.125f, 0.25f);
-        logoRect.anchorMax = new Vector2(0.875f, 0.95f);
+        logoRect.anchorMin = new Vector2(0.3125f, 0.425f);
+        logoRect.anchorMax = new Vector2(0.6875f, 0.775f);
         logoRect.offsetMin = Vector2.zero;
         logoRect.offsetMax = Vector2.zero;
         AspectRatioFitter aspect = logoObject.AddComponent<AspectRatioFitter>();
@@ -63,8 +64,8 @@ public sealed class StartupLoadingController : MonoBehaviour
         GameObject loadingBar = new GameObject("LoadingBar", typeof(RectTransform));
         loadingBar.transform.SetParent(safeArea, false);
         RectTransform barRect = (RectTransform)loadingBar.transform;
-        barRect.anchorMin = new Vector2(0.20f, 0.15f);
-        barRect.anchorMax = new Vector2(0.80f, 0.205f);
+        barRect.anchorMin = new Vector2(0.20f, 0.31f);
+        barRect.anchorMax = new Vector2(0.80f, 0.365f);
         barRect.offsetMin = Vector2.zero;
         barRect.offsetMax = Vector2.zero;
 
@@ -171,7 +172,9 @@ public sealed class StartupLoadingController : MonoBehaviour
         while (!operation.isDone)
             yield return null;
 
-        yield return null;
+        if (loadingCanvas != null)
+            loadingCanvas.enabled = false;
+
         Destroy(gameObject);
     }
 

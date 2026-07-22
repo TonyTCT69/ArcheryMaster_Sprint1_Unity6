@@ -104,6 +104,8 @@ public sealed class MainMenuView : MonoBehaviour
 
         if (visible)
         {
+            EnsureEventSystem();
+
             if (!wasVisible)
                 HasJustBecomeVisible = true;
 
