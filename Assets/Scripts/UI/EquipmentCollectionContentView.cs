@@ -163,6 +163,9 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         GameObject cardObject = CreateImage("Item_" + item.Id, content, FruitGardenUITheme.GetPanelSprite(),
             new Color(0.72f, 0.57f, 0.34f, 1f));
         Outline border = cardObject.AddComponent<Outline>();
+        border.effectColor = new Color(0.31f, 0.14f, 0.04f, 1f);
+        border.effectDistance = new Vector2(3f, -3f);
+        Outline selectedFrame = cardObject.AddComponent<Outline>();
 
         GameObject ribbon = CreateImage("NameRibbon", cardObject.transform, FruitGardenUITheme.GetButtonSprite(),
             new Color(0.35f, 0.16f, 0.05f, 1f));
@@ -230,16 +233,15 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         button.onClick.AddListener(() => ActivateItem(item.Id));
         MainMenuPressFeedback feedback = cardObject.AddComponent<MainMenuPressFeedback>();
         feedback.Target = cardObject.GetComponent<RectTransform>();
-        SetSelected(border, ribbon.GetComponent<Image>(), action.GetComponent<Image>(), equipped);
+        SetSelected(selectedFrame, ribbon.GetComponent<Image>(), action.GetComponent<Image>(), equipped);
         cards.Add(button);
     }
 
     private static void SetSelected(Outline selectedFrame, Image ribbon, Image action, bool selected)
     {
-        selectedFrame.effectColor = selected
-            ? new Color(0.28f, 0.70f, 0.16f, 1f)
-            : new Color(0.31f, 0.14f, 0.04f, 1f);
-        selectedFrame.effectDistance = selected ? new Vector2(5f, -5f) : new Vector2(3f, -3f);
+        selectedFrame.effectColor = new Color(0.28f, 0.70f, 0.16f, 1f);
+        selectedFrame.effectDistance = new Vector2(5f, -5f);
+        selectedFrame.enabled = selected;
         ribbon.color = selected ? new Color(0.28f, 0.50f, 0.10f, 1f) : new Color(0.35f, 0.16f, 0.05f, 1f);
         if (selected)
             action.color = new Color(0.28f, 0.50f, 0.10f, 1f);

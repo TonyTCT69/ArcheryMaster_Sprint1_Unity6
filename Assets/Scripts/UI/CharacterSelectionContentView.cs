@@ -123,6 +123,9 @@ public sealed class CharacterSelectionContentView : MonoBehaviour
             FruitGardenUITheme.GetPanelSprite(),
             new Color(0.72f, 0.57f, 0.34f, 1f));
         Outline border = card.AddComponent<Outline>();
+        border.effectColor = new Color(0.31f, 0.14f, 0.04f, 1f);
+        border.effectDistance = new Vector2(3f, -3f);
+        Outline selectedFrame = card.AddComponent<Outline>();
 
         GameObject ribbon = CreateImage("NameRibbon", card.transform,
             FruitGardenUITheme.GetButtonSprite(),
@@ -161,17 +164,16 @@ public sealed class CharacterSelectionContentView : MonoBehaviour
         button.onClick.AddListener(() => informationPopup.Show(CollectionCategory.Character, characterId, button));
         MainMenuPressFeedback feedback = card.AddComponent<MainMenuPressFeedback>();
         feedback.Target = card.GetComponent<RectTransform>();
-        SetSelected(border, ribbon.GetComponent<Image>(), action.GetComponent<Image>(), selected);
+        SetSelected(selectedFrame, ribbon.GetComponent<Image>(), action.GetComponent<Image>(), selected);
         cards.Add(button);
         card.transform.SetSiblingIndex(listIndex);
     }
 
     private static void SetSelected(Outline selectedFrame, Image ribbon, Image action, bool selected)
     {
-        selectedFrame.effectColor = selected
-            ? new Color(0.28f, 0.70f, 0.16f, 1f)
-            : new Color(0.31f, 0.14f, 0.04f, 1f);
-        selectedFrame.effectDistance = selected ? new Vector2(5f, -5f) : new Vector2(3f, -3f);
+        selectedFrame.effectColor = new Color(0.28f, 0.70f, 0.16f, 1f);
+        selectedFrame.effectDistance = new Vector2(5f, -5f);
+        selectedFrame.enabled = selected;
         ribbon.color = selected ? new Color(0.28f, 0.50f, 0.10f, 1f) : new Color(0.35f, 0.16f, 0.05f, 1f);
         if (selected)
             action.color = new Color(0.28f, 0.50f, 0.10f, 1f);

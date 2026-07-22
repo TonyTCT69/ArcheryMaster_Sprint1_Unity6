@@ -11,6 +11,7 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
     private RectTransform columnRect;
     private Texture2D buttonTexture;
     private Texture2D playButtonTexture;
+    private RectTransform settingsButtonRect;
     private Vector2 lastScreenSize;
 
     public void Initialize(
@@ -35,9 +36,59 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         CreateColumn();
         CreateNavigationButton("PlayButton", "JOUER", onPlay);
         CreateNavigationButton("CharactersButton", "ÉCHOPPE", onCharacters);
-        CreateNavigationButton("SettingsButton", "PARAMÈTRES", onSettings);
         CreateNavigationButton("QuitButton", "QUITTER", onQuit);
+        CreateSettingsButton(onSettings);
         UpdateResponsiveLayout(true);
+    }
+
+    private void CreateSettingsButton(UnityAction action)
+    {
+        GameObject go = new GameObject("SettingsIconButton");
+        go.transform.SetParent(view.SafeAreaRect, false);
+
+        Image background = go.AddComponent<Image>();
+        background.sprite = Resources.Load<Sprite>(
+            "Textures/UI/Theme/button_iron_gold"
+        );
+        background.type = Image.Type.Sliced;
+        background.color = Color.white;
+
+        Button button = go.AddComponent<Button>();
+        button.targetGraphic = background;
+        button.transition = Selectable.Transition.ColorTint;
+
+        ColorBlock colors = button.colors;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = new Color(1f, 0.94f, 0.78f, 1f);
+        colors.pressedColor = new Color(0.78f, 0.70f, 0.58f, 1f);
+        colors.selectedColor = colors.normalColor;
+        colors.disabledColor = new Color(0.45f, 0.45f, 0.45f, 0.7f);
+        colors.fadeDuration = 0.08f;
+        button.colors = colors;
+        button.onClick.AddListener(action);
+
+        settingsButtonRect = background.rectTransform;
+        settingsButtonRect.anchorMin = new Vector2(1f, 1f);
+        settingsButtonRect.anchorMax = new Vector2(1f, 1f);
+        settingsButtonRect.pivot = new Vector2(1f, 1f);
+        settingsButtonRect.sizeDelta = new Vector2(82f, 82f);
+
+        MainMenuPressFeedback feedback = go.AddComponent<MainMenuPressFeedback>();
+        feedback.Target = settingsButtonRect;
+
+        GameObject iconObject = new GameObject("SettingsIcon");
+        iconObject.transform.SetParent(go.transform, false);
+        RawImage icon = iconObject.AddComponent<RawImage>();
+        icon.texture = Resources.Load<Texture2D>(
+            "Textures/UI/Icons/icon_settings"
+        );
+        icon.raycastTarget = false;
+
+        RectTransform iconRect = icon.rectTransform;
+        iconRect.anchorMin = Vector2.zero;
+        iconRect.anchorMax = Vector2.one;
+        iconRect.offsetMin = new Vector2(15f, 15f);
+        iconRect.offsetMax = new Vector2(-15f, -15f);
     }
 
     private void Update()
@@ -157,7 +208,7 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         float width = aspect >= 2f ? 680f : aspect <= 1.7f ? 580f : 640f;
         float height = aspect >= 2f ? 96f : 100f;
         float spacing = 6f;
-        float columnHeight = height * 4f + spacing * 3f;
+        float columnHeight = height * 3f + spacing * 2f;
 
         columnRect.sizeDelta = new Vector2(width, columnHeight);
         columnRect.anchoredPosition = new Vector2(0f, -140f);
@@ -181,5 +232,12 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         // CanvasScaler already handles physical resolution. The safe-area parent
         // and aspect-specific dimensions keep the column stable across devices.
         columnRect.localScale = Vector3.one;
+
+        if (settingsButtonRect != null)
+        {
+            float settingsScale = aspect <= 1.65f ? 0.84f : 1f;
+            settingsButtonRect.localScale = Vector3.one * settingsScale;
+            settingsButtonRect.anchoredPosition = new Vector2(-32f, -132f);
+        }
     }
 }
