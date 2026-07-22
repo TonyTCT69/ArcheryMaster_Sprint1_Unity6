@@ -10,6 +10,7 @@ public sealed class MainMenuController : MonoBehaviour
     private MainMenuQuitDialog quitDialog;
     private MainMenuCenterNavigation centerNavigation;
     private StatisticsMenuController statisticsMenu;
+    private LeaderboardPanelController leaderboardPanel;
     private bool transitionRunning;
     private float inputBlockedUntil;
 
@@ -63,6 +64,7 @@ public sealed class MainMenuController : MonoBehaviour
             view,
             HandlePlay,
             HandleCharacters,
+            HandleLeaderboard,
             HandleSettings,
             HandleQuit
         );
@@ -70,6 +72,8 @@ public sealed class MainMenuController : MonoBehaviour
         statisticsMenu =
             gameObject.AddComponent<StatisticsMenuController>();
         statisticsMenu.Initialize(view);
+        leaderboardPanel = gameObject.AddComponent<LeaderboardPanelController>();
+        leaderboardPanel.Initialize(view);
 
         MainMenuStatisticsShortcut statisticsShortcut =
             gameObject.AddComponent<MainMenuStatisticsShortcut>();
@@ -179,6 +183,15 @@ public sealed class MainMenuController : MonoBehaviour
 
         if (statisticsMenu != null)
             statisticsMenu.Open();
+    }
+
+    private void HandleLeaderboard()
+    {
+        if (transitionRunning || Time.unscaledTime < inputBlockedUntil ||
+            (quitDialog != null && quitDialog.IsOpen) ||
+            (leaderboardPanel != null && leaderboardPanel.IsOpen)) return;
+        PlayClick();
+        leaderboardPanel?.Open();
     }
 
     private void HandleBackButton(

@@ -3511,6 +3511,7 @@ public sealed class GameController : MonoBehaviour
 
         FinalizeRunReward();
         SaveProgress();
+        OnlineLeaderboardManager.NotifyValidatedGameOver(score);
         AudioManager.Instance.PlayGameOver();
         return true;
     }

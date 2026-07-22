@@ -6,6 +6,9 @@ public sealed class SaveData
     public string lastSavedUtc = "";
 
     public int bestScore = 0;
+    public int pendingLeaderboardBestScore = 0;
+    public int lastSubmittedLeaderboardBestScore = 0;
+    public bool leaderboardConsentAccepted = false;
     public int highestLevel = 1;
     public int bestCombo = 0;
     public int coins = 0;
@@ -151,6 +154,10 @@ public sealed class SaveData
 
     public void SanitizeForV4()
     {
+        bestScore = UnityEngine.Mathf.Max(0, bestScore);
+        lastSubmittedLeaderboardBestScore = UnityEngine.Mathf.Clamp(lastSubmittedLeaderboardBestScore, 0, bestScore);
+        pendingLeaderboardBestScore = UnityEngine.Mathf.Max(pendingLeaderboardBestScore,
+            bestScore > lastSubmittedLeaderboardBestScore ? bestScore : 0);
         if (string.IsNullOrWhiteSpace(playerDisplayName))
             playerDisplayName = "Joueur";
         playerDisplayName = playerDisplayName.Trim().Replace("\r", "").Replace("\n", "");

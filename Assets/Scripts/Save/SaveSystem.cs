@@ -38,6 +38,9 @@ public static class SaveSystem
     }
 
     private const string BestScoreKey = "ARCHERY_MASTER_BEST_SCORE";
+    public const string PendingLeaderboardBestScoreKey = "ARCHERY_MASTER_PENDING_LEADERBOARD_BEST_SCORE";
+    public const string LastSubmittedLeaderboardBestScoreKey = "ARCHERY_MASTER_LAST_SUBMITTED_LEADERBOARD_BEST_SCORE";
+    public const string LeaderboardConsentAcceptedKey = "ARCHERY_MASTER_LEADERBOARD_CONSENT_ACCEPTED";
     private const string HighestLevelKey = "ARCHERY_MASTER_HIGHEST_LEVEL";
     private const string BestComboKey = "ARCHERY_MASTER_BEST_COMBO";
     private const string CoinsKey = "ARCHERY_MASTER_COINS";
@@ -208,6 +211,9 @@ public static class SaveSystem
         return new SaveData
         {
             bestScore = PlayerPrefs.GetInt(BestScoreKey, 0),
+            pendingLeaderboardBestScore = PlayerPrefs.GetInt(PendingLeaderboardBestScoreKey, 0),
+            lastSubmittedLeaderboardBestScore = PlayerPrefs.GetInt(LastSubmittedLeaderboardBestScoreKey, 0),
+            leaderboardConsentAccepted = PlayerPrefs.GetInt(LeaderboardConsentAcceptedKey, 0) == 1,
             highestLevel = PlayerPrefs.GetInt(HighestLevelKey, 1),
             bestCombo = PlayerPrefs.GetInt(BestComboKey, 0),
             coins = PlayerPrefs.GetInt(CoinsKey, 0),
@@ -400,6 +406,9 @@ public static class SaveSystem
             return;
 
         PlayerPrefs.SetInt(BestScoreKey, data.bestScore);
+        PlayerPrefs.SetInt(PendingLeaderboardBestScoreKey, data.pendingLeaderboardBestScore);
+        PlayerPrefs.SetInt(LastSubmittedLeaderboardBestScoreKey, data.lastSubmittedLeaderboardBestScore);
+        PlayerPrefs.SetInt(LeaderboardConsentAcceptedKey, data.leaderboardConsentAccepted ? 1 : 0);
         PlayerPrefs.SetInt(HighestLevelKey, data.highestLevel);
         PlayerPrefs.SetInt(BestComboKey, data.bestCombo);
         PlayerPrefs.SetInt(CoinsKey, data.coins);
@@ -582,6 +591,9 @@ public static class SaveSystem
     private static void ResetLegacyPlayerPrefs()
     {
         PlayerPrefs.DeleteKey(BestScoreKey);
+        PlayerPrefs.DeleteKey(PendingLeaderboardBestScoreKey);
+        PlayerPrefs.DeleteKey(LastSubmittedLeaderboardBestScoreKey);
+        PlayerPrefs.DeleteKey(LeaderboardConsentAcceptedKey);
         PlayerPrefs.DeleteKey(HighestLevelKey);
         PlayerPrefs.DeleteKey(BestComboKey);
         PlayerPrefs.DeleteKey(CoinsKey);

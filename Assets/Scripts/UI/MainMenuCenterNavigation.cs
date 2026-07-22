@@ -18,6 +18,7 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         MainMenuView menuView,
         UnityAction onPlay,
         UnityAction onCharacters,
+        UnityAction onLeaderboard,
         UnityAction onSettings,
         UnityAction onQuit)
     {
@@ -36,6 +37,7 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         CreateColumn();
         CreateNavigationButton("PlayButton", "JOUER", onPlay);
         CreateNavigationButton("CharactersButton", "ÉCHOPPE", onCharacters);
+        CreateNavigationButton("LeaderboardButton", "CLASSEMENT", onLeaderboard);
         CreateNavigationButton("QuitButton", "QUITTER", onQuit);
         CreateSettingsButton(onSettings);
         UpdateResponsiveLayout(true);
@@ -212,10 +214,10 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         float playWidth = width;
         float playHeight = height * 2f;
         float spacing = 12f;
-        float columnHeight = playHeight + height * 2f + spacing * 2f;
+        float columnHeight = playHeight + height * 3f + spacing * 3f;
 
         columnRect.sizeDelta = new Vector2(playWidth, columnHeight);
-        columnRect.anchoredPosition = new Vector2(0f, -190f);
+        columnRect.anchoredPosition = new Vector2(0f, -140f);
 
         VerticalLayoutGroup layout = columnRect.GetComponent<VerticalLayoutGroup>();
         if (layout != null)

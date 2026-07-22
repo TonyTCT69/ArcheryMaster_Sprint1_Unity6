@@ -1,5 +1,8 @@
 {
   "dependencies": {
+    "com.unity.services.authentication": "3.7.1",
+    "com.unity.services.core": "1.15.1",
+    "com.unity.services.leaderboards": "2.3.4",
     "com.unity.test-framework": "1.4.6",
     "com.unity.ugui": "2.5.0",
     "com.unity.modules.audio": "1.0.0",
