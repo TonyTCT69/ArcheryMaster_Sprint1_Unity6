@@ -531,7 +531,7 @@ public sealed class GameController : MonoBehaviour
 
     // V4 Sprint 5 : fruits smaller and resting directly on the victim's head.
     private const float FruitScaleFactor = 0.60f;
-    private const float TargetSizeMultiplier = 1.10f;
+    private const float TargetSizeMultiplier = 1.21f;
     private float currentFruitBaseScale = 0.60f;
 
     private void AcquireSharedSave()
@@ -2119,6 +2119,13 @@ public sealed class GameController : MonoBehaviour
 
         if (fruit != null && fruit.gameObject.activeSelf)
         {
+            if (currentTargetIsHealingPotion)
+            {
+                fruit.localRotation = Quaternion.identity;
+                fruit.localScale = Vector3.one * currentFruitBaseScale;
+            }
+            else
+            {
             float windVisual =
                 WindManager.Instance != null
                 ? Mathf.Clamp(
@@ -2203,6 +2210,7 @@ public sealed class GameController : MonoBehaviour
                     ),
                     1f
                 );
+            }
         }
 
         if (fruitGlowRenderer != null && fruit != null)
@@ -2210,8 +2218,9 @@ public sealed class GameController : MonoBehaviour
             fruitGlowRenderer.transform.localPosition =
                 fruit.localPosition;
 
-            float pulse =
-                currentFruitBaseScale *
+            float pulse = currentTargetIsHealingPotion
+                ? currentFruitBaseScale * 1.34f
+                : currentFruitBaseScale *
                 (
                     1.34f +
                     Mathf.Sin(
@@ -2225,8 +2234,9 @@ public sealed class GameController : MonoBehaviour
             Color glowColor =
                 fruitGlowRenderer.color;
 
-            glowColor.a =
-                0.20f +
+            glowColor.a = currentTargetIsHealingPotion
+                ? 0.20f
+                : 0.20f +
                 Mathf.Sin(
                     Time.unscaledTime * 3.8f
                 ) * 0.04f;
@@ -3062,12 +3072,13 @@ public sealed class GameController : MonoBehaviour
         if (targetRoot == null)
             return;
 
-        // Correctif 25 : la victime ne se déplace plus, même pendant la visée.
-        // Sa position verticale reste verrouillée sur la valeur du début de manche.
+        float verticalOffset = currentTargetIsHealingPotion
+            ? 0f
+            : Mathf.Sin(Time.time * targetSpeed + targetPhase) * targetAmplitude;
         targetRoot.position =
             new Vector3(
                 targetRoot.position.x,
-                targetBaseY,
+                targetBaseY + verticalOffset,
                 0f
             );
     }

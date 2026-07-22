@@ -222,6 +222,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         GameObject action = CreateImage("Action", cardObject.transform, FruitGardenUITheme.GetButtonSprite(),
             unlocked ? Color.white : new Color(0.42f, 0.39f, 0.34f, 1f));
         SetRect(action.GetComponent<RectTransform>(), 0.10f, 0.025f, 0.90f, 0.145f);
+        action.SetActive(filtersTargets || equipped);
         string status = filtersTargets
             ? unlocked ? "DÉBLOQUÉ" : "VERROUILLÉ"
             : equipped ? "ÉQUIPÉ" : unlocked ? "SÉLECTIONNER" : reward != null && RewardManager.Instance != null && RewardManager.Instance.CanClaim(reward.Id) ? "DÉBLOQUER" : "VERROUILLÉ";

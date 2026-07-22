@@ -152,6 +152,7 @@ public sealed class CharacterSelectionContentView : MonoBehaviour
             FruitGardenUITheme.GetButtonSprite(),
             unlocked ? Color.white : new Color(0.42f, 0.39f, 0.34f, 1f));
         SetRect(action.GetComponent<RectTransform>(), 0.10f, 0.025f, 0.90f, 0.145f);
+        action.SetActive(selected);
         CreateText("Status", action.transform,
             selected ? "SÉLECTIONNÉ" : unlocked ? "DISPONIBLE" :
                 "DÉBLOQUÉ AU RANG " + item.RequiredRank,
