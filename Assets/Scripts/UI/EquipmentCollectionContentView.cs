@@ -6,6 +6,11 @@ using UnityEngine.UI;
 /// <summary>Runtime view for one equipment category. Data and mutations remain owned by CollectionManager.</summary>
 public sealed class EquipmentCollectionContentView : MonoBehaviour
 {
+    private static readonly Vector2 ArmoryCardSize = new Vector2(264f, 364f);
+    private static readonly Vector2 CrossbowIconSize = new Vector2(164f, 164f);
+    private static readonly Vector2 BoltIconSize = new Vector2(200f, 80f);
+    private static readonly Vector2 TargetIconSize = new Vector2(152f, 152f);
+
     private CollectionCategory category;
     private TargetSelectionMode targetMode;
     private bool filtersTargets;
@@ -132,9 +137,9 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         content.pivot = new Vector2(0.5f, 1f);
         content.anchoredPosition = Vector2.zero;
         GridLayoutGroup grid = contentObject.AddComponent<GridLayoutGroup>();
-        grid.padding = new RectOffset(26, 26, 24, 24);
-        grid.spacing = new Vector2(20f, 20f);
-        grid.cellSize = new Vector2(330f, 455f);
+        grid.padding = new RectOffset(21, 21, 19, 19);
+        grid.spacing = new Vector2(16f, 16f);
+        grid.cellSize = ArmoryCardSize;
         grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
         grid.constraintCount = 4;
         grid.childAlignment = TextAnchor.UpperCenter;
@@ -156,20 +161,16 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         bool unlocked = CollectionManager.Instance.IsUnlocked(category, item.Id);
         bool equipped = !filtersTargets && CollectionManager.Instance.IsEquipped(category, item.Id);
         GameObject cardObject = CreateImage("Item_" + item.Id, content, FruitGardenUITheme.GetPanelSprite(),
-            equipped ? new Color(0.92f, 0.77f, 0.40f, 1f) : new Color(0.72f, 0.57f, 0.34f, 1f));
+            new Color(0.72f, 0.57f, 0.34f, 1f));
         Outline border = cardObject.AddComponent<Outline>();
-        border.effectColor = equipped ? FruitGardenUITheme.RipeGold : new Color(0.31f, 0.14f, 0.04f, 1f);
-        border.effectDistance = equipped ? new Vector2(5f, -5f) : new Vector2(3f, -3f);
 
         GameObject ribbon = CreateImage("NameRibbon", cardObject.transform, FruitGardenUITheme.GetButtonSprite(),
-            equipped ? new Color(0.28f, 0.50f, 0.10f, 1f) : new Color(0.35f, 0.16f, 0.05f, 1f));
+            new Color(0.35f, 0.16f, 0.05f, 1f));
         SetRect(ribbon.GetComponent<RectTransform>(), 0.06f, 0.84f, 0.94f, 0.97f);
         CreateText("Name", ribbon.transform, item.Name.ToUpperInvariant(), 21, FruitGardenUITheme.Cream);
 
         GameObject previewFrame = CreateImage("PreviewFrame", cardObject.transform, FruitGardenUITheme.GetPanelSprite(), new Color(0.16f, 0.075f, 0.025f, 1f));
-        SetRect(previewFrame.GetComponent<RectTransform>(), category == CollectionCategory.Bow ? 0.15f : 0.08f,
-            category == CollectionCategory.Bow ? 0.35f : 0.47f, category == CollectionCategory.Bow ? 0.85f : 0.92f,
-            category == CollectionCategory.Bow ? 0.80f : 0.73f);
+        SetRect(previewFrame.GetComponent<RectTransform>(), 0.15f, 0.35f, 0.85f, 0.80f);
         CreatePreview(previewFrame.transform, CollectionManager.Instance.LoadPreview(category, item.Id), unlocked);
 
         Text rarity = CreateText("Rarity", cardObject.transform,
@@ -216,7 +217,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         }
 
         GameObject action = CreateImage("Action", cardObject.transform, FruitGardenUITheme.GetButtonSprite(),
-            equipped ? new Color(0.28f, 0.50f, 0.10f, 1f) : unlocked ? Color.white : new Color(0.42f, 0.39f, 0.34f, 1f));
+            unlocked ? Color.white : new Color(0.42f, 0.39f, 0.34f, 1f));
         SetRect(action.GetComponent<RectTransform>(), 0.10f, 0.025f, 0.90f, 0.145f);
         string status = filtersTargets
             ? unlocked ? "DÉBLOQUÉ" : "VERROUILLÉ"
@@ -225,10 +226,23 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
 
         Button button = cardObject.AddComponent<Button>();
         button.targetGraphic = cardObject.GetComponent<Image>();
+        button.transition = Selectable.Transition.None;
         button.onClick.AddListener(() => ActivateItem(item.Id));
         MainMenuPressFeedback feedback = cardObject.AddComponent<MainMenuPressFeedback>();
         feedback.Target = cardObject.GetComponent<RectTransform>();
+        SetSelected(border, ribbon.GetComponent<Image>(), action.GetComponent<Image>(), equipped);
         cards.Add(button);
+    }
+
+    private static void SetSelected(Outline selectedFrame, Image ribbon, Image action, bool selected)
+    {
+        selectedFrame.effectColor = selected
+            ? new Color(0.28f, 0.70f, 0.16f, 1f)
+            : new Color(0.31f, 0.14f, 0.04f, 1f);
+        selectedFrame.effectDistance = selected ? new Vector2(5f, -5f) : new Vector2(3f, -3f);
+        ribbon.color = selected ? new Color(0.28f, 0.50f, 0.10f, 1f) : new Color(0.35f, 0.16f, 0.05f, 1f);
+        if (selected)
+            action.color = new Color(0.28f, 0.50f, 0.10f, 1f);
     }
 
     private void ActivateItem(int itemId)
@@ -346,8 +360,13 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         image.raycastTarget = false;
         RectTransform rect = image.rectTransform;
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.sizeDelta = category == CollectionCategory.Bow ? new Vector2(205f, 205f) :
-            filtersTargets ? new Vector2(190f, 190f) : new Vector2(250f, 100f);
+        rect.sizeDelta = category == CollectionCategory.Bow
+            ? CrossbowIconSize
+            : filtersTargets ? TargetIconSize : BoltIconSize;
+        AspectRatioFitter fitter = go.AddComponent<AspectRatioFitter>();
+        fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+        if (texture != null)
+            fitter.aspectRatio = texture.width / (float)texture.height;
         if (!unlocked)
             CreateText("Lock", parent, "VERROUILLÉ", 17, new Color(0.90f, 0.28f, 0.16f, 1f));
     }
