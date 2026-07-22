@@ -39,7 +39,9 @@ public sealed class FruitGardenUITheme : MonoBehaviour
 
     private void ApplyToNewGraphics()
     {
-        Graphic[] graphics = FindObjectsByType<Graphic>(FindObjectsInactive.Include);
+        Graphic[] graphics = FindObjectsByType<Graphic>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None);
 
         for (int i = 0; i < graphics.Length; i++)
         {

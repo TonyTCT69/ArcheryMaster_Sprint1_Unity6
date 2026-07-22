@@ -41,9 +41,6 @@ public sealed class V5BootstrapController : MonoBehaviour
         Instance = this;
         DontDestroyOnLoad(gameObject);
 
-        Application.targetFrameRate = 60;
-        QualitySettings.vSyncCount = 0;
-
         // Force la création des services indispensables.
         _ = UIManager.Instance;
         _ = GameManager.Instance;

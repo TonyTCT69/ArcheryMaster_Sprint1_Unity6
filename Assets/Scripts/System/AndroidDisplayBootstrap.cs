@@ -6,8 +6,6 @@ public static class AndroidDisplayBootstrap
         RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void ConfigureDisplay()
     {
-        Application.targetFrameRate = 60;
-
         Screen.orientation =
             ScreenOrientation.LandscapeLeft;
 
