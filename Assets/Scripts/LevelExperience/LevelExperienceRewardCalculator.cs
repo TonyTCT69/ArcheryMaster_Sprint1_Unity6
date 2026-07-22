@@ -6,11 +6,11 @@ public static class RarityExperienceBonusResolver
     {
         switch (rarityValue)
         {
-            case 0: return 1;
-            case 1: return 2;
-            case 2: return 3;
-            case 3: return 4;
-            case 4: return 5;
+            case 0: return 4;
+            case 1: return 8;
+            case 2: return 12;
+            case 3: return 16;
+            case 4: return 20;
             default: return 0;
         }
     }
@@ -45,7 +45,7 @@ public sealed class CompletedLevelExperienceRewardTracker
 
 public static class LevelExperienceRewardCalculator
 {
-    public const int BaseExperiencePerCompletedLevel = 5;
+    public const int BaseExperiencePerCompletedLevel = 20;
 
     public static int Calculate(
         LevelExperienceRewardContext context)

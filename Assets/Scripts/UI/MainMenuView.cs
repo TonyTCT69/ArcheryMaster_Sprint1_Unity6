@@ -446,7 +446,10 @@ public sealed class MainMenuView : MonoBehaviour
 
         coinsValueText.text =
             coins.ToString();
-        expValueText.text = "EXP " + xp + " / " + requiredXp;
+        int remainingXp = Mathf.Max(0,requiredXp - xp);
+        expValueText.text = rank >= CollectionRarityRankRequirement.MaximumRank
+            ? "MAX"
+            : remainingXp + " XP restantes";
         expBarFill.fillAmount = requiredXp > 0
             ? Mathf.Clamp01(xp / (float)requiredXp)
             : 0f;

@@ -225,7 +225,9 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         action.SetActive(filtersTargets || equipped);
         string status = filtersTargets
             ? unlocked ? "DÉBLOQUÉ" : "VERROUILLÉ"
-            : equipped ? "ÉQUIPÉ" : unlocked ? "SÉLECTIONNER" : reward != null && RewardManager.Instance != null && RewardManager.Instance.CanClaim(reward.Id) ? "DÉBLOQUER" : "VERROUILLÉ";
+            : equipped
+                ? category == CollectionCategory.Character ? "Équipé" : "ÉQUIPÉ"
+                : unlocked ? "SÉLECTIONNER" : reward != null && RewardManager.Instance != null && RewardManager.Instance.CanClaim(reward.Id) ? "DÉBLOQUER" : "VERROUILLÉ";
         CreateText("Status", action.transform, status, 18, FruitGardenUITheme.Cream);
 
         Button button = cardObject.AddComponent<Button>();

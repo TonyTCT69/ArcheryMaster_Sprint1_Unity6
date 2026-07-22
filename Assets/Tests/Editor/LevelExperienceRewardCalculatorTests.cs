@@ -2,11 +2,11 @@ using NUnit.Framework;
 
 public sealed class LevelExperienceRewardCalculatorTests
 {
-    [TestCase(0, 1)]
-    [TestCase(1, 2)]
-    [TestCase(2, 3)]
-    [TestCase(3, 4)]
-    [TestCase(4, 5)]
+    [TestCase(0, 4)]
+    [TestCase(1, 8)]
+    [TestCase(2, 12)]
+    [TestCase(3, 16)]
+    [TestCase(4, 20)]
     [TestCase(5, 0)]
     public void FruitBonusMatchesOfficialRarityTable(int rarityValue, int expected)
     {
@@ -21,11 +21,11 @@ public sealed class LevelExperienceRewardCalculatorTests
             RarityExperienceBonusResolver.GetFruitBonus(999));
     }
 
-    [TestCase(0, 6)]
-    [TestCase(1, 7)]
-    [TestCase(2, 8)]
-    [TestCase(3, 9)]
-    [TestCase(4, 10)]
+    [TestCase(0, 24)]
+    [TestCase(1, 28)]
+    [TestCase(2, 32)]
+    [TestCase(3, 36)]
+    [TestCase(4, 40)]
     public void MinimalCompleteRewardIncludesFruitBonus(int rarityValue, int expected)
     {
         int fruitBonus = RarityExperienceBonusResolver.GetFruitBonus(rarityValue);
@@ -36,14 +36,14 @@ public sealed class LevelExperienceRewardCalculatorTests
     [Test]
     public void CompleteRewardIncludesEveryBonusWithoutScoreDependency()
     {
-        Assert.AreEqual(16,
+        Assert.AreEqual(31,
             LevelExperienceRewardCalculator.Calculate(2, 3, 1, 5));
     }
 
     [Test]
     public void NullContextKeepsBaseExperience()
     {
-        Assert.AreEqual(5, LevelExperienceRewardCalculator.Calculate(null));
+        Assert.AreEqual(20, LevelExperienceRewardCalculator.Calculate(null));
     }
 
     [Test]
