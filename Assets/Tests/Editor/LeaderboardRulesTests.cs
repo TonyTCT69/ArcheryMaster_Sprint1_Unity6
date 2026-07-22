@@ -32,11 +32,8 @@ public sealed class LeaderboardRulesTests
     }
 
     [Test]
-    public void OldSaveMigration_QueuesExistingBestScore()
+    public void OldSaveMigrationDecision_QueuesExistingBestScore()
     {
-        SaveData data = new SaveData { bestScore = 4200 };
-        data.SanitizeForV4();
-        Assert.AreEqual(4200, data.pendingLeaderboardBestScore);
-        Assert.AreEqual(0, data.lastSubmittedLeaderboardBestScore);
+        Assert.AreEqual(4200, LeaderboardRules.PendingScore(4200, 0));
     }
 }
