@@ -315,6 +315,7 @@ public sealed class GameController : MonoBehaviour
     private PolygonCollider2D fruitCollider;
     private SpriteRenderer backgroundRenderer;
     private SpriteRenderer fruitGlowRenderer;
+    private SpriteRenderer bowRenderer;
 
     private Sprite[] archerFrames;
     private int currentArcherSkin;
@@ -384,6 +385,10 @@ public sealed class GameController : MonoBehaviour
     private float healingPotionSpawnChance = HealingPotionRules.DefaultSpawnChance;
     private bool currentTargetIsHealingPotion;
     private bool previousSpawnWasHealingPotion;
+    [SerializeField, Range(0f, 1f)] private float goldTargetSpawnChance = GoldRewardRules.GoldTargetSpawnChance;
+    [SerializeField, Range(0f, 1f)] private float goldHealingVialSpawnChance = GoldRewardRules.GoldVialSpawnChance;
+    [SerializeField, Min(0)] private int minimumLevelsBetweenGoldVials = GoldRewardRules.MinimumLevelsBetweenGoldVials;
+    private bool currentTargetIsGold;
 
     private bool heartRestoredAtCheckpoint;
     private int roundCoins;
@@ -1704,7 +1709,9 @@ public sealed class GameController : MonoBehaviour
             new Vector3(weaponOffset.x, weaponOffset.y, 0f);
         bowPivot.localPosition = bowRestLocalPosition;
 
-        CreateSprite("Bow", bowSprite, bowPivot, Vector3.zero, Vector3.one, 8);
+        bowRenderer = CreateSprite("Bow", bowSprite, bowPivot, Vector3.zero, Vector3.one, 8).GetComponent<SpriteRenderer>();
+        if (save.selectedCrossbowSkinId == "gold_crossbow")
+            bowRenderer.color = new Color(1f,0.72f,0.16f,1f);
 
         arrowSpawn = new GameObject("ArrowSpawn").transform;
         arrowSpawn.SetParent(bowPivot);
@@ -2320,12 +2327,11 @@ public sealed class GameController : MonoBehaviour
 
         bool spawnHealingPotion =
             healingPotionSprite != null &&
-            HealingPotionRules.CanSpawn(
-                lives,
-                MaxLives,
-                previousSpawnWasHealingPotion,
-                currentTargetIsHealingPotion) &&
-            Random.value < healingPotionSpawnChance;
+            GoldRewardRules.CanSpawnGoldVial(
+                save.goldHealingVialFeatureUnlocked,lives,MaxLives,level,
+                save.lastGoldVialSpawnLevel,currentTargetIsHealingPotion) &&
+            level - save.lastGoldVialSpawnLevel >= minimumLevelsBetweenGoldVials &&
+            Random.value < goldHealingVialSpawnChance;
 
         currentTargetIsHealingPotion = spawnHealingPotion;
         previousSpawnWasHealingPotion = spawnHealingPotion;
@@ -2333,11 +2339,23 @@ public sealed class GameController : MonoBehaviour
         if (spawnHealingPotion)
         {
             fruitRenderer.sprite = healingPotionSprite;
+            fruitRenderer.color = new Color(1f,0.78f,0.18f,1f);
+            save.lastGoldVialSpawnLevel = level;
+            currentTargetIsGold = false;
         }
         else
         {
             currentFruit = GetRandomUnlockedFruit();
             fruitRenderer.sprite = fruitSprites[currentFruit];
+            CollectionItemData spawnedTarget = CollectionManager.Instance != null
+                ? CollectionManager.Instance.GetItem(CollectionCategory.Target,currentFruit)
+                : null;
+            int targetBonus = spawnedTarget != null ? spawnedTarget.ExperienceBonus : 0;
+            currentTargetIsGold = GoldRewardRules.CanSpawnGoldTarget(
+                save.goldTargetFeatureUnlocked,false,targetBonus) && Random.value < goldTargetSpawnChance;
+            fruitRenderer.color = currentTargetIsGold
+                ? new Color(1f,0.72f,0.16f,1f)
+                : Color.white;
         }
         RefreshFruitCollider();
         fruit.gameObject.SetActive(true);
@@ -2599,6 +2617,8 @@ public sealed class GameController : MonoBehaviour
             Vector3.one * ArrowVisualScale,
             10
         );
+        if (save.selectedBoltSkinId == "gold_bolt")
+            loadedArrow.GetComponent<SpriteRenderer>().color = new Color(1f,0.72f,0.16f,1f);
 
         loadedArrowBody = loadedArrow.AddComponent<Rigidbody2D>();
         loadedArrowBody.bodyType = RigidbodyType2D.Kinematic;
@@ -3173,7 +3193,8 @@ public sealed class GameController : MonoBehaviour
                 CharacterExperienceBonus = GetLevelExperienceBonus(character),
                 CrossbowExperienceBonus = GetLevelExperienceBonus(crossbow),
                 BoltExperienceBonus = GetLevelExperienceBonus(bolt),
-                TargetExperienceBonus = GetLevelExperienceBonus(target)
+                TargetExperienceBonus = GoldRewardRules.GoldTargetBonus(
+                    GetLevelExperienceBonus(target),currentTargetIsGold)
             };
 
         int experience =
@@ -3253,6 +3274,8 @@ public sealed class GameController : MonoBehaviour
         bool perfect = normalizedDistance <= 0.30f;
 
         save.totalHits++;
+        if (currentTargetIsGold)
+            save.goldTargetsHit++;
         save.dailyHits++;
         MissionSystem.AddProgress(save, MissionProgressType.Hits);
 
@@ -3363,12 +3386,15 @@ public sealed class GameController : MonoBehaviour
             return false;
         }
 
-        int restoredLives = HealingPotionRules.RestoreOneLife(lives, MaxLives);
+        int restoredLives = GoldRewardRules.RestoreAllLives(lives, MaxLives);
         if (restoredLives == lives)
             return false;
 
         lives = restoredLives;
         displayedLives = lives;
+        save.goldHealingVialsCollected++;
+        AchievementSystem.Synchronize(save);
+        CommitSharedSave();
 
         return true;
     }
@@ -3511,6 +3537,7 @@ public sealed class GameController : MonoBehaviour
 
         FinalizeRunReward();
         SaveProgress();
+        AchievementSystem.Synchronize(save);
         OnlineLeaderboardManager.NotifyValidatedGameOver(score);
         AudioManager.Instance.PlayGameOver();
         return true;
@@ -4422,6 +4449,8 @@ public sealed class GameController : MonoBehaviour
         AddCompletedLevelExperience(level);
         score += 250;
         level++;
+        save.highestLevel = Mathf.Max(save.highestLevel,level);
+        AchievementSystem.Synchronize(save);
 
         MissionSystem.AddProgress(
             save,
@@ -4474,14 +4503,7 @@ public sealed class GameController : MonoBehaviour
 
     private void EvaluateAchievements()
     {
-        UnlockAchievement(0, save.totalHits >= 1);
-        UnlockAchievement(1, save.totalHits >= 10);
-        UnlockAchievement(2, save.totalHits >= 1);
-        UnlockAchievement(3, save.bestCombo >= 5);
-        UnlockAchievement(4, save.bestScore >= 1000);
-        UnlockAchievement(5, save.highestLevel >= 10);
-        UnlockAchievement(6, (save.unlockedBowsMask & 0b1111) == 0b1111);
-        UnlockAchievement(7, save.totalShots >= 100);
+        AchievementSystem.Synchronize(save);
     }
 
     private void UnlockAchievement(int achievementIndex, bool condition)
@@ -4650,6 +4672,7 @@ public sealed class GameController : MonoBehaviour
         level = 1;
         combo = 0;
         currentTargetIsHealingPotion = false;
+        currentTargetIsGold = false;
         previousSpawnWasHealingPotion = false;
         bestComboThisRun = 0;
         earnedXpThisRun = 0;

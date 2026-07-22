@@ -21,11 +21,13 @@ public sealed class AchievementMenuController : MonoBehaviour
     private readonly string[] categoryNames =
     {
         "TOUS",
-        "COMBAT",
         "PRÉCISION",
-        "BOSS",
         "PROGRESSION",
-        "COLLECTION"
+        "SCORE",
+        "COMBO",
+        "ENDURANCE",
+        "COLLECTION",
+        "SPÉCIAL"
     };
 
     private void Awake()
@@ -105,11 +107,11 @@ public sealed class AchievementMenuController : MonoBehaviour
     {
         Rect p = GetPanelRect();
 
-        categoryRects = new Rect[6];
+        categoryRects = new Rect[categoryNames.Length];
 
-        float categoryWidth = p.width * 0.135f;
-        float categoryGap = p.width * 0.012f;
-        float categoryStartX = p.x + p.width * 0.075f;
+        float categoryWidth = p.width * 0.105f;
+        float categoryGap = p.width * 0.008f;
+        float categoryStartX = p.x + p.width * 0.04f;
 
         for (int i = 0; i < categoryRects.Length; i++)
         {
@@ -160,10 +162,7 @@ public sealed class AchievementMenuController : MonoBehaviour
     {
         bool allCategories = categoryIndex == 0;
 
-        AchievementCategory category =
-            categoryIndex <= 1
-            ? AchievementCategory.Combat
-            : (AchievementCategory)(categoryIndex - 1);
+        AchievementCategory category = (AchievementCategory)Mathf.Max(0,categoryIndex - 1);
 
         return AchievementSystem.GetFiltered(
             allCategories,
@@ -306,7 +305,7 @@ public sealed class AchievementMenuController : MonoBehaviour
             int achievementIndex =
                 filtered[listIndex];
 
-            AchievementDefinition achievement =
+            RuntimeAchievementDefinition achievement =
                 AchievementSystem.All[
                     achievementIndex
                 ];
@@ -398,22 +397,9 @@ public sealed class AchievementMenuController : MonoBehaviour
                 smallStyle
             );
 
-            string reward =
-                achievement.CoinReward +
-                " PIÈCES";
-
-            int adjustedExperience =
-                ExperienceGainPolicy.Adjust(
-                    achievement.XpReward
-                );
-
-            if (adjustedExperience > 0)
-            {
-                reward +=
-                    "\n+" +
-                    adjustedExperience +
-                    " XP";
-            }
+            string reward = achievement.Rewards.Length > 0
+                ? achievement.Rewards[0].displayName
+                : "Récompense";
 
             if (CosmeticRewardSystem.TryGetAchievementReward(
                     achievementIndex,

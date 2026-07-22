@@ -11,6 +11,7 @@ public sealed class MainMenuController : MonoBehaviour
     private MainMenuCenterNavigation centerNavigation;
     private StatisticsMenuController statisticsMenu;
     private LeaderboardPanelController leaderboardPanel;
+    private AchievementMenuController achievementMenu;
     private bool transitionRunning;
     private float inputBlockedUntil;
 
@@ -74,6 +75,10 @@ public sealed class MainMenuController : MonoBehaviour
         statisticsMenu.Initialize(view);
         leaderboardPanel = gameObject.AddComponent<LeaderboardPanelController>();
         leaderboardPanel.Initialize(view);
+
+        achievementMenu = gameObject.AddComponent<AchievementMenuController>();
+        MainMenuAchievementShortcut achievementShortcut = gameObject.AddComponent<MainMenuAchievementShortcut>();
+        achievementShortcut.Initialize(view, achievementMenu.Open);
 
         MainMenuStatisticsShortcut statisticsShortcut =
             gameObject.AddComponent<MainMenuStatisticsShortcut>();

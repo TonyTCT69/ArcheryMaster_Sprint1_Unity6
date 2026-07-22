@@ -10,6 +10,7 @@ public sealed class MainMenuProfileController : MonoBehaviour
     private Text nameText;
     private Text identityName;
     private Text identityRank;
+    private Text identityTitle;
     private Text identityCharacter;
     private RawImage avatar;
     private RawImage identityAvatar;
@@ -106,7 +107,11 @@ public sealed class MainMenuProfileController : MonoBehaviour
 
         identityName = Label("PlayerName", parent, 29, FontStyle.Bold,
             TextAnchor.MiddleLeft);
-        SetRect(identityName.rectTransform, 0.40f, 0.66f, 0.88f, 0.78f);
+        SetRect(identityName.rectTransform, 0.40f, 0.70f, 0.88f, 0.80f);
+        identityTitle = Label("ProfileTitle", parent, 23, FontStyle.Normal,
+            TextAnchor.MiddleLeft);
+        identityTitle.color = FruitGardenUITheme.RipeGold;
+        SetRect(identityTitle.rectTransform, 0.40f, 0.60f, 0.88f, 0.70f);
         identityRank = Label("PlayerRank", parent, 27, FontStyle.Bold,
             TextAnchor.MiddleLeft);
         identityRank.color = FruitGardenUITheme.RipeGold;
@@ -114,6 +119,9 @@ public sealed class MainMenuProfileController : MonoBehaviour
         identityCharacter = Label("EquippedCharacter", parent, 23,
             FontStyle.Normal, TextAnchor.MiddleLeft);
         SetRect(identityCharacter.rectTransform, 0.40f, 0.40f, 0.88f, 0.52f);
+
+        Button titleSelector = Action("TITRE SUIVANT", parent, SelectNextTitle);
+        SetRect(titleSelector.GetComponent<RectTransform>(), 0.74f, 0.34f, 0.91f, 0.40f);
 
         nameInput = Input(parent);
         SetRect(nameInput.GetComponent<RectTransform>(), 0.40f, 0.22f,
@@ -206,6 +214,20 @@ public sealed class MainMenuProfileController : MonoBehaviour
         Refresh();
     }
 
+    private void SelectNextTitle()
+    {
+        SaveData save = GameManager.Instance != null ? GameManager.Instance.GetSharedSave() : SaveSystem.Load();
+        if (save == null) return;
+        int index = save.unlockedProfileTitleIds != null
+            ? save.unlockedProfileTitleIds.IndexOf(save.selectedProfileTitleId) : -1;
+        string next = "";
+        if (save.unlockedProfileTitleIds != null && index + 1 < save.unlockedProfileTitleIds.Count)
+            next = save.unlockedProfileTitleIds[index + 1];
+        if (!AchievementSystem.SelectTitle(save,next)) return;
+        if (GameManager.Instance != null) GameManager.Instance.SaveGame(); else SaveSystem.Save(save);
+        Refresh();
+    }
+
     private void Refresh()
     {
         SaveData save = GameManager.Instance != null
@@ -228,6 +250,8 @@ public sealed class MainMenuProfileController : MonoBehaviour
             identityName.text = save.playerDisplayName;
         if (identityRank != null)
             identityRank.text = "Rang " + Mathf.Max(1, save.playerRank);
+        if (identityTitle != null)
+            identityTitle.text = AchievementSystem.GetTitleDisplayName(save.selectedProfileTitleId);
         if (identityCharacter != null)
             identityCharacter.text = "Personnage : " +
                 (character != null ? character.Name : "ROWAN");

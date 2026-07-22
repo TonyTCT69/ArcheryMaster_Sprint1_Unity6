@@ -1,6 +1,21 @@
 [System.Serializable]
 public sealed class SaveData
 {
+    // Succès V3 : identifiants stables, collections JSON compatibles avec les
+    // anciennes sauvegardes (Unity initialise les champs absents par défaut).
+    public System.Collections.Generic.List<AchievementProgressData> achievementProgress = new System.Collections.Generic.List<AchievementProgressData>();
+    public System.Collections.Generic.List<string> unlockedProfileTitleIds = new System.Collections.Generic.List<string>();
+    public string selectedProfileTitleId = "";
+    public System.Collections.Generic.List<string> unlockedAchievementAvatarIds = new System.Collections.Generic.List<string>();
+    public System.Collections.Generic.List<string> unlockedCrossbowSkinIds = new System.Collections.Generic.List<string>();
+    public string selectedCrossbowSkinId = "";
+    public System.Collections.Generic.List<string> unlockedBoltSkinIds = new System.Collections.Generic.List<string>();
+    public string selectedBoltSkinId = "";
+    public bool goldTargetFeatureUnlocked = false;
+    public bool goldHealingVialFeatureUnlocked = false;
+    public long goldTargetsHit = 0L;
+    public long goldHealingVialsCollected = 0L;
+    public int lastGoldVialSpawnLevel = -1000;
     // Save System V2 — versionnement et diagnostic.
     public int saveSchemaVersion = 2;
     public string lastSavedUtc = "";
@@ -154,6 +169,16 @@ public sealed class SaveData
 
     public void SanitizeForV4()
     {
+        if (achievementProgress == null) achievementProgress = new System.Collections.Generic.List<AchievementProgressData>();
+        if (unlockedProfileTitleIds == null) unlockedProfileTitleIds = new System.Collections.Generic.List<string>();
+        if (unlockedAchievementAvatarIds == null) unlockedAchievementAvatarIds = new System.Collections.Generic.List<string>();
+        if (unlockedCrossbowSkinIds == null) unlockedCrossbowSkinIds = new System.Collections.Generic.List<string>();
+        if (unlockedBoltSkinIds == null) unlockedBoltSkinIds = new System.Collections.Generic.List<string>();
+        if (selectedProfileTitleId == null) selectedProfileTitleId = "";
+        if (selectedCrossbowSkinId == null) selectedCrossbowSkinId = "";
+        if (selectedBoltSkinId == null) selectedBoltSkinId = "";
+        goldTargetsHit = System.Math.Max(0L, goldTargetsHit);
+        goldHealingVialsCollected = System.Math.Max(0L, goldHealingVialsCollected);
         bestScore = UnityEngine.Mathf.Max(0, bestScore);
         lastSubmittedLeaderboardBestScore = UnityEngine.Mathf.Clamp(lastSubmittedLeaderboardBestScore, 0, bestScore);
         pendingLeaderboardBestScore = UnityEngine.Mathf.Max(pendingLeaderboardBestScore,

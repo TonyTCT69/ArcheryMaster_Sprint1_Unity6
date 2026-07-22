@@ -88,6 +88,9 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         }
         cards.Clear();
 
+        if (!filtersTargets && (category == CollectionCategory.Bow || category == CollectionCategory.Arrow))
+            CreateSkinCard();
+
         IReadOnlyList<CollectionItemData> items = CollectionManager.Instance.GetDisplayItems(category);
         for (int i = 0; i < items.Count; i++)
         {
@@ -154,6 +157,22 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         scrollRect.movementType = ScrollRect.MovementType.Clamped;
         scrollRect.scrollSensitivity = 42f;
         CreateLockedPopup();
+    }
+
+    private void CreateSkinCard()
+    {
+        SaveData save=GameManager.Instance!=null?GameManager.Instance.GetSharedSave():SaveSystem.Load();
+        if(save==null)return;
+        bool bow=category==CollectionCategory.Bow;
+        string id=bow?"gold_crossbow":"gold_bolt";
+        List<string> unlocked=bow?save.unlockedCrossbowSkinIds:save.unlockedBoltSkinIds;
+        if(unlocked==null||!unlocked.Contains(id))return;
+        string selected=bow?save.selectedCrossbowSkinId:save.selectedBoltSkinId;
+        GameObject card=CreateImage("Skin_Gold",content,FruitGardenUITheme.GetPanelSprite(),new Color(0.30f,0.15f,0.035f,1f));
+        CreateText("Label",card.transform,"SKINS\nGOLD\n"+(selected==id?"SÉLECTIONNÉ":"SÉLECTIONNER"),22,FruitGardenUITheme.RipeGold);
+        Button button=card.AddComponent<Button>();button.targetGraphic=card.GetComponent<Image>();
+        button.onClick.AddListener(()=>{string next=selected==id?"":id;bool ok=bow?AchievementSystem.SelectCrossbowSkin(save,next):AchievementSystem.SelectBoltSkin(save,next);if(!ok)return;if(GameManager.Instance!=null)GameManager.Instance.SaveGame();else SaveSystem.Save(save);PlayClick();Refresh();});
+        cards.Add(button);
     }
 
     private void CreateCard(CollectionItemData item)

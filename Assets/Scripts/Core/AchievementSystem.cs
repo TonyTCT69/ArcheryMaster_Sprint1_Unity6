@@ -2,248 +2,146 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum AchievementCategory
+public enum AchievementCategory { Progression, Precision, Score, Combo, Endurance, Collection, Special }
+public enum AchievementConditionType { GamesPlayed, TotalTargetsHit, ConsecutiveHits, BestCombo, BestScore, HighestLevel, CurrentRank, TotalExperience, TargetsHitWithoutMiss, SpecialTargetsHit, VictimHits, CrossbowsUnlocked, BoltsUnlocked, AvatarsUnlocked, GoldTargetsHit, GoldHealingVialsCollected }
+public enum AchievementRewardType { ProfileTitle, Avatar, CrossbowSkin, BoltSkin, GoldTargetFeature, GoldHealingVialFeature }
+
+[Serializable]
+public sealed class AchievementProgressData
 {
-    Combat,
-    Precision,
-    Boss,
-    Progression,
-    Collection
+    public string achievementId;
+    public long currentValue;
+    public bool isCompleted;
+    public bool isRewardClaimed;
+    public long completedAtUnixTime;
 }
 
-public sealed class AchievementDefinition
+[Serializable]
+public sealed class AchievementRewardDefinition
 {
-    public readonly string Name;
-    public readonly string Description;
-    public readonly AchievementCategory Category;
-    public readonly int Target;
-    public readonly int CoinReward;
-    public readonly int XpReward;
-    public readonly Func<SaveData,int> Progress;
+    public AchievementRewardType rewardType;
+    public string rewardId;
+    public string displayName;
+    public Sprite previewSprite;
 
-    public AchievementDefinition(
-        string name,
-        string description,
-        AchievementCategory category,
-        int target,
-        int coinReward,
-        int xpReward,
-        Func<SaveData,int> progress)
-    {
-        Name = name;
-        Description = description;
-        Category = category;
-        Target = target;
-        CoinReward = coinReward;
-        XpReward = xpReward;
-        Progress = progress;
-    }
+    public AchievementRewardDefinition(AchievementRewardType type, string id, string name)
+    { rewardType = type; rewardId = id; displayName = name; }
+}
+
+[CreateAssetMenu(menuName = "Archery Master/Achievements/Achievement")]
+public sealed class AchievementDefinition : ScriptableObject
+{
+    public string id;
+    public string displayName;
+    [TextArea] public string description;
+    public AchievementCategory category;
+    public AchievementConditionType conditionType;
+    public long targetValue;
+    public Sprite icon;
+    public bool hiddenUntilCompleted;
+    public AchievementRewardDefinition[] rewards;
+}
+
+public sealed class RuntimeAchievementDefinition
+{
+    public readonly string Id, Name, Description;
+    public readonly AchievementCategory Category;
+    public readonly AchievementConditionType Condition;
+    public readonly int Target;
+    public int CoinReward => 0;
+    public int XpReward => 0;
+    public readonly AchievementRewardDefinition[] Rewards;
+    public RuntimeAchievementDefinition(string id, string name, string description, AchievementCategory category, AchievementConditionType condition, long target, params AchievementRewardDefinition[] rewards)
+    { Id=id; Name=name; Description=description; Category=category; Condition=condition; Target=(int)Math.Min(int.MaxValue,Math.Max(0,target)); Rewards=rewards ?? Array.Empty<AchievementRewardDefinition>(); }
 }
 
 public static class AchievementSystem
 {
-    public static readonly AchievementDefinition[] All =
+    private static AchievementRewardDefinition R(AchievementRewardType t,string id,string n) => new AchievementRewardDefinition(t,id,n);
+    public static readonly RuntimeAchievementDefinition[] All =
     {
-        new("PREMIER CARREAU","Tirer un carreau.",AchievementCategory.Combat,1,20,20,s=>s.totalShots),
-        new("ARCHER ACTIF","Tirer 100 carreaux.",AchievementCategory.Combat,100,35,50,s=>s.totalShots),
-        new("PLUIE DE CARREAUX","Tirer 500 carreaux.",AchievementCategory.Combat,500,60,120,s=>s.totalShots),
-        new("ARSENAL INÉPUISABLE","Tirer 2000 carreaux.",AchievementCategory.Combat,2000,100,350,s=>s.totalShots),
-
-        new("PREMIÈRE TOUCHE","Toucher une cible.",AchievementCategory.Precision,1,20,30,s=>s.totalHits),
-        new("ŒIL DE LYNX","Toucher 25 cibles.",AchievementCategory.Precision,25,40,70,s=>s.totalHits),
-        new("SANS TREMBLER","Toucher 300 cibles.",AchievementCategory.Precision,300,70,220,s=>s.totalHits),
-        new("MAÎTRE ARCHER","Toucher 1500 cibles.",AchievementCategory.Precision,1500,120,700,s=>s.totalHits),
-
-        new("CUEILLETTE","Toucher 10 fruits.",AchievementCategory.Combat,10,25,30,s=>s.totalHits),
-        new("PANIER PLEIN","Toucher 50 fruits.",AchievementCategory.Combat,50,45,80,s=>s.totalHits),
-        new("MARCHÉ ENTIER","Toucher 250 fruits.",AchievementCategory.Combat,250,75,240,s=>s.totalHits),
-        new("ROI DES FRUITS","Toucher 1000 fruits.",AchievementCategory.Combat,1000,140,850,s=>s.totalHits),
-
-        new("PREMIER PALIER","Terminer 10 niveaux.",AchievementCategory.Progression,10,25,40,s=>s.levelsCompletedV4),
-        new("ROUTE FORESTIÈRE","Terminer 50 niveaux.",AchievementCategory.Progression,50,60,100,s=>s.levelsCompletedV4),
-        new("LONGUE AVENTURE","Terminer 200 niveaux.",AchievementCategory.Progression,200,25,240,s=>s.levelsCompletedV4),
-        new("ÉPOPÉE SANS FIN","Terminer 1000 niveaux.",AchievementCategory.Progression,1000,45,600,s=>s.levelsCompletedV4),
-
-        new("APPRENTI","Atteindre le niveau 5.",AchievementCategory.Progression,5,25,50,s=>s.highestLevel),
-        new("AVENTURIER","Atteindre le niveau 10.",AchievementCategory.Progression,10,30,100,s=>s.highestLevel),
-        new("VÉTÉRAN","Atteindre le niveau 25.",AchievementCategory.Progression,25,90,300,s=>s.highestLevel),
-        new("ARCHER LÉGENDAIRE","Atteindre le niveau 50.",AchievementCategory.Progression,50,160,900,s=>s.highestLevel),
-
-        new("BOURSE PLEINE","Posséder 1000 pièces.",AchievementCategory.Progression,1000,35,50,s=>s.coins),
-        new("TRÉSORIER","Posséder 5000 pièces.",AchievementCategory.Progression,5000,60,140,s=>s.coins),
-        new("FORTUNE","Posséder 20000 pièces.",AchievementCategory.Progression,20000,110,400,s=>s.coins),
-        new("ROI DE L'OR","Posséder 50000 pièces.",AchievementCategory.Progression,50000,180,1000,s=>s.coins),
-
-        new("ENCHAÎNEMENT","Atteindre un combo de 3.",AchievementCategory.Precision,3,25,30,s=>s.bestCombo),
-        new("RYTHME PARFAIT","Atteindre un combo de 5.",AchievementCategory.Precision,5,45,70,s=>s.bestCombo),
-        new("INARRÊTABLE","Atteindre un combo de 10.",AchievementCategory.Precision,10,75,220,s=>s.bestCombo),
-        new("COMBO MYTHIQUE","Atteindre un combo de 20.",AchievementCategory.Precision,20,120,650,s=>s.bestCombo),
-
-        new("HABITUÉ","Jouer 10 parties.",AchievementCategory.Progression,10,25,30,s=>s.totalGames),
-        new("PASSIONNÉ","Jouer 50 parties.",AchievementCategory.Progression,50,35,100,s=>s.totalGames),
-        new("CENTURION","Jouer 100 parties.",AchievementCategory.Progression,100,80,250,s=>s.totalGames),
-        new("INFATIGABLE","Jouer 500 parties.",AchievementCategory.Progression,500,160,900,s=>s.totalGames),
-
-        new("RANG 5","Atteindre le rang joueur 5.",AchievementCategory.Progression,5,45,80,s=>s.playerRank),
-        new("RANG 10","Atteindre le rang joueur 10.",AchievementCategory.Progression,10,70,200,s=>s.playerRank),
-        new("RANG 20","Atteindre le rang joueur 20.",AchievementCategory.Progression,20,120,300,s=>s.playerRank),
-        new("RANG 30","Atteindre le rang joueur 30.",AchievementCategory.Progression,30,175,1000,s=>s.playerRank),
-
-        new("COLLECTION D'ARBALÈTES","Débloquer les 4 arbalètes.",AchievementCategory.Collection,4,90,250,s=>CountBits(s.unlockedBowsMask)),
-        new("CARQUOIS COMPLET","Débloquer les 6 carreaux.",AchievementCategory.Collection,6,90,250,s=>CountBits(s.unlockedArrowsMask)),
-        new("GARDE-ROBE","Débloquer les 4 archers.",AchievementCategory.Collection,4,100,300,s=>CountBits(s.unlockedArcherSkinsMask)),
-        new("ARSENAL MAGIQUE","Débloquer les 6 effets.",AchievementCategory.Collection,6,35,300,s=>CountBits(s.unlockedEffectsMask))
+        new RuntimeAchievementDefinition("first_target_hit","Premier succès","Touchez votre première cible.",AchievementCategory.Precision,AchievementConditionType.TotalTargetsHit,1,R(AchievementRewardType.ProfileTitle,"crossbow_novice","Novice de l'arbalète")),
+        new RuntimeAchievementDefinition("targets_hit_100","Tireur confirmé","Touchez 100 cibles.",AchievementCategory.Precision,AchievementConditionType.TotalTargetsHit,100,R(AchievementRewardType.Avatar,"avatar_hawk","Avatar Œil de faucon")),
+        new RuntimeAchievementDefinition("combo_10","Infaillible","Atteignez un combo de 10.",AchievementCategory.Combo,AchievementConditionType.BestCombo,10,R(AchievementRewardType.ProfileTitle,"infallible","Infaillible"),R(AchievementRewardType.BoltSkin,"gold_bolt","Carreau Gold")),
+        new RuntimeAchievementDefinition("score_1000","Premier millier","Obtenez un score de 1 000.",AchievementCategory.Score,AchievementConditionType.BestScore,1000,R(AchievementRewardType.Avatar,"avatar_champion","Avatar Champion")),
+        new RuntimeAchievementDefinition("score_10000","Maître archer","Obtenez un score de 10 000.",AchievementCategory.Score,AchievementConditionType.BestScore,10000,R(AchievementRewardType.ProfileTitle,"master_archer","Maître archer")),
+        new RuntimeAchievementDefinition("score_50000","Légende","Obtenez un score de 50 000.",AchievementCategory.Score,AchievementConditionType.BestScore,50000,R(AchievementRewardType.CrossbowSkin,"gold_crossbow","Arbalète Gold")),
+        new RuntimeAchievementDefinition("level_25","Aventurier","Atteignez le niveau 25 au cours d'une partie.",AchievementCategory.Progression,AchievementConditionType.HighestLevel,25,R(AchievementRewardType.Avatar,"avatar_adventurer","Avatar Aventurier")),
+        new RuntimeAchievementDefinition("level_50","Survivant","Atteignez le niveau 50.",AchievementCategory.Endurance,AchievementConditionType.HighestLevel,50,R(AchievementRewardType.GoldTargetFeature,"gold_targets","Cibles Gold")),
+        new RuntimeAchievementDefinition("rank_50","Maître du jeu","Atteignez le rang 50.",AchievementCategory.Progression,AchievementConditionType.CurrentRank,50,R(AchievementRewardType.ProfileTitle,"game_master","Maître du jeu")),
+        new RuntimeAchievementDefinition("gold_targets_25","Chasseur d'or","Touchez 25 cibles Gold.",AchievementCategory.Special,AchievementConditionType.GoldTargetsHit,25,R(AchievementRewardType.GoldHealingVialFeature,"gold_healing_vial","Fiole de soin Gold")),
+        new RuntimeAchievementDefinition("gold_targets_100","Légende dorée","Touchez 100 cibles Gold.",AchievementCategory.Special,AchievementConditionType.GoldTargetsHit,100,R(AchievementRewardType.ProfileTitle,"golden_legend","Légende dorée")),
+        new RuntimeAchievementDefinition("gold_vials_10","Élixir de vie","Récupérez 10 fioles de soin Gold.",AchievementCategory.Special,AchievementConditionType.GoldHealingVialsCollected,10,R(AchievementRewardType.Avatar,"avatar_alchemist","Avatar Alchimiste"))
     };
 
     public static int Count => All.Length;
-
-    public static int GetProgress(SaveData data, int index)
+    public static void Synchronize(SaveData save)
     {
-        if (!IsValid(index) || data == null)
-            return 0;
-
-        return Mathf.Max(0,All[index].Progress(data));
-    }
-
-    public static bool IsComplete(SaveData data, int index)
-    {
-        return GetProgress(data,index) >= All[index].Target;
-    }
-
-    public static bool IsClaimed(SaveData data, int index)
-    {
-        if (!IsValid(index) || data == null)
-            return false;
-
-        ulong mask = ParseMask(data.achievementsClaimedV2);
-        return (mask & (1UL << index)) != 0UL;
-    }
-
-    public static bool HasClaimable(SaveData data)
-    {
-        for (int i = 0; i < Count; i++)
+        if (save == null) return;
+        EnsureCollections(save);
+        var known = new HashSet<string>();
+        for (int i=0;i<All.Length;i++)
         {
-            if (IsComplete(data,i) && !IsClaimed(data,i))
-                return true;
+            var d=All[i];
+            if (!known.Add(d.Id)) { Debug.LogError("Identifiant de succès dupliqué : "+d.Id); continue; }
+            var p=Find(save,d.Id) ?? Add(save,d.Id);
+            long official=GetOfficialValue(save,d.Condition);
+            p.currentValue=Math.Max(p.currentValue,official);
+            if (!p.isCompleted && p.currentValue>=d.Target) { p.isCompleted=true; p.completedAtUnixTime=DateTimeOffset.UtcNow.ToUnixTimeSeconds(); AchievementEvents.RaiseCompleted(d); }
         }
-
-        return false;
     }
 
-    public static int CountClaimed(SaveData data)
+    public static int GetProgress(SaveData save,int index) { Synchronize(save); var p=Valid(index)?Find(save,All[index].Id):null; return (int)Math.Min(int.MaxValue,p?.currentValue ?? 0); }
+    public static bool IsComplete(SaveData save,int index) { Synchronize(save); var p=Valid(index)?Find(save,All[index].Id):null; return p != null && p.isCompleted; }
+    public static bool IsClaimed(SaveData save,int index) { Synchronize(save); var p=Valid(index)?Find(save,All[index].Id):null; return p != null && p.isRewardClaimed; }
+    public static bool HasClaimable(SaveData save) { Synchronize(save); for(int i=0;i<Count;i++) if(IsComplete(save,i)&&!IsClaimed(save,i)) return true; return false; }
+    public static int CountClaimed(SaveData save) { Synchronize(save); int n=0; for(int i=0;i<Count;i++) if(IsComplete(save,i)) n++; return n; }
+    public static List<int> GetFiltered(bool all,AchievementCategory category) { var r=new List<int>(); for(int i=0;i<Count;i++) if(all||All[i].Category==category) r.Add(i); return r; }
+
+    public static bool Claim(SaveData save,int index)
     {
-        int count = 0;
-
-        for (int i = 0; i < Count; i++)
-        {
-            if (IsClaimed(data,i))
-                count++;
-        }
-
-        return count;
+        if (!Valid(index)||save==null) return false; Synchronize(save);
+        var p=Find(save,All[index].Id); if(p==null||!p.isCompleted||p.isRewardClaimed) return false;
+        if(!GrantAll(save,All[index].Rewards)) return false;
+        p.isRewardClaimed=true; SaveSystem.Save(save); AchievementEvents.RaiseRewardClaimed(All[index]); return true;
     }
 
-    public static bool Claim(SaveData data, int index)
+    public static bool SelectTitle(SaveData save,string id) { EnsureCollections(save); if(string.IsNullOrEmpty(id)){save.selectedProfileTitleId="";return true;} if(!save.unlockedProfileTitleIds.Contains(id))return false;save.selectedProfileTitleId=id;return true; }
+    public static string GetTitleDisplayName(string id){if(string.IsNullOrEmpty(id))return "Aucun titre";for(int i=0;i<All.Length;i++)for(int j=0;j<All[i].Rewards.Length;j++)if(All[i].Rewards[j].rewardType==AchievementRewardType.ProfileTitle&&All[i].Rewards[j].rewardId==id)return All[i].Rewards[j].displayName;return id;}
+    public static bool SelectCrossbowSkin(SaveData save,string id) { EnsureCollections(save); if(string.IsNullOrEmpty(id)||save.unlockedCrossbowSkinIds.Contains(id)){save.selectedCrossbowSkinId=id??"";return true;}return false; }
+    public static bool SelectBoltSkin(SaveData save,string id) { EnsureCollections(save); if(string.IsNullOrEmpty(id)||save.unlockedBoltSkinIds.Contains(id)){save.selectedBoltSkinId=id??"";return true;}return false; }
+
+    private static bool GrantAll(SaveData s,AchievementRewardDefinition[] rewards)
     {
-        if (!IsValid(index) ||
-            data == null ||
-            !IsComplete(data,index) ||
-            IsClaimed(data,index))
-        {
-            return false;
-        }
-
-        AchievementDefinition achievement = All[index];
-
-        ulong mask = ParseMask(data.achievementsClaimedV2);
-        mask |= 1UL << index;
-        data.achievementsClaimedV2 = mask.ToString();
-
-        data.coins += achievement.CoinReward;
-        data.playerXp += ExperienceGainPolicy.Adjust(
-            achievement.XpReward
-        );
-        data.achievementsRewardsClaimed++;
-
-        CosmeticRewardSystem.ApplyAchievementReward(
-            data,
-            index
-        );
-
-        ChestRarity achievementRarity =
-            achievement.Target >= 500
-            ? ChestRarity.Silver
-            : ChestRarity.Bronze;
-
-        ChestSystem.AddKey(data,achievementRarity,1);
-
-        if (achievement.Target >= 500)
-            ChestSystem.AddChest(
-                data,
-                achievementRarity,
-                1
-            );
-
-        NormalizeRank(data);
-        SaveSystem.Save(data);
+        if(rewards==null)return true;
+        for(int i=0;i<rewards.Length;i++) if(rewards[i]==null||string.IsNullOrWhiteSpace(rewards[i].rewardId)) return false;
+        for(int i=0;i<rewards.Length;i++){var r=rewards[i];switch(r.rewardType){case AchievementRewardType.ProfileTitle:AddUnique(s.unlockedProfileTitleIds,r.rewardId);break;case AchievementRewardType.Avatar:AddUnique(s.unlockedAchievementAvatarIds,r.rewardId);break;case AchievementRewardType.CrossbowSkin:AddUnique(s.unlockedCrossbowSkinIds,r.rewardId);break;case AchievementRewardType.BoltSkin:AddUnique(s.unlockedBoltSkinIds,r.rewardId);break;case AchievementRewardType.GoldTargetFeature:s.goldTargetFeatureUnlocked=true;break;case AchievementRewardType.GoldHealingVialFeature:s.goldHealingVialFeatureUnlocked=true;break;}}
         return true;
     }
+    private static long GetOfficialValue(SaveData s,AchievementConditionType c){switch(c){case AchievementConditionType.GamesPlayed:return s.totalGames;case AchievementConditionType.TotalTargetsHit:return s.totalHits;case AchievementConditionType.BestCombo:return s.bestCombo;case AchievementConditionType.BestScore:return s.bestScore;case AchievementConditionType.HighestLevel:return s.highestLevel;case AchievementConditionType.CurrentRank:return s.playerRank;case AchievementConditionType.TotalExperience:return s.totalEarnedExperience;case AchievementConditionType.CrossbowsUnlocked:return CountBits(s.unlockedBowsMask);case AchievementConditionType.BoltsUnlocked:return CountBits(s.unlockedArrowsMask);case AchievementConditionType.GoldTargetsHit:return s.goldTargetsHit;case AchievementConditionType.GoldHealingVialsCollected:return s.goldHealingVialsCollected;default:return 0;}}
+    private static void EnsureCollections(SaveData s){if(s==null)return;if(s.achievementProgress==null)s.achievementProgress=new List<AchievementProgressData>();if(s.unlockedProfileTitleIds==null)s.unlockedProfileTitleIds=new List<string>();if(s.unlockedAchievementAvatarIds==null)s.unlockedAchievementAvatarIds=new List<string>();if(s.unlockedCrossbowSkinIds==null)s.unlockedCrossbowSkinIds=new List<string>();if(s.unlockedBoltSkinIds==null)s.unlockedBoltSkinIds=new List<string>();}
+    private static AchievementProgressData Find(SaveData s,string id){for(int i=0;i<s.achievementProgress.Count;i++)if(s.achievementProgress[i]!=null&&s.achievementProgress[i].achievementId==id)return s.achievementProgress[i];return null;}
+    private static AchievementProgressData Add(SaveData s,string id){var p=new AchievementProgressData{achievementId=id};s.achievementProgress.Add(p);return p;}
+    private static void AddUnique(List<string> list,string id){if(!list.Contains(id))list.Add(id);}
+    private static bool Valid(int i)=>i>=0&&i<All.Length;
+    private static int CountBits(int value){int n=0;uint v=unchecked((uint)value);while(v!=0){n+=(int)(v&1);v>>=1;}return n;}
+}
 
-    public static List<int> GetFiltered(
-        bool allCategories,
-        AchievementCategory category)
-    {
-        List<int> result = new();
+public static class AchievementEvents
+{
+    public static event Action<RuntimeAchievementDefinition> Completed;
+    public static event Action<RuntimeAchievementDefinition> RewardClaimed;
+    internal static void RaiseCompleted(RuntimeAchievementDefinition d)=>Completed?.Invoke(d);
+    internal static void RaiseRewardClaimed(RuntimeAchievementDefinition d)=>RewardClaimed?.Invoke(d);
+}
 
-        for (int i = 0; i < Count; i++)
-        {
-            if (allCategories || All[i].Category == category)
-                result.Add(i);
-        }
-
-        return result;
-    }
-
-    private static void NormalizeRank(SaveData data)
-    {
-        int required = GetXpRequired(data.playerRank);
-
-        while (data.playerXp >= required)
-        {
-            data.playerXp -= required;
-            data.playerRank++;
-            required = GetXpRequired(data.playerRank);
-        }
-    }
-
-    private static int GetXpRequired(int rank)
-    {
-        return 250 + Mathf.Max(0,rank - 1) * 90;
-    }
-
-    private static ulong ParseMask(string value)
-    {
-        return ulong.TryParse(value,out ulong parsed)
-            ? parsed
-            : 0UL;
-    }
-
-    private static bool IsValid(int index)
-    {
-        return index >= 0 && index < Count;
-    }
-
-    private static int CountBits(int value)
-    {
-        int count = 0;
-        uint bits = unchecked((uint)value);
-
-        while (bits != 0)
-        {
-            count += (int)(bits & 1U);
-            bits >>= 1;
-        }
-
-        return count;
-    }
+public static class GoldRewardRules
+{
+    public const float GoldTargetSpawnChance=0.05f;
+    public const float GoldVialSpawnChance=0.02f;
+    public const int MinimumLevelsBetweenGoldVials=10;
+    public static bool CanSpawnGoldTarget(bool unlocked,bool specialActive,int targetBonus)=>unlocked&&!specialActive&&targetBonus>0;
+    public static int GoldTargetBonus(int normalTargetBonus,bool isGold)=>isGold?Math.Max(0,normalTargetBonus)*2:Math.Max(0,normalTargetBonus);
+    public static bool CanSpawnGoldVial(bool unlocked,int lives,int maximum,int level,int lastLevel,bool otherSpecialActive)=>unlocked&&lives>0&&lives<maximum&&!otherSpecialActive&&level-lastLevel>=MinimumLevelsBetweenGoldVials;
+    public static int RestoreAllLives(int lives,int maximum)=>Math.Min(Math.Max(0,maximum),Math.Max(0,lives)<Math.Max(0,maximum)?Math.Max(0,maximum):Math.Max(0,lives));
 }
