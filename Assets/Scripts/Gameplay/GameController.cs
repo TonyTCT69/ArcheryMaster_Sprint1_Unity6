@@ -531,6 +531,7 @@ public sealed class GameController : MonoBehaviour
 
     // V4 Sprint 5 : fruits smaller and resting directly on the victim's head.
     private const float FruitScaleFactor = 0.60f;
+    private const float TargetSizeMultiplier = 1.10f;
     private float currentFruitBaseScale = 0.60f;
 
     private void AcquireSharedSave()
@@ -1292,8 +1293,9 @@ public sealed class GameController : MonoBehaviour
         bowSprite = bowSprites[bowIndex];
         int arrowIndex = activeBoltId;
 
+        int arrowSpriteIndex = arrowIndex >= 4 ? arrowIndex + 1 : arrowIndex;
         arrowSprite = LoadSprite(
-            "Gameplay/Arrows/arrow_" + arrowIndex,
+            "Gameplay/Arrows/arrow_" + arrowSpriteIndex,
             720f
         );
         // Les sprites 4 et 5 seront fournis par l'utilisateur. Le carreau neutre
@@ -2401,7 +2403,7 @@ public sealed class GameController : MonoBehaviour
             normalizedScale,
             0.46f,
             0.64f
-        );
+        ) * TargetSizeMultiplier;
     }
 
     private void RefreshFruitCollider()

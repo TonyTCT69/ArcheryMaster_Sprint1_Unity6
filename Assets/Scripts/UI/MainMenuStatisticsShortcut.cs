@@ -95,6 +95,6 @@ public sealed class MainMenuStatisticsShortcut : MonoBehaviour
 
         float scale = aspect <= 1.65f ? 0.84f : 1f;
         buttonRect.localScale = Vector3.one * scale;
-        buttonRect.anchoredPosition = new Vector2(32f, -132f);
+        buttonRect.anchoredPosition = new Vector2(32f, -164f);
     }
 }

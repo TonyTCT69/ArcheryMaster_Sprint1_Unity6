@@ -40,6 +40,10 @@ public sealed class MainMenuController : MonoBehaviour
 
         view.Build();
 
+        MainMenuProfileController profile =
+            gameObject.AddComponent<MainMenuProfileController>();
+        profile.Initialize(view);
+
         animator.Initialize(view);
 
         quitDialog =

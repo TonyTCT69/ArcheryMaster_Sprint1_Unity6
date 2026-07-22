@@ -47,6 +47,7 @@ public sealed class SaveData
 
     public int playerXp = 0;
     public int playerRank = 1;
+    public string playerDisplayName = "Joueur";
     // Ancienne statistique conservee uniquement pour lire les sauvegardes
     // existantes. Le total affiche est derive du rang et de playerXp.
     public long totalEarnedExperience = 0L;
@@ -147,6 +148,11 @@ public sealed class SaveData
 
     public void SanitizeForV4()
     {
+        if (string.IsNullOrWhiteSpace(playerDisplayName))
+            playerDisplayName = "Joueur";
+        playerDisplayName = playerDisplayName.Trim().Replace("\r", "").Replace("\n", "");
+        if (playerDisplayName.Length > 16)
+            playerDisplayName = playerDisplayName.Substring(0, 16);
         if (totalEarnedExperience < 0L)
             totalEarnedExperience = 0L;
 

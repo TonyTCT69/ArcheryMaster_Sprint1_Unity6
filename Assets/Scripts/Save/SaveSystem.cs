@@ -90,6 +90,8 @@ public static class SaveSystem
         "ARCHERY_MASTER_PLAYER_XP";
     private const string PlayerRankKey =
         "ARCHERY_MASTER_PLAYER_RANK";
+    private const string PlayerDisplayNameKey =
+        "ARCHERY_MASTER_PLAYER_DISPLAY_NAME";
     private const string TotalEarnedExperienceKey =
         "ARCHERY_MASTER_TOTAL_EARNED_EXPERIENCE";
     private const string ChestsOpenedKey =
@@ -256,6 +258,8 @@ public static class SaveSystem
                 PlayerPrefs.GetInt(PlayerXpKey, 0),
             playerRank =
                 PlayerPrefs.GetInt(PlayerRankKey, 1),
+            playerDisplayName =
+                PlayerPrefs.GetString(PlayerDisplayNameKey, "Joueur"),
             totalEarnedExperience = ReadNonNegativeLong(
                 TotalEarnedExperienceKey),
             chestsOpened =
@@ -437,6 +441,7 @@ public static class SaveSystem
         PlayerPrefs.SetInt(UnlockedWorldsMaskKey, data.unlockedWorldsMask);
         PlayerPrefs.SetInt(PlayerXpKey, data.playerXp);
         PlayerPrefs.SetInt(PlayerRankKey, data.playerRank);
+        PlayerPrefs.SetString(PlayerDisplayNameKey, data.playerDisplayName ?? "Joueur");
         PlayerPrefs.SetString(
             TotalEarnedExperienceKey,
             data.totalEarnedExperience.ToString(CultureInfo.InvariantCulture));

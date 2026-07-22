@@ -19,6 +19,7 @@ public sealed class HUDController : MonoBehaviour
     private Text levelValue;
     private Text livesValue;
     private Text powerValue;
+    private Text windValue;
     private Text notificationText;
     private Text xpGainText;
     private Text scoreGainText;
@@ -56,6 +57,7 @@ public sealed class HUDController : MonoBehaviour
     private RectTransform livesPanelRect;
     private RectTransform powerBarRect;
     private RectTransform pauseButtonRect;
+    private RectTransform windIndicatorRect;
     private bool gameplayTransformReferencesCaptured;
     private Vector2 pauseButtonReferenceAnchoredPosition;
     private Quaternion pauseButtonReferenceLocalRotation;
@@ -246,6 +248,7 @@ public sealed class HUDController : MonoBehaviour
         CreateLevelPanel();
         CreatePowerBar();
         CreatePauseButton();
+        CreateWindIndicator();
         CreateFeedback();
         CreatePauseOverlay();
         CreatePauseQuitConfirmationOverlay();
@@ -711,6 +714,25 @@ public sealed class HUDController : MonoBehaviour
                 1f,
                 0f
             );
+    }
+
+    private void CreateWindIndicator()
+    {
+        GameObject indicator = new GameObject("WindIndicator");
+        indicator.transform.SetParent(safeAreaRect, false);
+        Image background = indicator.AddComponent<Image>();
+        background.color = new Color(0.12f, 0.07f, 0.025f, 0.92f);
+        background.raycastTarget = false;
+        Outline outline = indicator.AddComponent<Outline>();
+        outline.effectColor = FruitGardenUITheme.RipeGold;
+        outline.effectDistance = new Vector2(2f, -2f);
+        windIndicatorRect = background.rectTransform;
+        windIndicatorRect.anchorMin = windIndicatorRect.anchorMax = new Vector2(0.5f, 0f);
+        windIndicatorRect.pivot = new Vector2(0.5f, 0f);
+        windIndicatorRect.sizeDelta = new Vector2(170f, 58f);
+        windValue = CreateText(indicator.transform, "Value", "0.0", 21,
+            FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
+        Stretch(windValue.rectTransform);
     }
 
     private void CreateFeedback()
@@ -1804,10 +1826,15 @@ public sealed class HUDController : MonoBehaviour
         float strength,
         string intensityLabel)
     {
-        // Compatibilité avec LevelController et WindManager.
-        // Le vent n'est pas affiché dans ce nouveau HUD Canvas,
-        // mais la méthode reste disponible pour ne pas casser
-        // les systèmes existants du projet.
+        if (windValue != null)
+        {
+            string value = Mathf.Abs(strength).ToString("0.0");
+            windValue.text = strength < -0.005f
+                ? "← " + value
+                : strength > 0.005f ? value + " →" : value;
+        }
+
+        // Valeur réelle fournie par LevelController et WindManager.
     }
 
     private void RefreshValues(
@@ -2548,6 +2575,15 @@ public sealed class HUDController : MonoBehaviour
                 -38f,
                 38f
             );
+
+        if (windIndicatorRect != null)
+        {
+            float powerRight = power.anchoredPosition.x + power.sizeDelta.x * 0.5f;
+            float pauseLeft = 960f + pause.anchoredPosition.x - pause.sizeDelta.x;
+            windIndicatorRect.anchoredPosition = new Vector2(
+                (powerRight + pauseLeft) * 0.5f,
+                42f);
+        }
 
         pauseButtonReferenceAnchoredPosition =
             pause.anchoredPosition;

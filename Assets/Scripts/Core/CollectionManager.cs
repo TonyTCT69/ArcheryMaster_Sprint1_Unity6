@@ -1520,7 +1520,7 @@ public sealed class CollectionManager : MonoBehaviour
                     CollectionRarity.Legendary,
                     0,
                     60,
-                    "Textures/Gameplay/Arrows/arrow_4",
+                    "Textures/Gameplay/Arrows/arrow_5",
                     description: "Un projectile forgé dans une matière draconique légendaire."
                 ),
                 new CollectionItemData(
@@ -1530,7 +1530,7 @@ public sealed class CollectionManager : MonoBehaviour
                     CollectionRarity.Ancestral,
                     0,
                     100,
-                    "Textures/Gameplay/Arrows/arrow_5",
+                    "Textures/Gameplay/Arrows/arrow_6",
                     description: "Un carreau ancestral chargé d’une puissance céleste."
                 )
             };
