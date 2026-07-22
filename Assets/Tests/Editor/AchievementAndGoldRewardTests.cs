@@ -17,6 +17,15 @@ public sealed class AchievementAndGoldRewardTests
     [Test] public void RewardAndLockedSelectionsAreIdempotent()
     { object save=Activator.CreateInstance(saveType);saveType.GetField("totalHits").SetValue(save,1);Sync(save);MethodInfo claim=achievementType.GetMethod("Claim");Assert.IsTrue((bool)claim.Invoke(null,new[]{save,(object)0}));Assert.IsFalse((bool)claim.Invoke(null,new[]{save,(object)0}));Assert.IsFalse((bool)achievementType.GetMethod("SelectTitle").Invoke(null,new[]{save,(object)"locked"})); }
 
+    [Test] public void TitleSelectionSupportsNoneAndRejectsInvalidSavedTitle()
+    { object save=Activator.CreateInstance(saveType);IList unlocked=(IList)saveType.GetField("unlockedProfileTitleIds").GetValue(save);unlocked.Add("crossbow_novice");Assert.IsTrue((bool)achievementType.GetMethod("SelectTitle").Invoke(null,new[]{save,(object)"crossbow_novice"}));Assert.AreEqual("crossbow_novice",saveType.GetField("selectedProfileTitleId").GetValue(save));Assert.IsTrue((bool)achievementType.GetMethod("SelectTitle").Invoke(null,new[]{save,(object)""}));Assert.AreEqual("",saveType.GetField("selectedProfileTitleId").GetValue(save));saveType.GetField("selectedProfileTitleId").SetValue(save,"missing");Assert.IsFalse((bool)achievementType.GetMethod("ValidateSelectedTitle").Invoke(null,new[]{save}));Assert.AreEqual("",saveType.GetField("selectedProfileTitleId").GetValue(save)); }
+
+    [Test] public void ClaimingTitleDoesNotAutoSelectIt()
+    { object save=Activator.CreateInstance(saveType);saveType.GetField("totalHits").SetValue(save,1);Sync(save);Assert.IsTrue((bool)achievementType.GetMethod("Claim").Invoke(null,new[]{save,(object)0}));Assert.AreEqual("",saveType.GetField("selectedProfileTitleId").GetValue(save)); }
+
+    [Test] public void EveryDefinedRewardHasAVisual()
+    { Assert.IsTrue((bool)achievementType.GetMethod("ValidateRewardCatalog").Invoke(null,new object[]{false})); }
+
     [Test] public void GoldDoublesOnlyTargetBonusAndStaysLocked()
     { Assert.AreEqual(8,goldType.GetMethod("GoldTargetBonus").Invoke(null,new object[]{4,true}));Assert.AreEqual(4,goldType.GetMethod("GoldTargetBonus").Invoke(null,new object[]{4,false}));Assert.IsFalse((bool)goldType.GetMethod("CanSpawnGoldTarget").Invoke(null,new object[]{false,false,4})); }
 

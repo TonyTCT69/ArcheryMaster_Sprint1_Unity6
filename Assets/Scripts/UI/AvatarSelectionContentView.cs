@@ -10,6 +10,8 @@ public static class ProfileAvatarSelection
 
     public static CollectionItemData GetAvatar(int avatarId)
     {
+        if (IsAchievementAvatarId(avatarId))
+            return null;
         CollectionManager manager = CollectionManager.Instance;
         if (manager == null)
             return null;
@@ -33,6 +35,30 @@ public static class ProfileAvatarSelection
                 SaveSystem.Save(save);
         }
         return avatar;
+    }
+
+    public static bool IsAchievementAvatarId(int id) => id <= -1001 && id >= -1004;
+    public static string GetAchievementRewardId(int id)
+    {
+        switch(id){case -1001:return "avatar_hawk";case -1002:return "avatar_champion";case -1003:return "avatar_adventurer";case -1004:return "avatar_alchemist";default:return string.Empty;}
+    }
+    public static string GetAchievementAvatarName(int id)
+    {
+        switch(id){case -1001:return "Œil de faucon";case -1002:return "Champion";case -1003:return "Aventurier";case -1004:return "Alchimiste";default:return string.Empty;}
+    }
+    public static Texture2D LoadAchievementPortrait(int id)
+    {
+        string rewardId=GetAchievementRewardId(id);
+        string path=AchievementSystem.GetRewardSpritePath(AchievementRewardType.Avatar,rewardId);
+        return string.IsNullOrEmpty(path)?null:Resources.Load<Texture2D>(path);
+    }
+    public static void SelectAchievement(int id)
+    {
+        string rewardId=GetAchievementRewardId(id);
+        SaveData save=GameManager.Instance!=null?GameManager.Instance.GetSharedSave():SaveSystem.Load();
+        if(save==null||save.unlockedAchievementAvatarIds==null||!save.unlockedAchievementAvatarIds.Contains(rewardId))return;
+        if(GameManager.Instance!=null)GameManager.Instance.MutateSave(data=>data.selectedAvatarId=id);else{save.selectedAvatarId=id;SaveSystem.Save(save);}
+        AvatarChanged?.Invoke(id);
     }
 
     public static Texture2D LoadPortrait(CollectionItemData avatar)
@@ -140,7 +166,23 @@ public sealed class AvatarSelectionContentView : MonoBehaviour
             CollectionManager.Instance.GetDisplayItems(CollectionCategory.Character);
         for (int i = 0; i < avatars.Count; i++)
             CreateCard(avatars[i], selectedId);
+        if(save!=null&&save.unlockedAchievementAvatarIds!=null)
+            for(int id=-1001;id>=-1004;id--)
+                if(save.unlockedAchievementAvatarIds.Contains(ProfileAvatarSelection.GetAchievementRewardId(id)))
+                    CreateAchievementCard(id,selectedId);
         ConfigureNavigation();
+    }
+
+    private void CreateAchievementCard(int id,int selectedId)
+    {
+        bool selected=id==selectedId;
+        GameObject card=CreateImage("Avatar_"+id,content,FruitGardenUITheme.GetPanelSprite(),new Color(0.72f,0.57f,0.34f,1f));
+        Outline outline=card.AddComponent<Outline>();outline.effectColor=selected?new Color(0.28f,0.70f,0.16f,1f):new Color(0.31f,0.14f,0.04f,1f);outline.effectDistance=selected?new Vector2(5f,-5f):new Vector2(3f,-3f);
+        Text name=CreateText("Name",card.transform,ProfileAvatarSelection.GetAchievementAvatarName(id).ToUpperInvariant(),21);SetRect(name.rectTransform,0.06f,0.84f,0.94f,0.97f);
+        GameObject portraitObject=new GameObject("Portrait");portraitObject.transform.SetParent(card.transform,false);RawImage portrait=portraitObject.AddComponent<RawImage>();portrait.texture=ProfileAvatarSelection.LoadAchievementPortrait(id);portrait.raycastTarget=false;SetRect(portrait.rectTransform,0.12f,0.22f,0.88f,0.80f);
+        AspectRatioFitter fitter=portraitObject.AddComponent<AspectRatioFitter>();fitter.aspectMode=AspectRatioFitter.AspectMode.FitInParent;fitter.aspectRatio=1f;
+        Text status=CreateText("Status",card.transform,selected?"SÉLECTIONNÉ":"CHOISIR",19);status.color=selected?new Color(0.55f,1f,0.35f,1f):FruitGardenUITheme.Cream;SetRect(status.rectTransform,0.10f,0.035f,0.90f,0.17f);
+        Button button=card.AddComponent<Button>();button.targetGraphic=card.GetComponent<Image>();button.onClick.AddListener(()=>ProfileAvatarSelection.SelectAchievement(id));cards.Add(button);
     }
 
     public void FocusSelectedAvatar()

@@ -57,7 +57,33 @@ public sealed class RuntimeAchievementDefinition
 
 public static class AchievementSystem
 {
-    private static AchievementRewardDefinition R(AchievementRewardType t,string id,string n) => new AchievementRewardDefinition(t,id,n);
+    private static AchievementRewardDefinition R(AchievementRewardType t,string id,string n)
+    {
+        var reward=new AchievementRewardDefinition(t,id,n);
+        reward.previewSprite=Resources.Load<Sprite>(GetRewardSpritePath(t,id));
+        return reward;
+    }
+    public static string GetRewardSpritePath(AchievementRewardType type,string id)
+    {
+        if(type==AchievementRewardType.ProfileTitle)return "Textures/AchievementRewards/RewardIcon_ProfileTitle";
+        if(id=="avatar_hawk")return "Textures/AchievementRewards/Avatar_Achievement_HawkEye";
+        if(id=="avatar_champion")return "Textures/AchievementRewards/Avatar_Achievement_Champion";
+        if(id=="avatar_adventurer")return "Textures/AchievementRewards/Avatar_Achievement_Adventurer";
+        if(id=="avatar_alchemist")return "Textures/AchievementRewards/Avatar_Achievement_Alchemist";
+        if(id=="gold_crossbow")return "Textures/AchievementRewards/CrossbowSkin_Gold";
+        if(id=="gold_bolt")return "Textures/AchievementRewards/BoltSkin_Gold";
+        if(id=="gold_targets")return "Textures/AchievementRewards/RewardIcon_GoldTarget";
+        if(id=="gold_healing_vial")return "Textures/AchievementRewards/TargetSpecial_GoldHealingVial";
+        return string.Empty;
+    }
+    public static bool ValidateRewardCatalog(bool logErrors=true)
+    {
+        bool valid=true;var ids=new HashSet<string>();
+        for(int i=0;i<All.Length;i++)for(int j=0;j<All[i].Rewards.Length;j++)
+        {var r=All[i].Rewards[j];if(r==null||string.IsNullOrWhiteSpace(r.rewardId)||string.IsNullOrWhiteSpace(r.displayName)||r.previewSprite==null||!ids.Add(r.rewardId))
+        {valid=false;if(logErrors)Debug.LogError("Récompense de succès invalide ou sans visuel : "+(r?.rewardId??"<null>"));}}
+        return valid;
+    }
     public static readonly RuntimeAchievementDefinition[] All =
     {
         new RuntimeAchievementDefinition("first_target_hit","Premier succès","Touchez votre première cible.",AchievementCategory.Precision,AchievementConditionType.TotalTargetsHit,1,R(AchievementRewardType.ProfileTitle,"crossbow_novice","Novice de l'arbalète")),
@@ -107,6 +133,8 @@ public static class AchievementSystem
     }
 
     public static bool SelectTitle(SaveData save,string id) { EnsureCollections(save); if(string.IsNullOrEmpty(id)){save.selectedProfileTitleId="";return true;} if(!save.unlockedProfileTitleIds.Contains(id))return false;save.selectedProfileTitleId=id;return true; }
+    public static bool IsKnownTitle(string id){if(string.IsNullOrEmpty(id))return false;for(int i=0;i<All.Length;i++)for(int j=0;j<All[i].Rewards.Length;j++)if(All[i].Rewards[j].rewardType==AchievementRewardType.ProfileTitle&&All[i].Rewards[j].rewardId==id)return true;return false;}
+    public static bool ValidateSelectedTitle(SaveData save){EnsureCollections(save);if(save==null||string.IsNullOrEmpty(save.selectedProfileTitleId))return true;if(IsKnownTitle(save.selectedProfileTitleId)&&save.unlockedProfileTitleIds.Contains(save.selectedProfileTitleId))return true;Debug.LogWarning("Titre de profil sauvegardé invalide : "+save.selectedProfileTitleId+". Retour à Aucun titre.");save.selectedProfileTitleId="";return false;}
     public static string GetTitleDisplayName(string id){if(string.IsNullOrEmpty(id))return "Aucun titre";for(int i=0;i<All.Length;i++)for(int j=0;j<All[i].Rewards.Length;j++)if(All[i].Rewards[j].rewardType==AchievementRewardType.ProfileTitle&&All[i].Rewards[j].rewardId==id)return All[i].Rewards[j].displayName;return id;}
     public static bool SelectCrossbowSkin(SaveData save,string id) { EnsureCollections(save); if(string.IsNullOrEmpty(id)||save.unlockedCrossbowSkinIds.Contains(id)){save.selectedCrossbowSkinId=id??"";return true;}return false; }
     public static bool SelectBoltSkin(SaveData save,string id) { EnsureCollections(save); if(string.IsNullOrEmpty(id)||save.unlockedBoltSkinIds.Contains(id)){save.selectedBoltSkinId=id??"";return true;}return false; }

@@ -77,6 +77,7 @@ public sealed class MainMenuController : MonoBehaviour
         leaderboardPanel.Initialize(view);
 
         achievementMenu = gameObject.AddComponent<AchievementMenuController>();
+        achievementMenu.Initialize(view);
         MainMenuAchievementShortcut achievementShortcut = gameObject.AddComponent<MainMenuAchievementShortcut>();
         achievementShortcut.Initialize(view, achievementMenu.Open);
 

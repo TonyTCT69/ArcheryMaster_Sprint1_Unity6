@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Collections;
 using UnityEngine;
+using UnityEngine.UI;
 
 public sealed class AchievementMenuController : MonoBehaviour
 {
@@ -17,6 +19,8 @@ public sealed class AchievementMenuController : MonoBehaviour
 
     private int page;
     private int categoryIndex;
+    private GameObject modalRoot;
+    private CanvasGroup modalCanvasGroup;
 
     private readonly string[] categoryNames =
     {
@@ -44,18 +48,67 @@ public sealed class AchievementMenuController : MonoBehaviour
         save = SaveSystem.Load();
     }
 
+    public void Initialize(MainMenuView view)
+    {
+        modalRoot = new GameObject("AchievementsModalRoot", typeof(RectTransform),
+            typeof(CanvasGroup));
+        modalRoot.transform.SetParent(view.Root.transform, false);
+        RectTransform rootRect = modalRoot.GetComponent<RectTransform>();
+        rootRect.anchorMin = Vector2.zero;
+        rootRect.anchorMax = Vector2.one;
+        rootRect.offsetMin = Vector2.zero;
+        rootRect.offsetMax = Vector2.zero;
+        modalCanvasGroup = modalRoot.GetComponent<CanvasGroup>();
+
+        GameObject blocker = new GameObject("InputBlocker", typeof(RectTransform),
+            typeof(Image));
+        blocker.transform.SetParent(modalRoot.transform, false);
+        RectTransform blockerRect = blocker.GetComponent<RectTransform>();
+        blockerRect.anchorMin = Vector2.zero;
+        blockerRect.anchorMax = Vector2.one;
+        blockerRect.offsetMin = Vector2.zero;
+        blockerRect.offsetMax = Vector2.zero;
+        Image blockerImage = blocker.GetComponent<Image>();
+        blockerImage.color = new Color(0f, 0f, 0f, 0.001f);
+        blockerImage.raycastTarget = true;
+        modalRoot.SetActive(false);
+    }
+
     public void Open()
     {
         save = SaveSystem.Load();
         page = 0;
         categoryIndex = 0;
+        StopAllCoroutines();
+        if (modalRoot != null)
+        {
+            modalRoot.transform.SetAsLastSibling();
+            modalRoot.SetActive(true);
+            modalCanvasGroup.alpha = 1f;
+            modalCanvasGroup.interactable = true;
+            modalCanvasGroup.blocksRaycasts = true;
+        }
         IsOpen = true;
     }
 
     public void Close()
     {
+        if (!IsOpen)
+            return;
         IsOpen = false;
         LastClosedAt = Time.unscaledTime;
+        StartCoroutine(ReleaseModalNextFrame());
+    }
+
+    private IEnumerator ReleaseModalNextFrame()
+    {
+        yield return null;
+        if (IsOpen || modalRoot == null)
+            yield break;
+        modalCanvasGroup.interactable = false;
+        modalCanvasGroup.blocksRaycasts = false;
+        modalCanvasGroup.alpha = 0f;
+        modalRoot.SetActive(false);
     }
 
     private void EnsureStyles()
@@ -401,6 +454,16 @@ public sealed class AchievementMenuController : MonoBehaviour
                 ? achievement.Rewards[0].displayName
                 : "Récompense";
 
+            Sprite preview = achievement.Rewards.Length > 0
+                ? achievement.Rewards[0].previewSprite : null;
+            if (preview != null)
+            {
+                Rect previewRect = new Rect(card.x + card.width * 0.385f,
+                    card.y + card.height * 0.12f, card.height * 0.72f,
+                    card.height * 0.72f);
+                GUI.DrawTexture(previewRect, preview.texture, ScaleMode.ScaleToFit, true);
+            }
+
             if (CosmeticRewardSystem.TryGetAchievementReward(
                     achievementIndex,
                     out CosmeticRewardType rewardType,
@@ -437,10 +500,10 @@ public sealed class AchievementMenuController : MonoBehaviour
             RetroGUI.Label(
                 new Rect(
                     card.x +
-                    card.width * 0.44f,
+                    card.width * 0.49f,
                     card.y +
                     card.height * 0.04f,
-                    card.width * 0.29f,
+                    card.width * 0.24f,
                     card.height * 0.54f
                 ),
                 reward,

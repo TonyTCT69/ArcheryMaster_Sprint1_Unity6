@@ -7,6 +7,8 @@ public sealed class MainMenuProfileController : MonoBehaviour
     private GameObject popup;
     private GameObject identityContent;
     private GameObject avatarContent;
+    private GameObject titlePopup;
+    private Transform titleList;
     private Text nameText;
     private Text identityName;
     private Text identityRank;
@@ -88,6 +90,8 @@ public sealed class MainMenuProfileController : MonoBehaviour
         avatarView = avatarContent.AddComponent<AvatarSelectionContentView>();
         avatarView.Initialize(avatarTab, close);
 
+        BuildTitlePopup();
+
         popup.SetActive(false);
     }
 
@@ -120,8 +124,8 @@ public sealed class MainMenuProfileController : MonoBehaviour
             FontStyle.Normal, TextAnchor.MiddleLeft);
         SetRect(identityCharacter.rectTransform, 0.40f, 0.40f, 0.88f, 0.52f);
 
-        Button titleSelector = Action("TITRE SUIVANT", parent, SelectNextTitle);
-        SetRect(titleSelector.GetComponent<RectTransform>(), 0.74f, 0.34f, 0.91f, 0.40f);
+        Button titleSelector = Action("CHANGER DE TITRE", parent, OpenTitlePopup);
+        SetRect(titleSelector.GetComponent<RectTransform>(), 0.67f, 0.34f, 0.91f, 0.43f);
 
         nameInput = Input(parent);
         SetRect(nameInput.GetComponent<RectTransform>(), 0.40f, 0.22f,
@@ -139,7 +143,43 @@ public sealed class MainMenuProfileController : MonoBehaviour
 
     private void Close()
     {
+        if (titlePopup != null)
+            titlePopup.SetActive(false);
         popup.SetActive(false);
+    }
+
+    private void BuildTitlePopup()
+    {
+        titlePopup = Panel("ProfileTitleSelection", popup.transform,
+            new Color(0f, 0f, 0f, 0.88f));
+        Stretch(titlePopup.GetComponent<RectTransform>(), 0f);
+        GameObject card = Panel("TitleSelectionPanel", titlePopup.transform,
+            new Color(0.16f, 0.075f, 0.025f, 1f));
+        RectTransform rect = card.GetComponent<RectTransform>();
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = new Vector2(900f, 760f);
+        Text heading = Label("Heading", card.transform, 34, FontStyle.Bold,
+            TextAnchor.MiddleCenter);
+        heading.text = "TITRES";
+        PlaceTop(heading.rectTransform, 150f, 28f, 600f, 64f);
+        GameObject list = new GameObject("TitleList", typeof(RectTransform));
+        list.transform.SetParent(card.transform, false);
+        titleList = list.transform;
+        SetRect(list.GetComponent<RectTransform>(), 0.09f, 0.16f, 0.91f, 0.84f);
+        Button close = Action("FERMER", card.transform, CloseTitlePopup);
+        Place(close.GetComponent<RectTransform>(), 300f, 28f, 300f, 60f);
+        titlePopup.SetActive(false);
+    }
+
+    private void OpenTitlePopup()
+    {
+        RefreshTitleList();
+        titlePopup.SetActive(true);
+    }
+
+    private void CloseTitlePopup()
+    {
+        titlePopup.SetActive(false);
     }
 
     private void SelectTab(bool identity)
@@ -180,6 +220,7 @@ public sealed class MainMenuProfileController : MonoBehaviour
         subscribedGameManager = GameManager.Instance;
         if (subscribedGameManager != null)
             subscribedGameManager.SaveChanged += HandleSaveChanged;
+        AchievementEvents.RewardClaimed += HandleRewardClaimed;
     }
 
     private void Unsubscribe()
@@ -188,6 +229,7 @@ public sealed class MainMenuProfileController : MonoBehaviour
             CollectionManager.Instance.CollectionChanged -= Refresh;
         if (subscribedGameManager != null)
             subscribedGameManager.SaveChanged -= HandleSaveChanged;
+        AchievementEvents.RewardClaimed -= HandleRewardClaimed;
         subscribedGameManager = null;
     }
 
@@ -199,6 +241,13 @@ public sealed class MainMenuProfileController : MonoBehaviour
     private void HandleAvatarChanged(int avatarId)
     {
         Refresh();
+    }
+
+    private void HandleRewardClaimed(RuntimeAchievementDefinition achievement)
+    {
+        Refresh();
+        if (titlePopup != null && titlePopup.activeInHierarchy)
+            RefreshTitleList();
     }
 
     private void SaveName()
@@ -214,18 +263,48 @@ public sealed class MainMenuProfileController : MonoBehaviour
         Refresh();
     }
 
-    private void SelectNextTitle()
+    private void SelectTitle(string titleId)
     {
         SaveData save = GameManager.Instance != null ? GameManager.Instance.GetSharedSave() : SaveSystem.Load();
         if (save == null) return;
-        int index = save.unlockedProfileTitleIds != null
-            ? save.unlockedProfileTitleIds.IndexOf(save.selectedProfileTitleId) : -1;
-        string next = "";
-        if (save.unlockedProfileTitleIds != null && index + 1 < save.unlockedProfileTitleIds.Count)
-            next = save.unlockedProfileTitleIds[index + 1];
-        if (!AchievementSystem.SelectTitle(save,next)) return;
+        if (!AchievementSystem.SelectTitle(save, titleId)) return;
         if (GameManager.Instance != null) GameManager.Instance.SaveGame(); else SaveSystem.Save(save);
         Refresh();
+        RefreshTitleList();
+    }
+
+    private void RefreshTitleList()
+    {
+        if (titleList == null) return;
+        for (int i = titleList.childCount - 1; i >= 0; i--)
+            Destroy(titleList.GetChild(i).gameObject);
+        SaveData save = GameManager.Instance != null ? GameManager.Instance.GetSharedSave() : SaveSystem.Load();
+        if (save == null) return;
+        AddTitleOption("", "Aucun titre", save.selectedProfileTitleId);
+        if (save.unlockedProfileTitleIds == null) return;
+        for (int i = 0; i < save.unlockedProfileTitleIds.Count; i++)
+        {
+            string id = save.unlockedProfileTitleIds[i];
+            if (!AchievementSystem.IsKnownTitle(id)) continue;
+            AddTitleOption(id, AchievementSystem.GetTitleDisplayName(id), save.selectedProfileTitleId);
+        }
+    }
+
+    private void AddTitleOption(string id, string displayName, string selectedId)
+    {
+        int index = titleList.childCount;
+        bool selected = string.Equals(id, selectedId, System.StringComparison.Ordinal);
+        string label = displayName + (selected ? "   SÉLECTIONNÉ" : string.Empty);
+        Button option = Action(label, titleList, () => SelectTitle(id));
+        RectTransform rect = option.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0f, 1f);
+        rect.anchorMax = new Vector2(1f, 1f);
+        rect.pivot = new Vector2(0.5f, 1f);
+        rect.offsetMin = new Vector2(0f, 0f);
+        rect.offsetMax = new Vector2(0f, 0f);
+        rect.sizeDelta = new Vector2(0f, 68f);
+        rect.anchoredPosition = new Vector2(0f, -index * 78f);
+        option.GetComponent<Image>().color = selected ? FruitGardenUITheme.LeafGreen : FruitGardenUITheme.OrchardBrown;
     }
 
     private void Refresh()
@@ -243,6 +322,8 @@ public sealed class MainMenuProfileController : MonoBehaviour
         CollectionItemData selectedAvatar =
             ProfileAvatarSelection.GetAvatar(save.selectedAvatarId);
         Texture2D portrait = ProfileAvatarSelection.LoadPortrait(selectedAvatar);
+        if (ProfileAvatarSelection.IsAchievementAvatarId(save.selectedAvatarId))
+            portrait = ProfileAvatarSelection.LoadAchievementPortrait(save.selectedAvatarId);
 
         nameText.text = save.playerDisplayName;
         avatar.texture = portrait;
@@ -251,7 +332,16 @@ public sealed class MainMenuProfileController : MonoBehaviour
         if (identityRank != null)
             identityRank.text = "Rang " + Mathf.Max(1, save.playerRank);
         if (identityTitle != null)
-            identityTitle.text = AchievementSystem.GetTitleDisplayName(save.selectedProfileTitleId);
+        {
+            if (!AchievementSystem.ValidateSelectedTitle(save))
+            {
+                if (GameManager.Instance != null) GameManager.Instance.SaveGame(); else SaveSystem.Save(save);
+            }
+            bool hasTitle = !string.IsNullOrEmpty(save.selectedProfileTitleId);
+            identityTitle.gameObject.SetActive(hasTitle);
+            if (hasTitle)
+                identityTitle.text = AchievementSystem.GetTitleDisplayName(save.selectedProfileTitleId);
+        }
         if (identityCharacter != null)
             identityCharacter.text = "Personnage : " +
                 (character != null ? character.Name : "ROWAN");

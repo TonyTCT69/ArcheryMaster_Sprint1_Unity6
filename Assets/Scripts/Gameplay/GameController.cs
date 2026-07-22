@@ -1711,7 +1711,10 @@ public sealed class GameController : MonoBehaviour
 
         bowRenderer = CreateSprite("Bow", bowSprite, bowPivot, Vector3.zero, Vector3.one, 8).GetComponent<SpriteRenderer>();
         if (save.selectedCrossbowSkinId == "gold_crossbow")
-            bowRenderer.color = new Color(1f,0.72f,0.16f,1f);
+        {
+            Sprite goldCrossbow = LoadSprite("AchievementRewards/CrossbowSkin_Gold",328f);
+            if (goldCrossbow != null) bowRenderer.sprite = goldCrossbow;
+        }
 
         arrowSpawn = new GameObject("ArrowSpawn").transform;
         arrowSpawn.SetParent(bowPivot);
@@ -2338,8 +2341,9 @@ public sealed class GameController : MonoBehaviour
 
         if (spawnHealingPotion)
         {
-            fruitRenderer.sprite = healingPotionSprite;
-            fruitRenderer.color = new Color(1f,0.78f,0.18f,1f);
+            Sprite goldVial = LoadSprite("AchievementRewards/TargetSpecial_GoldHealingVial",288f);
+            fruitRenderer.sprite = goldVial != null ? goldVial : healingPotionSprite;
+            fruitRenderer.color = Color.white;
             save.lastGoldVialSpawnLevel = level;
             currentTargetIsGold = false;
         }
@@ -2618,7 +2622,10 @@ public sealed class GameController : MonoBehaviour
             10
         );
         if (save.selectedBoltSkinId == "gold_bolt")
-            loadedArrow.GetComponent<SpriteRenderer>().color = new Color(1f,0.72f,0.16f,1f);
+        {
+            Sprite goldBolt = LoadSprite("AchievementRewards/BoltSkin_Gold",720f);
+            if (goldBolt != null) loadedArrow.GetComponent<SpriteRenderer>().sprite = goldBolt;
+        }
 
         loadedArrowBody = loadedArrow.AddComponent<Rigidbody2D>();
         loadedArrowBody.bodyType = RigidbodyType2D.Kinematic;
