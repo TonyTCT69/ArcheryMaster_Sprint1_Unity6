@@ -17,6 +17,7 @@ public sealed class CharacterSelectionContentView : MonoBehaviour
     private Button tabButton;
     private Button closeButton;
     private ItemInformationPopup informationPopup;
+    private bool initialized;
 
     public void Initialize(Button ownerTab, Button menuCloseButton, ItemInformationPopup popup)
     {
@@ -24,10 +25,18 @@ public sealed class CharacterSelectionContentView : MonoBehaviour
         closeButton = menuCloseButton;
         informationPopup = popup;
         Build();
+        initialized = true;
+        if (isActiveAndEnabled)
+        {
+            Subscribe();
+            Refresh();
+        }
     }
 
     private void OnEnable()
     {
+        if (!initialized)
+            return;
         Subscribe();
         Refresh();
     }
@@ -154,7 +163,7 @@ public sealed class CharacterSelectionContentView : MonoBehaviour
         SetRect(action.GetComponent<RectTransform>(), 0.10f, 0.025f, 0.90f, 0.145f);
         action.SetActive(selected);
         CreateText("Status", action.transform,
-            selected ? "SÉLECTIONNÉ" : unlocked ? "DISPONIBLE" :
+            selected ? "Équipé" : unlocked ? "DISPONIBLE" :
                 "DÉBLOQUÉ AU RANG " + item.RequiredRank,
             21, FruitGardenUITheme.Cream);
 
@@ -278,6 +287,7 @@ public sealed class CharacterSelectionContentView : MonoBehaviour
         text.resizeTextForBestFit = true;
         text.resizeTextMinSize = Mathf.Max(15, size - 7);
         text.resizeTextMaxSize = size;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
         text.raycastTarget = false;
         StretchInset(text.rectTransform, 8f);
         MainMenuButtonVisualStyle.ApplyLabel(text);

@@ -446,10 +446,9 @@ public sealed class MainMenuView : MonoBehaviour
 
         coinsValueText.text =
             coins.ToString();
-        int remainingXp = Mathf.Max(0,requiredXp - xp);
         expValueText.text = rank >= CollectionRarityRankRequirement.MaximumRank
             ? "MAX"
-            : remainingXp + " XP restantes";
+            : Mathf.Clamp(xp,0,requiredXp) + " / " + requiredXp;
         expBarFill.fillAmount = requiredXp > 0
             ? Mathf.Clamp01(xp / (float)requiredXp)
             : 0f;
@@ -534,7 +533,7 @@ public sealed class MainMenuView : MonoBehaviour
         text.color = new Color(1f,0.88f,0.62f,1f);
         text.raycastTarget = false;
         text.horizontalOverflow = HorizontalWrapMode.Overflow;
-        text.verticalOverflow = VerticalWrapMode.Truncate;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
         return text;
     }
 

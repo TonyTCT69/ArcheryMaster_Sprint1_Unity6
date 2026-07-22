@@ -5,53 +5,341 @@ public sealed class MainMenuProfileController : MonoBehaviour
 {
     private MainMenuView view;
     private GameObject popup;
+    private GameObject identityContent;
+    private GameObject characterContent;
     private Text nameText;
+    private Text identityName;
+    private Text identityRank;
+    private Text identityCharacter;
     private RawImage avatar;
-    private RawImage popupAvatar;
-    private Text popupInfo;
+    private RawImage identityAvatar;
     private InputField nameInput;
+    private Button identityTab;
+    private Button characterTab;
+    private Image identityTabImage;
+    private Image characterTabImage;
+    private CharacterSelectionContentView characterView;
+    private ItemInformationPopup informationPopup;
+    private GameManager subscribedGameManager;
 
     public void Initialize(MainMenuView menuView)
     {
         view = menuView;
-        GameObject block = Panel("PlayerProfile", view.SafeAreaRect, new Color(0.20f,0.105f,0.035f,0.96f));
+        GameObject block = Panel("PlayerProfile", view.SafeAreaRect,
+            new Color(0.20f, 0.105f, 0.035f, 0.96f));
         RectTransform rect = block.GetComponent<RectTransform>();
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f,1f);
-        rect.sizeDelta = new Vector2(360f,94f); rect.anchoredPosition = new Vector2(32f,-28f);
-        Button button = block.AddComponent<Button>(); button.targetGraphic = block.GetComponent<Image>(); button.onClick.AddListener(Open);
-        avatar = Raw("Avatar", block.transform); Place(avatar.rectTransform,10f,10f,78f,78f);
-        nameText = Label("Name",block.transform,22,FontStyle.Bold,TextAnchor.MiddleLeft); Place(nameText.rectTransform,96f,10f,248f,74f);
-        BuildPopup(); Subscribe(); Refresh();
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
+        rect.sizeDelta = new Vector2(360f, 94f);
+        rect.anchoredPosition = new Vector2(32f, -28f);
+        Button button = block.AddComponent<Button>();
+        button.targetGraphic = block.GetComponent<Image>();
+        button.onClick.AddListener(Open);
+        avatar = Raw("Avatar", block.transform);
+        Place(avatar.rectTransform, 10f, 10f, 78f, 78f);
+        nameText = Label("Name", block.transform, 22, FontStyle.Bold,
+            TextAnchor.MiddleLeft);
+        Place(nameText.rectTransform, 96f, 10f, 248f, 74f);
+        BuildPopup();
+        Subscribe();
+        Refresh();
     }
 
     private void BuildPopup()
     {
-        popup = Panel("ProfilePopup",view.Root.transform,new Color(0f,0f,0f,0.82f)); Stretch(popup.GetComponent<RectTransform>(),0f);
-        GameObject card = Panel("ProfilePanel",popup.transform,new Color(0.16f,0.075f,0.025f,1f)); RectTransform r=card.GetComponent<RectTransform>(); r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f); r.sizeDelta=new Vector2(620f,430f);
-        Text title=Label("Title",card.transform,34,FontStyle.Bold,TextAnchor.MiddleCenter); title.text="PROFIL"; Place(title.rectTransform,40f,350f,540f,55f);
-        popupAvatar=Raw("Avatar",card.transform); Place(popupAvatar.rectTransform,95f,245f,96f,96f);
-        popupInfo=Label("Character",card.transform,21,FontStyle.Normal,TextAnchor.MiddleLeft); Place(popupInfo.rectTransform,215f,245f,310f,96f);
-        nameInput=Input(card.transform); Place(nameInput.GetComponent<RectTransform>(),95f,165f,430f,58f);
-        Button save=Action("ENREGISTRER",card.transform,SaveName); Place(save.GetComponent<RectTransform>(),95f,70f,200f,62f);
-        Button close=Action("FERMER",card.transform,Close); Place(close.GetComponent<RectTransform>(),325f,70f,200f,62f); popup.SetActive(false);
+        popup = Panel("ProfilePopup", view.Root.transform,
+            new Color(0f, 0f, 0f, 0.82f));
+        Stretch(popup.GetComponent<RectTransform>(), 0f);
+
+        GameObject card = Panel("ProfilePanel", popup.transform,
+            new Color(0.16f, 0.075f, 0.025f, 1f));
+        RectTransform cardRect = card.GetComponent<RectTransform>();
+        cardRect.anchorMin = cardRect.anchorMax = cardRect.pivot =
+            new Vector2(0.5f, 0.5f);
+        cardRect.sizeDelta = new Vector2(1540f, 880f);
+
+        Text title = Label("Title", card.transform, 40, FontStyle.Bold,
+            TextAnchor.MiddleCenter);
+        title.text = "PROFIL";
+        PlaceTop(title.rectTransform, 420f, 22f, 700f, 70f);
+
+        identityTab = Action("Fiche d'identité", card.transform,
+            () => SelectTab(true));
+        PlaceTop(identityTab.GetComponent<RectTransform>(), 210f, 105f, 520f, 72f);
+        identityTabImage = identityTab.GetComponent<Image>();
+        characterTab = Action("Personnage", card.transform,
+            () => SelectTab(false));
+        PlaceTop(characterTab.GetComponent<RectTransform>(), 810f, 105f, 520f, 72f);
+        characterTabImage = characterTab.GetComponent<Image>();
+
+        identityContent = Panel("IdentityContent", card.transform,
+            new Color(0.10f, 0.052f, 0.022f, 0.96f));
+        SetRect(identityContent.GetComponent<RectTransform>(), 0.055f, 0.105f,
+            0.945f, 0.77f);
+        BuildIdentityContent(identityContent.transform);
+
+        characterContent = Panel("CharacterContent", card.transform,
+            new Color(0.10f, 0.052f, 0.022f, 0.96f));
+        SetRect(characterContent.GetComponent<RectTransform>(), 0.055f, 0.105f,
+            0.945f, 0.77f);
+
+        Button close = Action("FERMER", card.transform, Close);
+        Place(close.GetComponent<RectTransform>(), 610f, 22f, 320f, 58f);
+
+        informationPopup = gameObject.AddComponent<ItemInformationPopup>();
+        informationPopup.Initialize(card.transform, Refresh);
+        characterView = characterContent.AddComponent<CharacterSelectionContentView>();
+        characterView.Initialize(characterTab, close, informationPopup);
+
+        popup.SetActive(false);
     }
 
-    private void Open(){Refresh();popup.SetActive(true);} private void Close(){popup.SetActive(false);}
-    private void OnEnable(){Subscribe();if(nameText!=null)Refresh();}
-    private void OnDisable(){if(CollectionManager.Instance!=null)CollectionManager.Instance.CollectionChanged-=Refresh;}
-    private void Subscribe(){if(CollectionManager.Instance==null)return;CollectionManager.Instance.CollectionChanged-=Refresh;CollectionManager.Instance.CollectionChanged+=Refresh;}
-    private void SaveName(){string v=(nameInput.text??"").Trim().Replace("\r","").Replace("\n",""); if(v.Length<3)return; if(v.Length>16)v=v.Substring(0,16); if(GameManager.Instance!=null)GameManager.Instance.MutateSave(s=>s.playerDisplayName=v); Refresh();}
+    private void BuildIdentityContent(Transform parent)
+    {
+        Text heading = Label("IdentityHeading", parent, 31, FontStyle.Bold,
+            TextAnchor.MiddleCenter);
+        heading.text = "FICHE D'IDENTITÉ";
+        SetRect(heading.rectTransform, 0.08f, 0.82f, 0.92f, 0.96f);
+
+        GameObject portraitFrame = Panel("AvatarFrame", parent,
+            new Color(0.06f, 0.04f, 0.025f, 1f));
+        SetRect(portraitFrame.GetComponent<RectTransform>(), 0.08f, 0.25f,
+            0.34f, 0.78f);
+        identityAvatar = Raw("EquippedAvatar", portraitFrame.transform);
+        Stretch(identityAvatar.rectTransform, 22f);
+
+        identityName = Label("PlayerName", parent, 29, FontStyle.Bold,
+            TextAnchor.MiddleLeft);
+        SetRect(identityName.rectTransform, 0.40f, 0.66f, 0.88f, 0.78f);
+        identityRank = Label("PlayerRank", parent, 27, FontStyle.Bold,
+            TextAnchor.MiddleLeft);
+        identityRank.color = FruitGardenUITheme.RipeGold;
+        SetRect(identityRank.rectTransform, 0.40f, 0.53f, 0.88f, 0.65f);
+        identityCharacter = Label("EquippedCharacter", parent, 23,
+            FontStyle.Normal, TextAnchor.MiddleLeft);
+        SetRect(identityCharacter.rectTransform, 0.40f, 0.40f, 0.88f, 0.52f);
+
+        nameInput = Input(parent);
+        SetRect(nameInput.GetComponent<RectTransform>(), 0.40f, 0.22f,
+            0.72f, 0.34f);
+        Button save = Action("ENREGISTRER", parent, SaveName);
+        SetRect(save.GetComponent<RectTransform>(), 0.74f, 0.22f, 0.91f, 0.34f);
+    }
+
+    private void Open()
+    {
+        Refresh();
+        SelectTab(true);
+        popup.SetActive(true);
+    }
+
+    private void Close()
+    {
+        if (informationPopup != null && informationPopup.IsVisible)
+            informationPopup.Hide();
+        popup.SetActive(false);
+    }
+
+    private void SelectTab(bool identity)
+    {
+        identityContent.SetActive(identity);
+        characterContent.SetActive(!identity);
+        identityTabImage.color = identity ? FruitGardenUITheme.LeafGreen :
+            FruitGardenUITheme.OrchardBrown;
+        characterTabImage.color = identity ? FruitGardenUITheme.OrchardBrown :
+            FruitGardenUITheme.LeafGreen;
+        if (!identity && characterView != null)
+        {
+            characterView.Refresh();
+            characterView.FocusSelectedCard();
+        }
+        UIInteractionAudio.PlayClickOnce();
+    }
+
+    private void OnEnable()
+    {
+        Subscribe();
+        if (nameText != null)
+            Refresh();
+    }
+
+    private void OnDisable()
+    {
+        Unsubscribe();
+    }
+
+    private void Subscribe()
+    {
+        Unsubscribe();
+        if (CollectionManager.Instance != null)
+            CollectionManager.Instance.CollectionChanged += Refresh;
+        subscribedGameManager = GameManager.Instance;
+        if (subscribedGameManager != null)
+            subscribedGameManager.SaveChanged += HandleSaveChanged;
+    }
+
+    private void Unsubscribe()
+    {
+        if (CollectionManager.Instance != null)
+            CollectionManager.Instance.CollectionChanged -= Refresh;
+        if (subscribedGameManager != null)
+            subscribedGameManager.SaveChanged -= HandleSaveChanged;
+        subscribedGameManager = null;
+    }
+
+    private void HandleSaveChanged(SaveData save)
+    {
+        Refresh();
+    }
+
+    private void SaveName()
+    {
+        string value = (nameInput.text ?? string.Empty).Trim()
+            .Replace("\r", string.Empty).Replace("\n", string.Empty);
+        if (value.Length < 3)
+            return;
+        if (value.Length > 16)
+            value = value.Substring(0, 16);
+        if (GameManager.Instance != null)
+            GameManager.Instance.MutateSave(save => save.playerDisplayName = value);
+        Refresh();
+    }
+
     private void Refresh()
     {
-        SaveData s=GameManager.Instance!=null?GameManager.Instance.GetSharedSave():SaveSystem.Load();
-        nameText.text=s.playerDisplayName; if(nameInput!=null)nameInput.text=s.playerDisplayName;
-        CollectionItemData c=CollectionManager.Instance!=null?CollectionManager.Instance.GetItem(CollectionCategory.Character,s.selectedArcherSkin):null; string p=c!=null&&!string.IsNullOrEmpty(c.PortraitResourcePath)?c.PortraitResourcePath:c!=null?c.ResourcePath:"Textures/Characters/Skins/archer_skin_0_0"; avatar.texture=Resources.Load<Texture2D>(p); if(popupAvatar!=null)popupAvatar.texture=avatar.texture; if(popupInfo!=null)popupInfo.text=c!=null?c.Name:"ROWAN";
+        SaveData save = GameManager.Instance != null
+            ? GameManager.Instance.GetSharedSave()
+            : SaveSystem.Load();
+        if (save == null)
+            save = new SaveData();
+
+        CollectionItemData character = CollectionManager.Instance != null
+            ? CollectionManager.Instance.GetItem(CollectionCategory.Character,
+                save.selectedArcherSkin)
+            : null;
+        string portraitPath = character != null &&
+            !string.IsNullOrEmpty(character.PortraitResourcePath)
+            ? character.PortraitResourcePath
+            : character != null ? character.ResourcePath :
+                "Textures/Characters/Skins/archer_skin_0_0";
+        Texture2D portrait = Resources.Load<Texture2D>(portraitPath);
+
+        nameText.text = save.playerDisplayName;
+        avatar.texture = portrait;
+        if (identityName != null)
+            identityName.text = save.playerDisplayName;
+        if (identityRank != null)
+            identityRank.text = "Rang " + Mathf.Max(1, save.playerRank);
+        if (identityCharacter != null)
+            identityCharacter.text = "Personnage : " +
+                (character != null ? character.Name : "ROWAN");
+        if (identityAvatar != null)
+            identityAvatar.texture = portrait;
+        if (nameInput != null && !nameInput.isFocused)
+            nameInput.text = save.playerDisplayName;
+        if (characterView != null && characterContent.activeInHierarchy)
+            characterView.Refresh();
     }
-    private static GameObject Panel(string n,Transform p,Color c){GameObject g=new GameObject(n);g.transform.SetParent(p,false);Image i=g.AddComponent<Image>();i.color=c;Outline o=g.AddComponent<Outline>();o.effectColor=FruitGardenUITheme.RipeGold;o.effectDistance=new Vector2(2f,-2f);return g;}
-    private static Text Label(string n,Transform p,int z,FontStyle s,TextAnchor a){GameObject g=new GameObject(n);g.transform.SetParent(p,false);Text t=g.AddComponent<Text>();t.font=s==FontStyle.Bold?CinzelTypography.Bold:CinzelTypography.Regular;t.fontSize=z;t.fontStyle=s;t.alignment=a;t.color=FruitGardenUITheme.Cream;t.raycastTarget=false;return t;}
-    private static RawImage Raw(string n,Transform p){GameObject g=new GameObject(n);g.transform.SetParent(p,false);RawImage i=g.AddComponent<RawImage>();i.raycastTarget=false;return i;}
-    private static InputField Input(Transform p){GameObject g=Panel("NameInput",p,new Color(.06f,.04f,.025f,1f));InputField i=g.AddComponent<InputField>();Text t=Label("Text",g.transform,25,FontStyle.Normal,TextAnchor.MiddleLeft);Stretch(t.rectTransform,12f);i.textComponent=t;i.characterLimit=16;i.lineType=InputField.LineType.SingleLine;return i;}
-    private static Button Action(string l,Transform p,UnityEngine.Events.UnityAction a){GameObject g=Panel(l,p,FruitGardenUITheme.OrchardBrown);Button b=g.AddComponent<Button>();b.targetGraphic=g.GetComponent<Image>();b.onClick.AddListener(a);Text t=Label("Label",g.transform,20,FontStyle.Bold,TextAnchor.MiddleCenter);t.text=l;Stretch(t.rectTransform,4f);return b;}
-    private static void Place(RectTransform r,float x,float y,float w,float h){r.anchorMin=r.anchorMax=r.pivot=Vector2.zero;r.anchoredPosition=new Vector2(x,y);r.sizeDelta=new Vector2(w,h);}
-    private static void Stretch(RectTransform r,float i){r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.offsetMin=Vector2.one*i;r.offsetMax=Vector2.one*-i;}
+
+    private static GameObject Panel(string name, Transform parent, Color color)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        Image image = go.AddComponent<Image>();
+        image.sprite = FruitGardenUITheme.GetPanelSprite();
+        image.type = image.sprite != null ? Image.Type.Sliced : Image.Type.Simple;
+        image.color = color;
+        Outline outline = go.AddComponent<Outline>();
+        outline.effectColor = FruitGardenUITheme.RipeGold;
+        outline.effectDistance = new Vector2(2f, -2f);
+        return go;
+    }
+
+    private static Text Label(string name, Transform parent, int size,
+        FontStyle style, TextAnchor alignment)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        Text text = go.AddComponent<Text>();
+        text.font = style == FontStyle.Bold ? CinzelTypography.Bold :
+            CinzelTypography.Regular;
+        text.fontSize = size;
+        text.fontStyle = style;
+        text.alignment = alignment;
+        text.color = FruitGardenUITheme.Cream;
+        text.resizeTextForBestFit = true;
+        text.resizeTextMinSize = Mathf.Max(15, size - 8);
+        text.resizeTextMaxSize = size;
+        text.raycastTarget = false;
+        return text;
+    }
+
+    private static RawImage Raw(string name, Transform parent)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        RawImage image = go.AddComponent<RawImage>();
+        image.raycastTarget = false;
+        return image;
+    }
+
+    private static InputField Input(Transform parent)
+    {
+        GameObject go = Panel("NameInput", parent,
+            new Color(0.06f, 0.04f, 0.025f, 1f));
+        InputField input = go.AddComponent<InputField>();
+        Text text = Label("Text", go.transform, 24, FontStyle.Normal,
+            TextAnchor.MiddleLeft);
+        Stretch(text.rectTransform, 12f);
+        input.textComponent = text;
+        input.characterLimit = 16;
+        input.lineType = InputField.LineType.SingleLine;
+        return input;
+    }
+
+    private static Button Action(string label, Transform parent,
+        UnityEngine.Events.UnityAction action)
+    {
+        GameObject go = Panel(label, parent, FruitGardenUITheme.OrchardBrown);
+        Button button = go.AddComponent<Button>();
+        button.targetGraphic = go.GetComponent<Image>();
+        button.onClick.AddListener(action);
+        Text text = Label("Label", go.transform, 20, FontStyle.Bold,
+            TextAnchor.MiddleCenter);
+        text.text = label;
+        Stretch(text.rectTransform, 4f);
+        return button;
+    }
+
+    private static void Place(RectTransform rect, float x, float y,
+        float width, float height)
+    {
+        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.zero;
+        rect.anchoredPosition = new Vector2(x, y);
+        rect.sizeDelta = new Vector2(width, height);
+    }
+
+    private static void PlaceTop(RectTransform rect, float x, float y,
+        float width, float height)
+    {
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
+        rect.anchoredPosition = new Vector2(x, -y);
+        rect.sizeDelta = new Vector2(width, height);
+    }
+
+    private static void SetRect(RectTransform rect, float minX, float minY,
+        float maxX, float maxY)
+    {
+        rect.anchorMin = new Vector2(minX, minY);
+        rect.anchorMax = new Vector2(maxX, maxY);
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+    }
+
+    private static void Stretch(RectTransform rect, float inset)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.one * inset;
+        rect.offsetMax = Vector2.one * -inset;
+    }
 }
