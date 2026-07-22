@@ -403,9 +403,9 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         go.transform.SetParent(parent, false);
         Text text = go.AddComponent<Text>();
         text.text = value;
-        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.font = CinzelTypography.Bold;
         text.fontSize = size;
-        text.fontStyle = FontStyle.Bold;
+        text.fontStyle = FontStyle.Normal;
         text.alignment = TextAnchor.MiddleCenter;
         text.color = color;
         text.resizeTextForBestFit = true;

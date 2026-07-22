@@ -730,14 +730,12 @@ public sealed class HUDController : MonoBehaviour
                 Text
             >();
 
-        notificationText.font =
-            GetFont();
+        notificationText.font = CinzelTypography.Bold;
 
         notificationText.fontSize =
             44;
 
-        notificationText.fontStyle =
-            FontStyle.Bold;
+        notificationText.fontStyle = FontStyle.Normal;
 
         notificationText.alignment =
             TextAnchor.MiddleCenter;
@@ -787,14 +785,12 @@ public sealed class HUDController : MonoBehaviour
                 Text
             >();
 
-        scoreGainText.font =
-            GetFont();
+        scoreGainText.font = CinzelTypography.Bold;
 
         scoreGainText.fontSize =
             27;
 
-        scoreGainText.fontStyle =
-            FontStyle.Bold;
+        scoreGainText.fontStyle = FontStyle.Normal;
 
         scoreGainText.alignment =
             TextAnchor.MiddleCenter;
@@ -863,14 +859,12 @@ public sealed class HUDController : MonoBehaviour
                 Text
             >();
 
-        xpGainText.font =
-            GetFont();
+        xpGainText.font = CinzelTypography.Bold;
 
         xpGainText.fontSize =
             31;
 
-        xpGainText.fontStyle =
-            FontStyle.Bold;
+        xpGainText.fontStyle = FontStyle.Normal;
 
         xpGainText.alignment =
             TextAnchor.MiddleCenter;
@@ -2723,14 +2717,14 @@ public sealed class HUDController : MonoBehaviour
         text.text =
             value;
 
-        text.font =
-            GetFont();
+        text.font = style == FontStyle.Normal
+            ? CinzelTypography.Regular
+            : CinzelTypography.Bold;
 
         text.fontSize =
             fontSize;
 
-        text.fontStyle =
-            style;
+        text.fontStyle = FontStyle.Normal;
 
         text.alignment =
             alignment;
@@ -2742,16 +2736,6 @@ public sealed class HUDController : MonoBehaviour
             false;
 
         return text;
-    }
-
-    private static Font GetFont()
-    {
-        return
-            Resources.GetBuiltinResource<
-                Font
-            >(
-                "LegacyRuntime.ttf"
-            );
     }
 
     private static Color GetPowerColor(

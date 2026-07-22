@@ -69,8 +69,8 @@ public sealed class FruitGardenUITheme : MonoBehaviour
         if (text.color.a <= 0.01f)
             return;
 
-        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        text.fontStyle = FontStyle.Bold;
+        text.font = CinzelTypography.For(text);
+        text.fontStyle = FontStyle.Normal;
         text.resizeTextForBestFit = false;
 
         string objectName = text.gameObject.name.ToLowerInvariant();

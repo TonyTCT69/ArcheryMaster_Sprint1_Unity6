@@ -1153,18 +1153,14 @@ public sealed class SettingsMenuController : MonoBehaviour
         text.text =
             value;
 
-        text.font =
-            Resources.GetBuiltinResource<
-                Font
-            >(
-                "LegacyRuntime.ttf"
-            );
+        text.font = style == FontStyle.Normal
+            ? CinzelTypography.Regular
+            : CinzelTypography.Bold;
 
         text.fontSize =
             fontSize;
 
-        text.fontStyle =
-            style;
+        text.fontStyle = FontStyle.Normal;
 
         text.alignment =
             alignment;

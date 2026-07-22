@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 [DefaultExecutionOrder(-10000)]
 public sealed class RetroTypographyBootstrap :
@@ -24,6 +25,36 @@ public sealed class RetroTypographyBootstrap :
             >();
 
         DontDestroyOnLoad(root);
+    }
+
+    private void OnEnable()
+    {
+        Canvas.willRenderCanvases += ApplyCinzelToRuntimeText;
+    }
+
+    private void OnDisable()
+    {
+        Canvas.willRenderCanvases -= ApplyCinzelToRuntimeText;
+    }
+
+    private static void ApplyCinzelToRuntimeText()
+    {
+        Text[] texts = Object.FindObjectsByType<Text>(
+            FindObjectsInactive.Include
+        );
+        for (int i = 0; i < texts.Length; i++)
+        {
+            Text text = texts[i];
+            if (text == null || !text.gameObject.scene.IsValid())
+                continue;
+
+            Font cinzel = CinzelTypography.For(text);
+            if (cinzel != null && text.font != cinzel)
+                text.font = cinzel;
+
+            if (text.fontStyle != FontStyle.Normal)
+                text.fontStyle = FontStyle.Normal;
+        }
     }
 
     private void OnGUI()
@@ -77,14 +108,12 @@ public sealed class RetroTypographyBootstrap :
                 style.normal.textColor
             );
 
-        style.font =
-            retro.font;
+        style.font = CinzelTypography.SemiBold;
 
         style.fontSize =
             retro.fontSize;
 
-        style.fontStyle =
-            FontStyle.Bold;
+        style.fontStyle = FontStyle.Normal;
 
         style.normal.textColor =
             retro.normal.textColor;

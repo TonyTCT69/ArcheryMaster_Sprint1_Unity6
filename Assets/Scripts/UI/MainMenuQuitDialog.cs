@@ -534,18 +534,14 @@ public sealed class MainMenuQuitDialog : MonoBehaviour
         text.text =
             content;
 
-        text.font =
-            Resources.GetBuiltinResource<
-                Font
-            >(
-                "LegacyRuntime.ttf"
-            );
+        text.font = style == FontStyle.Normal
+            ? CinzelTypography.Regular
+            : CinzelTypography.Bold;
 
         text.fontSize =
             fontSize;
 
-        text.fontStyle =
-            style;
+        text.fontStyle = FontStyle.Normal;
 
         text.alignment =
             TextAnchor.MiddleCenter;

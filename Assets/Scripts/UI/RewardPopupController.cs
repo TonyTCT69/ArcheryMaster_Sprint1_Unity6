@@ -899,12 +899,11 @@ public sealed class RewardPopupController : MonoBehaviour
             textObject.AddComponent<Text>();
 
         text.text = value;
-        text.font =
-            Resources.GetBuiltinResource<Font>(
-                "LegacyRuntime.ttf"
-            );
+        text.font = fontStyle == FontStyle.Normal
+            ? CinzelTypography.Regular
+            : CinzelTypography.Bold;
         text.fontSize = fontSize;
-        text.fontStyle = fontStyle;
+        text.fontStyle = FontStyle.Normal;
         text.alignment = alignment;
         text.color = color;
         text.raycastTarget = false;

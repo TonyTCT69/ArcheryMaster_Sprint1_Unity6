@@ -110,7 +110,7 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         layout.childAlignment = TextAnchor.MiddleCenter;
         layout.childControlWidth = true;
         layout.childControlHeight = true;
-        layout.childForceExpandWidth = true;
+        layout.childForceExpandWidth = false;
         layout.childForceExpandHeight = false;
         layout.spacing = 6f;
         layout.padding = new RectOffset(0, 0, 0, 0);
@@ -166,9 +166,9 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
 
         Text text = labelObject.AddComponent<Text>();
         text.text = label;
-        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        text.fontSize = 38;
-        text.fontStyle = FontStyle.Bold;
+        text.font = CinzelTypography.SemiBold;
+        text.fontSize = name == "PlayButton" ? 52 : 38;
+        text.fontStyle = FontStyle.Normal;
         text.alignment = TextAnchor.MiddleCenter;
         text.color = new Color(1f, 0.88f, 0.58f, 1f);
         text.raycastTarget = false;
@@ -207,11 +207,13 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
 
         float width = aspect >= 2f ? 680f : aspect <= 1.7f ? 580f : 640f;
         float height = aspect >= 2f ? 96f : 100f;
-        float spacing = 6f;
-        float columnHeight = height * 3f + spacing * 2f;
+        float playWidth = width * 2f;
+        float playHeight = height * 2f;
+        float spacing = 12f;
+        float columnHeight = playHeight + height * 2f + spacing * 2f;
 
-        columnRect.sizeDelta = new Vector2(width, columnHeight);
-        columnRect.anchoredPosition = new Vector2(0f, -140f);
+        columnRect.sizeDelta = new Vector2(playWidth, columnHeight);
+        columnRect.anchoredPosition = new Vector2(0f, -190f);
 
         VerticalLayoutGroup layout = columnRect.GetComponent<VerticalLayoutGroup>();
         if (layout != null)
@@ -223,10 +225,11 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
             if (element == null)
                 continue;
 
-            element.minWidth = width;
-            element.preferredWidth = width;
-            element.minHeight = height;
-            element.preferredHeight = height;
+            bool isPlay = columnRect.GetChild(i).name == "PlayButton";
+            element.minWidth = isPlay ? playWidth : width;
+            element.preferredWidth = isPlay ? playWidth : width;
+            element.minHeight = isPlay ? playHeight : height;
+            element.preferredHeight = isPlay ? playHeight : height;
         }
 
         // CanvasScaler already handles physical resolution. The safe-area parent

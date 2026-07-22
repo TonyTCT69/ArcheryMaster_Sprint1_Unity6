@@ -316,10 +316,7 @@ public sealed class MainMenuView : MonoBehaviour
         coinsValueText.text =
             "0";
 
-        coinsValueText.font =
-            Resources.GetBuiltinResource<Font>(
-                "LegacyRuntime.ttf"
-            );
+        coinsValueText.font = CinzelTypography.Bold;
 
         coinsValueText.fontSize =
             32;
@@ -527,9 +524,9 @@ public sealed class MainMenuView : MonoBehaviour
         GameObject go = new GameObject(name);
         go.transform.SetParent(parent,false);
         Text text = go.AddComponent<Text>();
-        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.font = CinzelTypography.Bold;
         text.fontSize = size;
-        text.fontStyle = FontStyle.Bold;
+        text.fontStyle = FontStyle.Normal;
         text.alignment = alignment;
         text.color = new Color(1f,0.88f,0.62f,1f);
         text.raycastTarget = false;
@@ -663,15 +660,10 @@ public sealed class MainMenuView : MonoBehaviour
         label.text =
             "CHARGEMENT...";
 
-        label.font =
-            Resources.GetBuiltinResource<
-                Font
-            >(
-                "LegacyRuntime.ttf"
-            );
+        label.font = CinzelTypography.Bold;
 
         label.fontSize = 38;
-        label.fontStyle = FontStyle.Bold;
+        label.fontStyle = FontStyle.Normal;
         label.alignment = TextAnchor.MiddleCenter;
         label.color = Color.white;
         label.raycastTarget = false;

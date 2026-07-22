@@ -27,10 +27,7 @@ public static class RetroGUI
         if (initialized)
             return;
 
-        runtimeFont =
-            Resources.GetBuiltinResource<Font>(
-                "LegacyRuntime.ttf"
-            );
+        runtimeFont = CinzelTypography.SemiBold;
 
         initialized = true;
     }
@@ -55,8 +52,7 @@ public static class RetroGUI
                 fontSize
             );
 
-        style.fontStyle =
-            FontStyle.Bold;
+        style.fontStyle = FontStyle.Normal;
 
         style.alignment =
             alignment;
@@ -108,8 +104,7 @@ public static class RetroGUI
                 retroStyle.fontSize
             );
 
-        retroStyle.fontStyle =
-            FontStyle.Bold;
+        retroStyle.fontStyle = FontStyle.Normal;
 
         Color originalColor =
             retroStyle.normal.textColor;
@@ -257,8 +252,8 @@ public static class MainMenuButtonVisualStyle
 
     public static void ApplyLabel(Text label)
     {
-        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        label.fontStyle = FontStyle.Bold;
+        label.font = CinzelTypography.SemiBold;
+        label.fontStyle = FontStyle.Normal;
         label.alignment = TextAnchor.MiddleCenter;
         label.color = FruitGardenUITheme.Cream;
 
