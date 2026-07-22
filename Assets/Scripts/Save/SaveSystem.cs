@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 
@@ -12,6 +13,8 @@ public static class SaveSystem
             data = new SaveData();
 
         data.SanitizeForV4();
+        AchievementSystem.Synchronize(data);
+        AchievementSystem.RepairClaimedRewardState(data);
         data.saveSchemaVersion = 3;
         data.lastSavedUtc = DateTime.UtcNow.ToString("o");
 
@@ -205,10 +208,24 @@ public static class SaveSystem
         "ARCHERY_MASTER_PENDING_COSMETIC_REWARDS";
     private const string CosmeticDuplicateCompensationTotalKey =
         "ARCHERY_MASTER_COSMETIC_DUPLICATE_COMPENSATION_TOTAL";
+    private const string AchievementRewardStateKey =
+        "ARCHERY_MASTER_ACHIEVEMENT_REWARD_STATE";
+
+    [Serializable]
+    private sealed class AchievementRewardState
+    {
+        public List<AchievementProgressData> progress = new List<AchievementProgressData>();
+        public List<string> titles = new List<string>();
+        public List<string> avatars = new List<string>();
+        public List<string> crossbowSkins = new List<string>();
+        public List<string> boltSkins = new List<string>();
+        public bool goldTargets;
+        public bool goldVial;
+    }
 
     private static SaveData LoadLegacyPlayerPrefs()
     {
-        return new SaveData
+        SaveData data = new SaveData
         {
             bestScore = PlayerPrefs.GetInt(BestScoreKey, 0),
             pendingLeaderboardBestScore = PlayerPrefs.GetInt(PendingLeaderboardBestScoreKey, 0),
@@ -398,6 +415,8 @@ public static class SaveSystem
                     0
                 )
         };
+        LoadAchievementRewardState(data);
+        return data;
     }
 
     private static void SaveLegacyPlayerPrefs(SaveData data)
@@ -584,6 +603,7 @@ public static class SaveSystem
             CosmeticDuplicateCompensationTotalKey,
             data.cosmeticDuplicateCompensationTotal
         );
+        SaveAchievementRewardState(data);
 
         PlayerPrefs.Save();
     }
@@ -688,7 +708,45 @@ public static class SaveSystem
         PlayerPrefs.DeleteKey(CosmeticAchievementRewardsMaskKey);
         PlayerPrefs.DeleteKey(PendingCosmeticRewardsKey);
         PlayerPrefs.DeleteKey(CosmeticDuplicateCompensationTotalKey);
+        PlayerPrefs.DeleteKey(AchievementRewardStateKey);
         PlayerPrefs.Save();
+    }
+
+    private static void LoadAchievementRewardState(SaveData data)
+    {
+        string json=PlayerPrefs.GetString(AchievementRewardStateKey,"");
+        if(string.IsNullOrWhiteSpace(json))return;
+        try
+        {
+            AchievementRewardState state=JsonUtility.FromJson<AchievementRewardState>(json);
+            if(state==null)return;
+            data.achievementProgress=state.progress??new List<AchievementProgressData>();
+            data.unlockedProfileTitleIds=state.titles??new List<string>();
+            data.unlockedAchievementAvatarIds=state.avatars??new List<string>();
+            data.unlockedCrossbowSkinIds=state.crossbowSkins??new List<string>();
+            data.unlockedBoltSkinIds=state.boltSkins??new List<string>();
+            data.goldTargetFeatureUnlocked=state.goldTargets;
+            data.goldHealingVialFeatureUnlocked=state.goldVial;
+        }
+        catch(Exception exception)
+        {
+            Debug.LogWarning("Etat des récompenses de succès illisible : "+exception.Message);
+        }
+    }
+
+    private static void SaveAchievementRewardState(SaveData data)
+    {
+        AchievementRewardState state=new AchievementRewardState
+        {
+            progress=data.achievementProgress,
+            titles=data.unlockedProfileTitleIds,
+            avatars=data.unlockedAchievementAvatarIds,
+            crossbowSkins=data.unlockedCrossbowSkinIds,
+            boltSkins=data.unlockedBoltSkinIds,
+            goldTargets=data.goldTargetFeatureUnlocked,
+            goldVial=data.goldHealingVialFeatureUnlocked
+        };
+        PlayerPrefs.SetString(AchievementRewardStateKey,JsonUtility.ToJson(state));
     }
 
     private static double ReadNonNegativeDouble(string key)

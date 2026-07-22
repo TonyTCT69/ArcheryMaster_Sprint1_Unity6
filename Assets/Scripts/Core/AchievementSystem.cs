@@ -5,6 +5,7 @@ using UnityEngine;
 public enum AchievementCategory { Progression, Precision, Score, Combo, Endurance, Collection, Special }
 public enum AchievementConditionType { GamesPlayed, TotalTargetsHit, ConsecutiveHits, BestCombo, BestScore, HighestLevel, CurrentRank, TotalExperience, TargetsHitWithoutMiss, SpecialTargetsHit, VictimHits, CrossbowsUnlocked, BoltsUnlocked, AvatarsUnlocked, GoldTargetsHit, GoldHealingVialsCollected }
 public enum AchievementRewardType { ProfileTitle, Avatar, CrossbowSkin, BoltSkin, GoldTargetFeature, GoldHealingVialFeature }
+public enum ClaimRewardResult { Success, AchievementNotFound, ProgressNotFound, NotCompleted, AlreadyClaimed, RewardDefinitionMissing, RewardGrantFailed }
 
 [Serializable]
 public sealed class AchievementProgressData
@@ -126,10 +127,58 @@ public static class AchievementSystem
 
     public static bool Claim(SaveData save,int index)
     {
-        if (!Valid(index)||save==null) return false; Synchronize(save);
-        var p=Find(save,All[index].Id); if(p==null||!p.isCompleted||p.isRewardClaimed) return false;
-        if(!GrantAll(save,All[index].Rewards)) return false;
-        p.isRewardClaimed=true; SaveSystem.Save(save); AchievementEvents.RaiseRewardClaimed(All[index]); return true;
+        return Valid(index) && TryClaimReward(save,All[index].Id)==ClaimRewardResult.Success;
+    }
+
+    public static ClaimRewardResult TryClaimReward(SaveData save,string achievementId)
+    {
+        if(save==null||string.IsNullOrWhiteSpace(achievementId))return ClaimRewardResult.AchievementNotFound;
+        Synchronize(save);
+        RuntimeAchievementDefinition definition=null;
+        for(int i=0;i<All.Length;i++)if(All[i].Id==achievementId){definition=All[i];break;}
+        if(definition==null)return ClaimRewardResult.AchievementNotFound;
+        var progress=Find(save,achievementId);
+        if(progress==null)return ClaimRewardResult.ProgressNotFound;
+        if(!progress.isCompleted)return ClaimRewardResult.NotCompleted;
+        if(progress.isRewardClaimed)return ClaimRewardResult.AlreadyClaimed;
+        if(definition.Rewards==null||definition.Rewards.Length==0)return ClaimRewardResult.RewardDefinitionMissing;
+        if(!GrantAll(save,definition.Rewards))return ClaimRewardResult.RewardGrantFailed;
+        progress.isRewardClaimed=true;
+        SaveSystem.Save(save);
+        AchievementEvents.RaiseRewardClaimed(definition);
+        return ClaimRewardResult.Success;
+    }
+
+    public static bool RepairClaimedRewardState(SaveData save)
+    {
+        if(save==null)return false;
+        EnsureCollections(save);
+        bool repaired=false;
+        for(int i=0;i<All.Length;i++)
+        {
+            var progress=Find(save,All[i].Id);
+            if(progress==null||!progress.isCompleted||!progress.isRewardClaimed)continue;
+            for(int j=0;j<All[i].Rewards.Length;j++)
+                if(!IsRewardActuallyOwned(save,All[i].Rewards[j]))
+                { progress.isRewardClaimed=false; repaired=true; break; }
+        }
+        return repaired;
+    }
+
+    public static bool IsRewardActuallyOwned(SaveData save,AchievementRewardDefinition reward)
+    {
+        if(save==null||reward==null||string.IsNullOrWhiteSpace(reward.rewardId))return false;
+        EnsureCollections(save);
+        switch(reward.rewardType)
+        {
+            case AchievementRewardType.ProfileTitle:return save.unlockedProfileTitleIds.Contains(reward.rewardId);
+            case AchievementRewardType.Avatar:return save.unlockedAchievementAvatarIds.Contains(reward.rewardId);
+            case AchievementRewardType.CrossbowSkin:return save.unlockedCrossbowSkinIds.Contains(reward.rewardId);
+            case AchievementRewardType.BoltSkin:return save.unlockedBoltSkinIds.Contains(reward.rewardId);
+            case AchievementRewardType.GoldTargetFeature:return save.goldTargetFeatureUnlocked;
+            case AchievementRewardType.GoldHealingVialFeature:return save.goldHealingVialFeatureUnlocked;
+            default:return false;
+        }
     }
 
     public static bool SelectTitle(SaveData save,string id) { EnsureCollections(save); if(string.IsNullOrEmpty(id)){save.selectedProfileTitleId="";return true;} if(!save.unlockedProfileTitleIds.Contains(id))return false;save.selectedProfileTitleId=id;return true; }
@@ -141,7 +190,8 @@ public static class AchievementSystem
 
     private static bool GrantAll(SaveData s,AchievementRewardDefinition[] rewards)
     {
-        if(rewards==null)return true;
+        if(s==null||rewards==null||rewards.Length==0)return false;
+        EnsureCollections(s);
         for(int i=0;i<rewards.Length;i++) if(rewards[i]==null||string.IsNullOrWhiteSpace(rewards[i].rewardId)) return false;
         for(int i=0;i<rewards.Length;i++){var r=rewards[i];switch(r.rewardType){case AchievementRewardType.ProfileTitle:AddUnique(s.unlockedProfileTitleIds,r.rewardId);break;case AchievementRewardType.Avatar:AddUnique(s.unlockedAchievementAvatarIds,r.rewardId);break;case AchievementRewardType.CrossbowSkin:AddUnique(s.unlockedCrossbowSkinIds,r.rewardId);break;case AchievementRewardType.BoltSkin:AddUnique(s.unlockedBoltSkinIds,r.rewardId);break;case AchievementRewardType.GoldTargetFeature:s.goldTargetFeatureUnlocked=true;break;case AchievementRewardType.GoldHealingVialFeature:s.goldHealingVialFeatureUnlocked=true;break;}}
         return true;
@@ -159,8 +209,9 @@ public static class AchievementEvents
 {
     public static event Action<RuntimeAchievementDefinition> Completed;
     public static event Action<RuntimeAchievementDefinition> RewardClaimed;
+    public static event Action<string> AchievementRewardClaimed;
     internal static void RaiseCompleted(RuntimeAchievementDefinition d)=>Completed?.Invoke(d);
-    internal static void RaiseRewardClaimed(RuntimeAchievementDefinition d)=>RewardClaimed?.Invoke(d);
+    internal static void RaiseRewardClaimed(RuntimeAchievementDefinition d){RewardClaimed?.Invoke(d);AchievementRewardClaimed?.Invoke(d.Id);}
 }
 
 public static class GoldRewardRules

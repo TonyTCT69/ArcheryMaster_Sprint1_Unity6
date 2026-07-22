@@ -21,6 +21,8 @@ public sealed class AchievementMenuController : MonoBehaviour
     private int categoryIndex;
     private GameObject modalRoot;
     private CanvasGroup modalCanvasGroup;
+    private string claimFeedback="";
+    private float claimFeedbackUntil;
 
     private readonly string[] categoryNames =
     {
@@ -380,6 +382,7 @@ public sealed class AchievementMenuController : MonoBehaviour
                     save,
                     achievementIndex
                 );
+            bool canClaim=complete&&!claimed;
 
             Rect card =
                 rowRects[row];
@@ -586,11 +589,10 @@ public sealed class AchievementMenuController : MonoBehaviour
                 )
                 : Color.white;
 
-            string status =
-                claimed
+            string status = claimed
                 ? "RÉCUPÉRÉ"
-                : complete
-                    ? "RÉCUPÉRER"
+                : canClaim
+                    ? "RÉCOMPENSE DISPONIBLE"
                     : Mathf.Min(
                         progress,
                         achievement.Target
@@ -607,31 +609,36 @@ public sealed class AchievementMenuController : MonoBehaviour
                     card.height
                 );
 
-            RetroGUI.Label(
-                statusRect,
-                status,
-                statusStyle
-            );
-
-            if (complete &&
-                !claimed &&
-                GUI.Button(
-                    card,
-                    GUIContent.none,
-                    invisibleButtonStyle))
+            if(canClaim)
             {
-                if (AchievementSystem.Claim(
-                        save,
-                        achievementIndex))
-                {
-                    save =
-                        SaveSystem.Load();
+                Rect availableRect=new Rect(statusRect.x,statusRect.y,statusRect.width,statusRect.height*0.46f);
+                Rect claimRect=new Rect(statusRect.x,statusRect.y+statusRect.height*0.48f,statusRect.width,statusRect.height*0.46f);
+                RetroGUI.Label(availableRect,status,statusStyle);
+                DrawButton(claimRect,"RÉCUPÉRER");
 
-                    AudioManager.Instance.PlayClick();
-                    AudioManager.Instance.Vibrate();
+                if(GUI.Button(claimRect,GUIContent.none,invisibleButtonStyle))
+                {
+                    ClaimRewardResult result=AchievementSystem.TryClaimReward(save,achievement.Id);
+                    if(result==ClaimRewardResult.Success)
+                    {
+                        save=SaveSystem.Load();
+                        claimFeedback="RÉCOMPENSE RÉCUPÉRÉE";
+                        AudioManager.Instance.PlayClick();
+                        AudioManager.Instance.Vibrate();
+                    }
+                    else
+                    {
+                        claimFeedback="IMPOSSIBLE DE RÉCUPÉRER LA RÉCOMPENSE. VEUILLEZ RÉESSAYER.";
+                        Debug.LogWarning("Échec de récupération du succès "+achievement.Id+" : "+result);
+                    }
+                    claimFeedbackUntil=Time.unscaledTime+3f;
                 }
             }
+            else RetroGUI.Label(statusRect,status,statusStyle);
         }
+
+        if(Time.unscaledTime<claimFeedbackUntil&&!string.IsNullOrEmpty(claimFeedback))
+            RetroGUI.Label(new Rect(panelRect.x,panelRect.y+panelRect.height*0.81f,panelRect.width,panelRect.height*0.05f),claimFeedback,centerStyle);
 
         DrawButton(previousRect,"◀");
 
