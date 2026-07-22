@@ -647,13 +647,15 @@ public sealed class HUDController : MonoBehaviour
             false
         );
 
-        pauseImage =
-            buttonObject.AddComponent<
-                Image
-            >();
+        Image buttonHitArea = buttonObject.AddComponent<Image>();
+        buttonHitArea.color = new Color(1f, 1f, 1f, 0.001f);
 
-        pauseImage.color =
-            Color.white;
+        GameObject iconObject = new GameObject("PauseIcon");
+        iconObject.transform.SetParent(buttonObject.transform, false);
+        pauseImage = iconObject.AddComponent<Image>();
+        pauseImage.color = Color.white;
+        pauseImage.preserveAspect = true;
+        pauseImage.raycastTarget = false;
 
         if (pauseTexture != null)
         {
@@ -680,7 +682,7 @@ public sealed class HUDController : MonoBehaviour
             >();
 
         pauseButton.targetGraphic =
-            pauseImage;
+            buttonHitArea;
 
         MainMenuPressFeedback pauseFeedback =
             buttonObject.AddComponent<
@@ -691,8 +693,7 @@ public sealed class HUDController : MonoBehaviour
             HandlePause
         );
 
-        RectTransform rect =
-            pauseImage.rectTransform;
+        RectTransform rect = buttonHitArea.rectTransform;
 
         pauseButtonRect = rect;
         pauseFeedback.Target = rect;
@@ -714,6 +715,12 @@ public sealed class HUDController : MonoBehaviour
                 1f,
                 0f
             );
+
+        RectTransform iconRect = pauseImage.rectTransform;
+        iconRect.anchorMin = Vector2.zero;
+        iconRect.anchorMax = Vector2.one;
+        iconRect.offsetMin = Vector2.zero;
+        iconRect.offsetMax = Vector2.zero;
     }
 
     private void CreateWindIndicator()

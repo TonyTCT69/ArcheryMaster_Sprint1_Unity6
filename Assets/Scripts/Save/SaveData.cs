@@ -62,6 +62,9 @@ public sealed class SaveData
 
     public int selectedArcherSkin = 0;
     public int unlockedArcherSkinsMask = 3;
+    // Portrait du profil, distinct du personnage jouable equipe.
+    // -1 signale une ancienne sauvegarde qui doit etre migree une seule fois.
+    public int selectedAvatarId = -1;
 
     // Progression visuelle des deux héros (1 à 5).
     public int rowanEvolutionLevel = 1;
@@ -263,6 +266,9 @@ public sealed class SaveData
         selectedBow = UnityEngine.Mathf.Clamp(selectedBow,0,3);
         selectedArrow = UnityEngine.Mathf.Clamp(selectedArrow,0,5);
         selectedArcherSkin = UnityEngine.Mathf.Clamp(selectedArcherSkin,0,5);
+        if (selectedAvatarId < 0 || selectedAvatarId > 5)
+            selectedAvatarId = selectedArcherSkin;
+        selectedAvatarId = UnityEngine.Mathf.Clamp(selectedAvatarId,0,5);
         rowanEvolutionLevel = UnityEngine.Mathf.Clamp(rowanEvolutionLevel,1,5);
         lyraEvolutionLevel = UnityEngine.Mathf.Clamp(lyraEvolutionLevel,1,5);
         selectedEffect = UnityEngine.Mathf.Clamp(selectedEffect,0,5);

@@ -113,6 +113,8 @@ public static class SaveSystem
         "ARCHERY_MASTER_SELECTED_ARCHER_SKIN";
     private const string UnlockedArcherSkinsMaskKey =
         "ARCHERY_MASTER_UNLOCKED_ARCHER_SKINS_MASK";
+    private const string SelectedAvatarIdKey =
+        "ARCHERY_MASTER_SELECTED_AVATAR_ID";
 
     private const string SelectedArrowKey =
         "ARCHERY_MASTER_SELECTED_ARROW";
@@ -281,6 +283,8 @@ public static class SaveSystem
                 PlayerPrefs.GetInt(SelectedArcherSkinKey, 0),
             unlockedArcherSkinsMask =
                 PlayerPrefs.GetInt(UnlockedArcherSkinsMaskKey, 1),
+            selectedAvatarId =
+                PlayerPrefs.GetInt(SelectedAvatarIdKey, -1),
 
             selectedArrow =
                 PlayerPrefs.GetInt(SelectedArrowKey, 0),
@@ -467,6 +471,7 @@ public static class SaveSystem
             UnlockedArcherSkinsMaskKey,
             data.unlockedArcherSkinsMask
         );
+        PlayerPrefs.SetInt(SelectedAvatarIdKey, data.selectedAvatarId);
 
         PlayerPrefs.SetInt(SelectedArrowKey, data.selectedArrow);
         PlayerPrefs.SetInt(
@@ -619,6 +624,7 @@ public static class SaveSystem
         PlayerPrefs.DeleteKey(BossesDefeatedKey);
         PlayerPrefs.DeleteKey(BestBossLevelKey);
         PlayerPrefs.DeleteKey(SelectedArcherSkinKey);
+        PlayerPrefs.DeleteKey(SelectedAvatarIdKey);
         PlayerPrefs.DeleteKey(UnlockedArcherSkinsMaskKey);
         PlayerPrefs.DeleteKey(SelectedArrowKey);
         PlayerPrefs.DeleteKey(UnlockedArrowsMaskKey);

@@ -6,7 +6,7 @@ public sealed class MainMenuProfileController : MonoBehaviour
     private MainMenuView view;
     private GameObject popup;
     private GameObject identityContent;
-    private GameObject characterContent;
+    private GameObject avatarContent;
     private Text nameText;
     private Text identityName;
     private Text identityRank;
@@ -15,11 +15,10 @@ public sealed class MainMenuProfileController : MonoBehaviour
     private RawImage identityAvatar;
     private InputField nameInput;
     private Button identityTab;
-    private Button characterTab;
+    private Button avatarTab;
     private Image identityTabImage;
-    private Image characterTabImage;
-    private CharacterSelectionContentView characterView;
-    private ItemInformationPopup informationPopup;
+    private Image avatarTabImage;
+    private AvatarSelectionContentView avatarView;
     private GameManager subscribedGameManager;
 
     public void Initialize(MainMenuView menuView)
@@ -66,10 +65,10 @@ public sealed class MainMenuProfileController : MonoBehaviour
             () => SelectTab(true));
         PlaceTop(identityTab.GetComponent<RectTransform>(), 210f, 105f, 520f, 72f);
         identityTabImage = identityTab.GetComponent<Image>();
-        characterTab = Action("Personnage", card.transform,
+        avatarTab = Action("Avatar", card.transform,
             () => SelectTab(false));
-        PlaceTop(characterTab.GetComponent<RectTransform>(), 810f, 105f, 520f, 72f);
-        characterTabImage = characterTab.GetComponent<Image>();
+        PlaceTop(avatarTab.GetComponent<RectTransform>(), 810f, 105f, 520f, 72f);
+        avatarTabImage = avatarTab.GetComponent<Image>();
 
         identityContent = Panel("IdentityContent", card.transform,
             new Color(0.10f, 0.052f, 0.022f, 0.96f));
@@ -77,18 +76,16 @@ public sealed class MainMenuProfileController : MonoBehaviour
             0.945f, 0.77f);
         BuildIdentityContent(identityContent.transform);
 
-        characterContent = Panel("CharacterContent", card.transform,
+        avatarContent = Panel("AvatarContent", card.transform,
             new Color(0.10f, 0.052f, 0.022f, 0.96f));
-        SetRect(characterContent.GetComponent<RectTransform>(), 0.055f, 0.105f,
+        SetRect(avatarContent.GetComponent<RectTransform>(), 0.055f, 0.105f,
             0.945f, 0.77f);
 
         Button close = Action("FERMER", card.transform, Close);
         Place(close.GetComponent<RectTransform>(), 610f, 22f, 320f, 58f);
 
-        informationPopup = gameObject.AddComponent<ItemInformationPopup>();
-        informationPopup.Initialize(card.transform, Refresh);
-        characterView = characterContent.AddComponent<CharacterSelectionContentView>();
-        characterView.Initialize(characterTab, close, informationPopup);
+        avatarView = avatarContent.AddComponent<AvatarSelectionContentView>();
+        avatarView.Initialize(avatarTab, close);
 
         popup.SetActive(false);
     }
@@ -104,7 +101,7 @@ public sealed class MainMenuProfileController : MonoBehaviour
             new Color(0.06f, 0.04f, 0.025f, 1f));
         SetRect(portraitFrame.GetComponent<RectTransform>(), 0.08f, 0.25f,
             0.34f, 0.78f);
-        identityAvatar = Raw("EquippedAvatar", portraitFrame.transform);
+        identityAvatar = Raw("ProfileAvatar", portraitFrame.transform);
         Stretch(identityAvatar.rectTransform, 22f);
 
         identityName = Label("PlayerName", parent, 29, FontStyle.Bold,
@@ -134,23 +131,21 @@ public sealed class MainMenuProfileController : MonoBehaviour
 
     private void Close()
     {
-        if (informationPopup != null && informationPopup.IsVisible)
-            informationPopup.Hide();
         popup.SetActive(false);
     }
 
     private void SelectTab(bool identity)
     {
         identityContent.SetActive(identity);
-        characterContent.SetActive(!identity);
+        avatarContent.SetActive(!identity);
         identityTabImage.color = identity ? FruitGardenUITheme.LeafGreen :
             FruitGardenUITheme.OrchardBrown;
-        characterTabImage.color = identity ? FruitGardenUITheme.OrchardBrown :
+        avatarTabImage.color = identity ? FruitGardenUITheme.OrchardBrown :
             FruitGardenUITheme.LeafGreen;
-        if (!identity && characterView != null)
+        if (!identity && avatarView != null)
         {
-            characterView.Refresh();
-            characterView.FocusSelectedCard();
+            avatarView.Refresh();
+            avatarView.FocusSelectedAvatar();
         }
         UIInteractionAudio.PlayClickOnce();
     }
@@ -158,6 +153,7 @@ public sealed class MainMenuProfileController : MonoBehaviour
     private void OnEnable()
     {
         Subscribe();
+        ProfileAvatarSelection.AvatarChanged += HandleAvatarChanged;
         if (nameText != null)
             Refresh();
     }
@@ -165,6 +161,7 @@ public sealed class MainMenuProfileController : MonoBehaviour
     private void OnDisable()
     {
         Unsubscribe();
+        ProfileAvatarSelection.AvatarChanged -= HandleAvatarChanged;
     }
 
     private void Subscribe()
@@ -187,6 +184,11 @@ public sealed class MainMenuProfileController : MonoBehaviour
     }
 
     private void HandleSaveChanged(SaveData save)
+    {
+        Refresh();
+    }
+
+    private void HandleAvatarChanged(int avatarId)
     {
         Refresh();
     }
@@ -216,12 +218,9 @@ public sealed class MainMenuProfileController : MonoBehaviour
             ? CollectionManager.Instance.GetItem(CollectionCategory.Character,
                 save.selectedArcherSkin)
             : null;
-        string portraitPath = character != null &&
-            !string.IsNullOrEmpty(character.PortraitResourcePath)
-            ? character.PortraitResourcePath
-            : character != null ? character.ResourcePath :
-                "Textures/Characters/Skins/archer_skin_0_0";
-        Texture2D portrait = Resources.Load<Texture2D>(portraitPath);
+        CollectionItemData selectedAvatar =
+            ProfileAvatarSelection.GetAvatar(save.selectedAvatarId);
+        Texture2D portrait = ProfileAvatarSelection.LoadPortrait(selectedAvatar);
 
         nameText.text = save.playerDisplayName;
         avatar.texture = portrait;
@@ -236,8 +235,8 @@ public sealed class MainMenuProfileController : MonoBehaviour
             identityAvatar.texture = portrait;
         if (nameInput != null && !nameInput.isFocused)
             nameInput.text = save.playerDisplayName;
-        if (characterView != null && characterContent.activeInHierarchy)
-            characterView.Refresh();
+        if (avatarView != null && avatarContent.activeInHierarchy)
+            avatarView.Refresh();
     }
 
     private static GameObject Panel(string name, Transform parent, Color color)
