@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -28,6 +29,8 @@ public sealed class ItemInformationPopup : MonoBehaviour
     private bool transactionBusy;
     private Button previousButton;
     private Button nextButton;
+    private List<EquipmentSkinDefinition> displayedSkins =
+        new List<EquipmentSkinDefinition>();
 
     public void Initialize(Transform parent, Action refresh)
     {
@@ -78,9 +81,13 @@ public sealed class ItemInformationPopup : MonoBehaviour
         returnButton = source;
         customizationMode = true;
         awaitingConfirmation = false;
+        displayedSkins = EquipmentCustomization.GetSortedSkins(category);
+        if (displayedSkins.Count == 0)
+            return;
         string selected = EquipmentCustomization.GetSelectedSkinId(CurrentSave(), category);
         skinIndex = 0;
-        for (int i = 0; i < family.Skins.Count; i++) if (family.Skins[i].Id == selected) skinIndex = i;
+        for (int i = 0; i < displayedSkins.Count; i++)
+            if (displayedSkins[i].Id == selected) skinIndex = i;
         previousButton.gameObject.SetActive(true);
         nextButton.gameObject.SetActive(true);
         RefreshCustomization();
@@ -116,9 +123,9 @@ public sealed class ItemInformationPopup : MonoBehaviour
 
     private void ChangeSkin(int direction)
     {
-        EquipmentFamilyDefinition family = EquipmentCustomization.GetFamily(category);
-        if (family == null || family.Skins.Count == 0) return;
-        skinIndex = (skinIndex + direction + family.Skins.Count) % family.Skins.Count;
+        displayedSkins = EquipmentCustomization.GetSortedSkins(category);
+        if (displayedSkins.Count == 0) return;
+        skinIndex = (skinIndex + direction + displayedSkins.Count) % displayedSkins.Count;
         awaitingConfirmation = false;
         RefreshCustomization();
     }
@@ -128,8 +135,9 @@ public sealed class ItemInformationPopup : MonoBehaviour
         if (transactionBusy) return;
         SaveData save = CurrentSave();
         EquipmentFamilyDefinition family = EquipmentCustomization.GetFamily(category);
-        if (save == null || family == null) return;
-        EquipmentSkinDefinition skin = family.Skins[skinIndex];
+        if (save == null || family == null || displayedSkins.Count == 0) return;
+        EquipmentSkinDefinition skin =
+            displayedSkins[Mathf.Clamp(skinIndex,0,displayedSkins.Count-1)];
         SkinActionState actionState = EquipmentCustomization.GetState(save, category, skin);
         if (actionState == SkinActionState.Available)
             EquipmentCustomization.Select(save, category, skin.Id);
@@ -156,7 +164,10 @@ public sealed class ItemInformationPopup : MonoBehaviour
         SaveData save = CurrentSave();
         EquipmentFamilyDefinition family = EquipmentCustomization.GetFamily(category);
         if (save == null || family == null) return;
-        EquipmentSkinDefinition skin = family.Skins[Mathf.Clamp(skinIndex, 0, family.Skins.Count - 1)];
+        displayedSkins = EquipmentCustomization.GetSortedSkins(category);
+        if (displayedSkins.Count == 0) return;
+        skinIndex=Mathf.Clamp(skinIndex,0,displayedSkins.Count-1);
+        EquipmentSkinDefinition skin = displayedSkins[skinIndex];
         SkinActionState actionState = EquipmentCustomization.GetState(save, category, skin);
         itemName.text = family.DisplayName + " - " + skin.DisplayName;
         icon.texture = Resources.Load<Texture2D>(skin.ResourcePath);

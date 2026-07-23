@@ -82,12 +82,62 @@ public sealed class EquipmentCustomizationTests
         Assert.AreEqual("weapon_crossbow", Field(arrow, "CompatibleFamilyId"));
     }
 
+    [TestCase("Bow", "Common,Rare,Legendary,Legendary,Mythic")]
+    [TestCase("Arrow", "Common,Rare,Epic,Legendary,Legendary,Mythic,Ancestral")]
+    public void ArmorySkinCatalogsUseOfficialRarityOrder(
+        string category,
+        string expected)
+    {
+        IList sorted=(IList)Method("GetSortedSkins").Invoke(
+            null,new[]{Enum.Parse(categoryType,category)});
+        var names=new System.Collections.Generic.List<string>();
+        foreach(object skin in sorted)names.Add(Field(skin,"Rarity").ToString());
+        Assert.AreEqual(expected,string.Join(",",names));
+    }
+
+    [Test]
+    public void GenericSkinSortIsStableAndPlacesFutureAndInvalidRarities()
+    {
+        Type skinType=Require("EquipmentSkinDefinition");
+        Type rarityType=Require("CollectionRarity");
+        Type listType=typeof(System.Collections.Generic.List<>).MakeGenericType(skinType);
+        IList skins=(IList)Activator.CreateInstance(listType);
+        skins.Add(Skin("mythic","Mythic",0));
+        skins.Add(Skin("common","Common",0));
+        skins.Add(Skin("ancestral","Ancestral",0));
+        skins.Add(Skin("rare_b","Rare",2));
+        skins.Add(Skin("legendary","Legendary",0));
+        skins.Add(Skin("epic_future","Epic",0));
+        skins.Add(Skin("rare_a","Rare",1));
+        object invalid=Activator.CreateInstance(skinType);
+        Set(invalid,"Id","invalid");Set(invalid,"Rarity",Enum.ToObject(rarityType,999));Set(invalid,"DisplayOrder",0);
+        skins.Add(invalid);
+        IList sorted=(IList)Method("SortSkinsForDisplay").Invoke(null,new object[]{skins,"test"});
+        var ids=new System.Collections.Generic.List<string>();
+        foreach(object skin in sorted)ids.Add((string)Field(skin,"Id"));
+        CollectionAssert.AreEqual(
+            new[]{"common","rare_a","rare_b","epic_future","legendary","mythic","ancestral","invalid"},
+            ids);
+    }
+
+    [Test]
+    public void ProductionSkinCatalogsPassValidation()
+    {
+        Assert.IsTrue((bool)Method("ValidateCatalogs").Invoke(null,new object[]{false}));
+    }
+
     private object NewSave() { return Activator.CreateInstance(saveType); }
     private void Migrate(object save) { Method("Migrate").Invoke(null, new[] { save }); }
     private MethodInfo Method(string name) { return service.GetMethod(name, BindingFlags.Public | BindingFlags.Static); }
     private static object Field(object target, string name) { return target.GetType().GetField(name).GetValue(target); }
     private static IList List(object target, string name) { return (IList)Field(target, name); }
     private static void Set(object target, string name, object value) { target.GetType().GetField(name).SetValue(target, value); }
+    private object Skin(string id,string rarity,int order)
+    {
+        object skin=Activator.CreateInstance(Require("EquipmentSkinDefinition"));
+        Set(skin,"Id",id);Set(skin,"Rarity",Enum.Parse(Require("CollectionRarity"),rarity));Set(skin,"DisplayOrder",order);
+        return skin;
+    }
     private static Type Require(string name)
     {
         foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
