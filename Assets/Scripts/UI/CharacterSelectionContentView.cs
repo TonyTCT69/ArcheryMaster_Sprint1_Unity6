@@ -126,7 +126,7 @@ public sealed class CharacterSelectionContentView : MonoBehaviour
     private void CreateCard(CollectionItemData item, int listIndex)
     {
         bool unlocked = CollectionManager.Instance.IsUnlocked(CollectionCategory.Character, item.Id);
-        bool selected = CollectionManager.Instance.IsEquipped(CollectionCategory.Character, item.Id);
+        bool equipped = CollectionManager.Instance.IsEquipped(CollectionCategory.Character, item.Id);
 
         GameObject card = CreateImage("Character_" + item.Id, content,
             FruitGardenUITheme.GetPanelSprite(),
@@ -161,9 +161,9 @@ public sealed class CharacterSelectionContentView : MonoBehaviour
             FruitGardenUITheme.GetButtonSprite(),
             unlocked ? Color.white : new Color(0.42f, 0.39f, 0.34f, 1f));
         SetRect(action.GetComponent<RectTransform>(), 0.10f, 0.025f, 0.90f, 0.145f);
-        action.SetActive(selected);
+        action.SetActive(equipped);
         CreateText("Status", action.transform,
-            selected ? "Équipé" : unlocked ? "DISPONIBLE" :
+            equipped ? "Équipé" : unlocked ? "DISPONIBLE" :
                 "DÉBLOQUÉ AU RANG " + item.RequiredRank,
             21, FruitGardenUITheme.Cream);
 
@@ -174,19 +174,18 @@ public sealed class CharacterSelectionContentView : MonoBehaviour
         button.onClick.AddListener(() => informationPopup.Show(CollectionCategory.Character, characterId, button));
         MainMenuPressFeedback feedback = card.AddComponent<MainMenuPressFeedback>();
         feedback.Target = card.GetComponent<RectTransform>();
-        SetSelected(selectedFrame, ribbon.GetComponent<Image>(), action.GetComponent<Image>(), selected);
+        SetEquipped(selectedFrame, ribbon.GetComponent<Image>(), action.GetComponent<Image>(), equipped);
         cards.Add(button);
         card.transform.SetSiblingIndex(listIndex);
     }
 
-    private static void SetSelected(Outline selectedFrame, Image ribbon, Image action, bool selected)
+    private static void SetEquipped(Outline equippedFrame, Image ribbon, Image action, bool equipped)
     {
-        selectedFrame.effectColor = new Color(0.28f, 0.70f, 0.16f, 1f);
-        selectedFrame.effectDistance = new Vector2(5f, -5f);
-        selectedFrame.enabled = selected;
-        ribbon.color = selected ? new Color(0.28f, 0.50f, 0.10f, 1f) : new Color(0.35f, 0.16f, 0.05f, 1f);
-        if (selected)
-            action.color = new Color(0.28f, 0.50f, 0.10f, 1f);
+        equippedFrame.effectColor = new Color(0.28f, 0.70f, 0.16f, 1f);
+        equippedFrame.effectDistance = new Vector2(5f, -5f);
+        equippedFrame.enabled = equipped;
+        ribbon.color = equipped ? new Color(0.28f, 0.50f, 0.10f, 1f) : new Color(0.35f, 0.16f, 0.05f, 1f);
+        action.color = equipped ? new Color(0.28f, 0.50f, 0.10f, 1f) : Color.white;
     }
 
     private void ConfigureNavigation()

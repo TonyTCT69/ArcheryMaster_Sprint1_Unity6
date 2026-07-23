@@ -47,7 +47,7 @@ public sealed class AchievementMenuController : MonoBehaviour
         if (button != null)
             button.filterMode = FilterMode.Point;
 
-        save = SaveSystem.Load();
+        save = GetCurrentSave();
     }
 
     public void Initialize(MainMenuView view)
@@ -78,7 +78,7 @@ public sealed class AchievementMenuController : MonoBehaviour
 
     public void Open()
     {
-        save = SaveSystem.Load();
+        save = GetCurrentSave();
         page = 0;
         categoryIndex = 0;
         StopAllCoroutines();
@@ -621,7 +621,7 @@ public sealed class AchievementMenuController : MonoBehaviour
                     ClaimRewardResult result=AchievementSystem.TryClaimReward(save,achievement.Id);
                     if(result==ClaimRewardResult.Success)
                     {
-                        save=SaveSystem.Load();
+                        save=GetCurrentSave();
                         claimFeedback="RÉCOMPENSE RÉCUPÉRÉE";
                         AudioManager.Instance.PlayClick();
                         AudioManager.Instance.Vibrate();
@@ -687,5 +687,12 @@ public sealed class AchievementMenuController : MonoBehaviour
         {
             Close();
         }
+    }
+
+    private static SaveData GetCurrentSave()
+    {
+        return GameManager.Instance != null
+            ? GameManager.Instance.GetSharedSave()
+            : SaveSystem.Load();
     }
 }

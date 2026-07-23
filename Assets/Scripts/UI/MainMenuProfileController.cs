@@ -246,6 +246,8 @@ public sealed class MainMenuProfileController : MonoBehaviour
     private void HandleRewardClaimed(RuntimeAchievementDefinition achievement)
     {
         Refresh();
+        if (avatarView != null && avatarView.isActiveAndEnabled)
+            avatarView.Refresh();
         if (titlePopup != null && titlePopup.activeInHierarchy)
             RefreshTitleList();
     }

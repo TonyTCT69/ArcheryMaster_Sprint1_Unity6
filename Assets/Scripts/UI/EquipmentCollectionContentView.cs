@@ -171,6 +171,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         GameObject card=CreateImage("Skin_Gold",content,FruitGardenUITheme.GetPanelSprite(),new Color(0.30f,0.15f,0.035f,1f));
         CreateText("Label",card.transform,"SKINS\nGOLD\n"+(selected==id?"SÉLECTIONNÉ":"SÉLECTIONNER"),22,FruitGardenUITheme.RipeGold);
         Button button=card.AddComponent<Button>();button.targetGraphic=card.GetComponent<Image>();
+        button.transition=Selectable.Transition.None;
         button.onClick.AddListener(()=>{string next=selected==id?"":id;bool ok=bow?AchievementSystem.SelectCrossbowSkin(save,next):AchievementSystem.SelectBoltSkin(save,next);if(!ok)return;if(GameManager.Instance!=null)GameManager.Instance.SaveGame();else SaveSystem.Save(save);PlayClick();Refresh();});
         cards.Add(button);
     }
@@ -255,18 +256,17 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         button.onClick.AddListener(() => ActivateItem(item.Id));
         MainMenuPressFeedback feedback = cardObject.AddComponent<MainMenuPressFeedback>();
         feedback.Target = cardObject.GetComponent<RectTransform>();
-        SetSelected(selectedFrame, ribbon.GetComponent<Image>(), action.GetComponent<Image>(), equipped);
+        SetEquipped(selectedFrame, ribbon.GetComponent<Image>(), action.GetComponent<Image>(), equipped);
         cards.Add(button);
     }
 
-    private static void SetSelected(Outline selectedFrame, Image ribbon, Image action, bool selected)
+    private static void SetEquipped(Outline equippedFrame, Image ribbon, Image action, bool equipped)
     {
-        selectedFrame.effectColor = new Color(0.28f, 0.70f, 0.16f, 1f);
-        selectedFrame.effectDistance = new Vector2(5f, -5f);
-        selectedFrame.enabled = selected;
-        ribbon.color = selected ? new Color(0.28f, 0.50f, 0.10f, 1f) : new Color(0.35f, 0.16f, 0.05f, 1f);
-        if (selected)
-            action.color = new Color(0.28f, 0.50f, 0.10f, 1f);
+        equippedFrame.effectColor = new Color(0.28f, 0.70f, 0.16f, 1f);
+        equippedFrame.effectDistance = new Vector2(5f, -5f);
+        equippedFrame.enabled = equipped;
+        ribbon.color = equipped ? new Color(0.28f, 0.50f, 0.10f, 1f) : new Color(0.35f, 0.16f, 0.05f, 1f);
+        action.color = equipped ? new Color(0.28f, 0.50f, 0.10f, 1f) : Color.white;
     }
 
     private void ActivateItem(int itemId)

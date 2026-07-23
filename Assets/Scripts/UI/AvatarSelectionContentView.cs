@@ -111,6 +111,7 @@ public sealed class AvatarSelectionContentView : MonoBehaviour
     private void OnEnable()
     {
         ProfileAvatarSelection.AvatarChanged += HandleAvatarChanged;
+        AchievementEvents.AvatarsUnlockedChanged += Refresh;
         if (content != null)
             Refresh();
     }
@@ -118,6 +119,7 @@ public sealed class AvatarSelectionContentView : MonoBehaviour
     private void OnDisable()
     {
         ProfileAvatarSelection.AvatarChanged -= HandleAvatarChanged;
+        AchievementEvents.AvatarsUnlockedChanged -= Refresh;
     }
 
     private void HandleAvatarChanged(int avatarId) { Refresh(); }

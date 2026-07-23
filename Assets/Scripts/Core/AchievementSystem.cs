@@ -160,7 +160,10 @@ public static class AchievementSystem
             if(progress==null||!progress.isCompleted||!progress.isRewardClaimed)continue;
             for(int j=0;j<All[i].Rewards.Length;j++)
                 if(!IsRewardActuallyOwned(save,All[i].Rewards[j]))
-                { progress.isRewardClaimed=false; repaired=true; break; }
+                {
+                    Grant(save,All[i].Rewards[j]);
+                    repaired=true;
+                }
         }
         return repaired;
     }
@@ -193,8 +196,20 @@ public static class AchievementSystem
         if(s==null||rewards==null||rewards.Length==0)return false;
         EnsureCollections(s);
         for(int i=0;i<rewards.Length;i++) if(rewards[i]==null||string.IsNullOrWhiteSpace(rewards[i].rewardId)) return false;
-        for(int i=0;i<rewards.Length;i++){var r=rewards[i];switch(r.rewardType){case AchievementRewardType.ProfileTitle:AddUnique(s.unlockedProfileTitleIds,r.rewardId);break;case AchievementRewardType.Avatar:AddUnique(s.unlockedAchievementAvatarIds,r.rewardId);break;case AchievementRewardType.CrossbowSkin:AddUnique(s.unlockedCrossbowSkinIds,r.rewardId);break;case AchievementRewardType.BoltSkin:AddUnique(s.unlockedBoltSkinIds,r.rewardId);break;case AchievementRewardType.GoldTargetFeature:s.goldTargetFeatureUnlocked=true;break;case AchievementRewardType.GoldHealingVialFeature:s.goldHealingVialFeatureUnlocked=true;break;}}
+        for(int i=0;i<rewards.Length;i++)Grant(s,rewards[i]);
         return true;
+    }
+    private static void Grant(SaveData s,AchievementRewardDefinition r)
+    {
+        switch(r.rewardType)
+        {
+            case AchievementRewardType.ProfileTitle:AddUnique(s.unlockedProfileTitleIds,r.rewardId);break;
+            case AchievementRewardType.Avatar:AddUnique(s.unlockedAchievementAvatarIds,r.rewardId);break;
+            case AchievementRewardType.CrossbowSkin:AddUnique(s.unlockedCrossbowSkinIds,r.rewardId);break;
+            case AchievementRewardType.BoltSkin:AddUnique(s.unlockedBoltSkinIds,r.rewardId);break;
+            case AchievementRewardType.GoldTargetFeature:s.goldTargetFeatureUnlocked=true;break;
+            case AchievementRewardType.GoldHealingVialFeature:s.goldHealingVialFeatureUnlocked=true;break;
+        }
     }
     private static long GetOfficialValue(SaveData s,AchievementConditionType c){switch(c){case AchievementConditionType.GamesPlayed:return s.totalGames;case AchievementConditionType.TotalTargetsHit:return s.totalHits;case AchievementConditionType.BestCombo:return s.bestCombo;case AchievementConditionType.BestScore:return s.bestScore;case AchievementConditionType.HighestLevel:return s.highestLevel;case AchievementConditionType.CurrentRank:return s.playerRank;case AchievementConditionType.TotalExperience:return s.totalEarnedExperience;case AchievementConditionType.CrossbowsUnlocked:return CountBits(s.unlockedBowsMask);case AchievementConditionType.BoltsUnlocked:return CountBits(s.unlockedArrowsMask);case AchievementConditionType.GoldTargetsHit:return s.goldTargetsHit;case AchievementConditionType.GoldHealingVialsCollected:return s.goldHealingVialsCollected;default:return 0;}}
     private static void EnsureCollections(SaveData s){if(s==null)return;if(s.achievementProgress==null)s.achievementProgress=new List<AchievementProgressData>();if(s.unlockedProfileTitleIds==null)s.unlockedProfileTitleIds=new List<string>();if(s.unlockedAchievementAvatarIds==null)s.unlockedAchievementAvatarIds=new List<string>();if(s.unlockedCrossbowSkinIds==null)s.unlockedCrossbowSkinIds=new List<string>();if(s.unlockedBoltSkinIds==null)s.unlockedBoltSkinIds=new List<string>();}
@@ -210,8 +225,22 @@ public static class AchievementEvents
     public static event Action<RuntimeAchievementDefinition> Completed;
     public static event Action<RuntimeAchievementDefinition> RewardClaimed;
     public static event Action<string> AchievementRewardClaimed;
+    public static event Action AvatarsUnlockedChanged;
+    public static event Action ProfileTitlesChanged;
     internal static void RaiseCompleted(RuntimeAchievementDefinition d)=>Completed?.Invoke(d);
-    internal static void RaiseRewardClaimed(RuntimeAchievementDefinition d){RewardClaimed?.Invoke(d);AchievementRewardClaimed?.Invoke(d.Id);}
+    internal static void RaiseRewardClaimed(RuntimeAchievementDefinition d)
+    {
+        RewardClaimed?.Invoke(d);
+        AchievementRewardClaimed?.Invoke(d.Id);
+        bool avatarsChanged=false,titlesChanged=false;
+        for(int i=0;i<d.Rewards.Length;i++)
+        {
+            avatarsChanged|=d.Rewards[i].rewardType==AchievementRewardType.Avatar;
+            titlesChanged|=d.Rewards[i].rewardType==AchievementRewardType.ProfileTitle;
+        }
+        if(avatarsChanged)AvatarsUnlockedChanged?.Invoke();
+        if(titlesChanged)ProfileTitlesChanged?.Invoke();
+    }
 }
 
 public static class GoldRewardRules
