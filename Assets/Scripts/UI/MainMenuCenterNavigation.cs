@@ -201,10 +201,10 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         if (name == "PlayButton")
         {
             background.uvRect = new Rect(
-                4f / 1024f,
-                15f / 256f,
-                1015f / 1024f,
-                241f / 256f);
+                15f / 1024f,
+                68f / 256f,
+                996f / 1024f,
+                153f / 256f);
         }
         background.color = Color.white;
         background.raycastTarget = true;
