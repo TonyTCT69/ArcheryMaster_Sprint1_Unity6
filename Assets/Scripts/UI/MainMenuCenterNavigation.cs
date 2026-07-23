@@ -198,6 +198,14 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         background.texture = name == "PlayButton"
             ? playButtonTexture
             : buttonTexture;
+        if (name == "PlayButton")
+        {
+            background.uvRect = new Rect(
+                4f / 1024f,
+                15f / 256f,
+                1015f / 1024f,
+                241f / 256f);
+        }
         background.color = Color.white;
         background.raycastTarget = true;
 

@@ -207,6 +207,14 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
         {
             int index = i;
             Button button = CreateButton(names[i], tabs.transform, labels[i], 31, () => SelectMainTab((MainTab)index));
+            if ((MainTab)index == MainTab.Targets)
+            {
+                button.transition = Selectable.Transition.None;
+                MainMenuPressFeedback feedback =
+                    button.GetComponent<MainMenuPressFeedback>();
+                if (feedback != null)
+                    Destroy(feedback);
+            }
             mainButtons.Add(button);
             mainImages.Add(button.GetComponent<Image>());
         }

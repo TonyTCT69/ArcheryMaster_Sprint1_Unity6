@@ -2005,8 +2005,10 @@ public sealed class GameController : MonoBehaviour
                 bowRestLocalPosition += playerRoot.InverseTransformVector(
                     new Vector3(horizontalWorldOffset, 0f, 0f));
                 bowRestLocalPosition += playerRoot.InverseTransformVector(
-                    Vector3.right *
-                    GameplayLayoutSettings.CentimeterInWorldUnits);
+                    new Vector3(
+                        2f * GameplayLayoutSettings.CentimeterInWorldUnits,
+                        -GameplayLayoutSettings.CentimeterInWorldUnits,
+                        0f));
                 bowPivot.localPosition = bowRestLocalPosition;
 
                 if (initializeCrossbowPosition)
