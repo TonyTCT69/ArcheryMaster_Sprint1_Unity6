@@ -82,6 +82,46 @@ public sealed class AchievementAndGoldRewardTests
     [Test] public void GoldVialRequiresMissingLifeAndCooldownAndClamps()
     { MethodInfo can=goldType.GetMethod("CanSpawnGoldVial");Assert.IsFalse((bool)can.Invoke(null,new object[]{true,5,5,20,0,false}));Assert.IsFalse((bool)can.Invoke(null,new object[]{true,1,5,9,0,false}));Assert.IsTrue((bool)can.Invoke(null,new object[]{true,1,5,10,0,false}));Assert.AreEqual(5,goldType.GetMethod("RestoreAllLives").Invoke(null,new object[]{1,5})); }
 
+    [Test] public void SelectableTitlesFollowCatalogOrderWithoutDuplicates()
+    {
+        object save=Activator.CreateInstance(saveType);
+        IList titles=(IList)saveType.GetField("unlockedProfileTitleIds").GetValue(save);
+        titles.Add("infallible");titles.Add("crossbow_novice");titles.Add("infallible");titles.Add("missing");
+        IList result=(IList)achievementType.GetMethod("GetUnlockedTitleIds").Invoke(null,new[]{save});
+        Assert.AreEqual(2,result.Count);Assert.AreEqual("crossbow_novice",result[0]);Assert.AreEqual("infallible",result[1]);
+    }
+
+    [Test] public void PermanentGoldRewardsRepairSpecialTargetUnlocks()
+    {
+        Type special=Require("SpecialGoldTargetSystem");object save=Activator.CreateInstance(saveType);
+        saveType.GetField("goldTargetFeatureUnlocked").SetValue(save,true);
+        Assert.IsTrue((bool)special.GetMethod("RepairPermanentUnlocks").Invoke(null,new[]{save}));
+        IList ids=(IList)saveType.GetField("unlockedSpecialGoldTargetIds").GetValue(save);
+        Assert.Contains("special_gold_fruit",ids);Assert.IsFalse((bool)special.GetMethod("RepairPermanentUnlocks").Invoke(null,new[]{save}));
+        saveType.GetField("goldHealingVialFeatureUnlocked").SetValue(save,true);
+        Assert.IsTrue((bool)special.GetMethod("RepairPermanentUnlocks").Invoke(null,new[]{save}));
+        Assert.Contains("special_gold_healing_potion",ids);
+    }
+
+    [Test] public void GlobalGoldRollIsNearFourPercentOverTenThousandDraws()
+    {
+        Type special=Require("SpecialGoldTargetSystem");MethodInfo roll=special.GetMethod("Roll",new[]{typeof(bool),typeof(bool),typeof(bool),typeof(float),typeof(float)});
+        System.Random random=new System.Random(230726);int hits=0;
+        for(int i=0;i<10000;i++)if(roll.Invoke(null,new object[]{true,true,true,(float)random.NextDouble(),(float)random.NextDouble()}).ToString()!="None")hits++;
+        double observed=hits/10000d;Assert.That(observed,Is.EqualTo(0.04d).Within(0.0075d),"observé="+observed);
+    }
+
+    [Test] public void GoldFruitAndPotionCountersKeepTheirClassifications()
+    {
+        Type special=Require("SpecialGoldTargetSystem");object save=Activator.CreateInstance(saveType);
+        saveType.GetField("totalHits").SetValue(save,10);saveType.GetField("totalFruitsHit").SetValue(save,4L);
+        special.GetMethod("RegisterGoldFruitHit").Invoke(null,new[]{save,(object)"apple"});
+        Assert.AreEqual(1L,saveType.GetField("goldTargetsHit").GetValue(save));Assert.AreEqual(4L,saveType.GetField("totalFruitsHit").GetValue(save));
+        special.GetMethod("RegisterGoldHealingPotionHit").Invoke(null,new[]{save});
+        Assert.AreEqual(11,saveType.GetField("totalHits").GetValue(save));Assert.AreEqual(4L,saveType.GetField("totalFruitsHit").GetValue(save));Assert.AreEqual(2L,saveType.GetField("goldTargetsHit").GetValue(save));Assert.AreEqual(1L,saveType.GetField("goldHealingVialsCollected").GetValue(save));
+        Assert.AreEqual(2,special.GetMethod("RestoreOneLife").Invoke(null,new object[]{1,5}));Assert.AreEqual(5,special.GetMethod("RestoreOneLife").Invoke(null,new object[]{5,5}));
+    }
+
     private void Sync(object save)=>achievementType.GetMethod("Synchronize").Invoke(null,new[]{save});
     private static object Find(IList list,string id){foreach(object item in list)if((string)item.GetType().GetField("achievementId").GetValue(item)==id)return item;Assert.Fail("Progression absente: "+id);return null;}
     private static Type Require(string name){Type type=Type.GetType(name+", Assembly-CSharp");Assert.NotNull(type,"Type absent: "+name);return type;}

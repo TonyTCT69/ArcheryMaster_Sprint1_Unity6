@@ -230,6 +230,10 @@ public static class SaveSystem
         public int equipmentVersion;
         public bool goldTargets;
         public bool goldVial;
+        public List<string> specialGoldTargets = new List<string>();
+        public List<TargetHitCountData> goldFruitHits = new List<TargetHitCountData>();
+        public long goldTargetsHit;
+        public long goldHealingVialsHit;
     }
 
     private static SaveData LoadLegacyPlayerPrefs()
@@ -745,6 +749,11 @@ public static class SaveSystem
             data.equipmentCustomizationVersion=state.equipmentVersion;
             data.goldTargetFeatureUnlocked=state.goldTargets;
             data.goldHealingVialFeatureUnlocked=state.goldVial;
+            data.unlockedSpecialGoldTargetIds=state.specialGoldTargets??new List<string>();
+            data.goldFruitHitCountsById=state.goldFruitHits??new List<TargetHitCountData>();
+            data.goldTargetsHit=Math.Max(data.goldTargetsHit,state.goldTargetsHit);
+            data.goldHealingVialsCollected=Math.Max(data.goldHealingVialsCollected,state.goldHealingVialsHit);
+            SpecialGoldTargetSystem.RepairPermanentUnlocks(data);
         }
         catch(Exception exception)
         {
@@ -771,7 +780,11 @@ public static class SaveSystem
             targetHits=data.targetHitCountsById,
             equipmentVersion=data.equipmentCustomizationVersion,
             goldTargets=data.goldTargetFeatureUnlocked,
-            goldVial=data.goldHealingVialFeatureUnlocked
+            goldVial=data.goldHealingVialFeatureUnlocked,
+            specialGoldTargets=data.unlockedSpecialGoldTargetIds,
+            goldFruitHits=data.goldFruitHitCountsById,
+            goldTargetsHit=data.goldTargetsHit,
+            goldHealingVialsHit=data.goldHealingVialsCollected
         };
         PlayerPrefs.SetString(AchievementRewardStateKey,JsonUtility.ToJson(state));
     }

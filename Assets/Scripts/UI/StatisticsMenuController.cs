@@ -28,6 +28,8 @@ public sealed class StatisticsMenuController : MonoBehaviour
     private StatisticCardView vegetables;
     private StatisticCardView victims;
     private StatisticCardView goldTargets;
+    private StatisticCardView goldFruits;
+    private StatisticCardView goldHealingVials;
     private bool embedded;
 
     public void Initialize(MainMenuView view)
@@ -44,15 +46,33 @@ public sealed class StatisticsMenuController : MonoBehaviour
         Stretch(root.AddComponent<RectTransform>());
         Image panel = CreateImage(root.transform, "Panel", new Color(0.10f, 0.052f, 0.022f, 0.96f));
         Stretch(panel.rectTransform);
+        GameObject viewport = new GameObject("StatisticsViewport");
+        viewport.transform.SetParent(panel.transform, false);
+        RectTransform viewportRect = viewport.AddComponent<RectTransform>();
+        SetRect(viewportRect, new Vector2(0.03f, 0.04f), new Vector2(0.97f, 0.96f));
+        viewport.AddComponent<RectMask2D>();
         GameObject gridObject = new GameObject("StatisticsGrid");
-        gridObject.transform.SetParent(panel.transform, false);
+        gridObject.transform.SetParent(viewport.transform, false);
         RectTransform gridRect = gridObject.AddComponent<RectTransform>();
-        SetRect(gridRect, new Vector2(0.03f, 0.04f), new Vector2(0.97f, 0.96f));
+        gridRect.anchorMin = new Vector2(0f, 1f);
+        gridRect.anchorMax = new Vector2(1f, 1f);
+        gridRect.pivot = new Vector2(0.5f, 1f);
+        gridRect.offsetMin = Vector2.zero;
+        gridRect.offsetMax = Vector2.zero;
         grid = gridObject.AddComponent<GridLayoutGroup>();
         grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-        grid.constraintCount = 4;
+        grid.constraintCount = 3;
         grid.spacing = new Vector2(14f, 12f);
-        grid.cellSize = new Vector2(300f, 125f);
+        grid.cellSize = new Vector2(390f, 104f);
+        grid.padding = new RectOffset(10, 10, 10, 10);
+        ContentSizeFitter fitter = gridObject.AddComponent<ContentSizeFitter>();
+        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        ScrollRect scroll = viewport.AddComponent<ScrollRect>();
+        scroll.viewport = viewportRect;
+        scroll.content = gridRect;
+        scroll.horizontal = false;
+        scroll.vertical = true;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
         bestScore=CreateCard(gridObject.transform,"MEILLEUR SCORE");
         highestLevel=CreateCard(gridObject.transform,"MEILLEUR NIVEAU");
         playTime=CreateCard(gridObject.transform,"TEMPS DE JEU");
@@ -65,6 +85,8 @@ public sealed class StatisticsMenuController : MonoBehaviour
         vegetables=CreateCard(gridObject.transform,"LEGUMES TOUCHES");
         victims=CreateCard(gridObject.transform,"VICTIMES TOUCHEES");
         goldTargets=CreateCard(gridObject.transform,"CIBLES GOLD");
+        goldFruits=CreateCard(gridObject.transform,"FRUITS GOLD TOUCHES");
+        goldHealingVials=CreateCard(gridObject.transform,"FIOLES GOLD TOUCHEES");
         rank=CreateCard(gridObject.transform,"RANG ACTUEL");
         Refresh();
     }
@@ -189,6 +211,8 @@ public sealed class StatisticsMenuController : MonoBehaviour
         if(vegetables!=null)vegetables.SetValue(Mathf.Max(0L,save.totalVegetablesHit).ToString("N0"));
         if(victims!=null)victims.SetValue(Mathf.Max(0L,save.totalVictimHits).ToString("N0"));
         if(goldTargets!=null)goldTargets.SetValue(Mathf.Max(0L,save.goldTargetsHit).ToString("N0"));
+        if(goldFruits!=null)goldFruits.SetValue(SumCounts(save.goldFruitHitCountsById).ToString("N0"));
+        if(goldHealingVials!=null)goldHealingVials.SetValue(Mathf.Max(0L,save.goldHealingVialsCollected).ToString("N0"));
     }
 
     private void UpdateResponsiveLayout(bool force)
@@ -247,6 +271,16 @@ public sealed class StatisticsMenuController : MonoBehaviour
                " XP";
     }
 
+    private static long SumCounts(System.Collections.Generic.List<TargetHitCountData> counts)
+    {
+        long total = 0L;
+        if (counts == null) return total;
+        for (int index = 0; index < counts.Count; index++)
+            if (counts[index] != null)
+                total += Mathf.Max(0, counts[index].count);
+        return total;
+    }
+
     private static StatisticCardView CreateCard(Transform parent, string label)
     {
         Image card = CreateImage(parent, label.Replace(" ", "") + "Card", new Color(0.18f, 0.095f, 0.055f, 1f));
@@ -259,10 +293,20 @@ public sealed class StatisticsMenuController : MonoBehaviour
 
         Text name = CreateText(card.transform, "Label", label, 23, TextAnchor.LowerCenter);
         name.color = new Color(1f, 0.86f, 0.62f, 1f);
-        SetRect(name.rectTransform, new Vector2(0.06f, 0.52f), new Vector2(0.94f, 0.88f));
+        name.horizontalOverflow = HorizontalWrapMode.Wrap;
+        name.verticalOverflow = VerticalWrapMode.Truncate;
+        name.resizeTextForBestFit = true;
+        name.resizeTextMinSize = 16;
+        name.resizeTextMaxSize = 23;
+        SetRect(name.rectTransform, new Vector2(0.06f, 0.50f), new Vector2(0.94f, 0.94f));
         Text value = CreateText(card.transform, "Value", "0", 38, TextAnchor.UpperCenter);
         value.color = FruitGardenUITheme.LeafGreen;
-        SetRect(value.rectTransform, new Vector2(0.06f, 0.12f), new Vector2(0.94f, 0.53f));
+        value.horizontalOverflow = HorizontalWrapMode.Wrap;
+        value.verticalOverflow = VerticalWrapMode.Truncate;
+        value.resizeTextForBestFit = true;
+        value.resizeTextMinSize = 20;
+        value.resizeTextMaxSize = 38;
+        SetRect(value.rectTransform, new Vector2(0.06f, 0.08f), new Vector2(0.94f, 0.50f));
 
         StatisticCardView view = card.gameObject.AddComponent<StatisticCardView>();
         view.Initialize(name, value);

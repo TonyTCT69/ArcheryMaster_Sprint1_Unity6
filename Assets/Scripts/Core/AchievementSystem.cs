@@ -215,6 +215,22 @@ public static class AchievementSystem
     public static bool IsKnownTitle(string id){if(string.IsNullOrEmpty(id))return false;for(int i=0;i<All.Length;i++)for(int j=0;j<All[i].Rewards.Length;j++)if(All[i].Rewards[j].rewardType==AchievementRewardType.ProfileTitle&&All[i].Rewards[j].rewardId==id)return true;return false;}
     public static bool ValidateSelectedTitle(SaveData save){EnsureCollections(save);if(save==null||string.IsNullOrEmpty(save.selectedProfileTitleId))return true;if(IsKnownTitle(save.selectedProfileTitleId)&&save.unlockedProfileTitleIds.Contains(save.selectedProfileTitleId))return true;Debug.LogWarning("Titre de profil sauvegardé invalide : "+save.selectedProfileTitleId+". Retour à Aucun titre.");save.selectedProfileTitleId="";return false;}
     public static string GetTitleDisplayName(string id){if(string.IsNullOrEmpty(id))return "Aucun titre";for(int i=0;i<All.Length;i++)for(int j=0;j<All[i].Rewards.Length;j++)if(All[i].Rewards[j].rewardType==AchievementRewardType.ProfileTitle&&All[i].Rewards[j].rewardId==id)return All[i].Rewards[j].displayName;return id;}
+    public static List<string> GetUnlockedTitleIds(SaveData save)
+    {
+        EnsureCollections(save);
+        var result=new List<string>();
+        if(save==null)return result;
+        for(int i=0;i<All.Length;i++)
+            for(int j=0;j<All[i].Rewards.Length;j++)
+            {
+                var reward=All[i].Rewards[j];
+                if(reward.rewardType!=AchievementRewardType.ProfileTitle||
+                   !save.unlockedProfileTitleIds.Contains(reward.rewardId)||
+                   result.Contains(reward.rewardId))continue;
+                result.Add(reward.rewardId);
+            }
+        return result;
+    }
     public static bool SelectCrossbowSkin(SaveData save,string id) { EnsureCollections(save); if(string.IsNullOrEmpty(id)||save.unlockedCrossbowSkinIds.Contains(id)){save.selectedCrossbowSkinId=id??"";return true;}return false; }
     public static bool SelectBoltSkin(SaveData save,string id) { EnsureCollections(save); if(string.IsNullOrEmpty(id)||save.unlockedBoltSkinIds.Contains(id)){save.selectedBoltSkinId=id??"";return true;}return false; }
 

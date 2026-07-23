@@ -26,8 +26,12 @@ public sealed class SaveData
     public int equipmentCustomizationVersion = 0;
     public bool goldTargetFeatureUnlocked = false;
     public bool goldHealingVialFeatureUnlocked = false;
+    public System.Collections.Generic.List<string> unlockedSpecialGoldTargetIds =
+        new System.Collections.Generic.List<string>();
     public long goldTargetsHit = 0L;
     public long goldHealingVialsCollected = 0L;
+    public System.Collections.Generic.List<TargetHitCountData> goldFruitHitCountsById =
+        new System.Collections.Generic.List<TargetHitCountData>();
     public int lastGoldVialSpawnLevel = -1000;
     // Save System V2 — versionnement et diagnostic.
     public int saveSchemaVersion = 2;
@@ -188,6 +192,8 @@ public sealed class SaveData
         if (unlockedCrossbowSkinIds == null) unlockedCrossbowSkinIds = new System.Collections.Generic.List<string>();
         if (unlockedBoltSkinIds == null) unlockedBoltSkinIds = new System.Collections.Generic.List<string>();
         if (equipmentMasteryEntries == null) equipmentMasteryEntries = new System.Collections.Generic.List<EquipmentMasteryEntry>();
+        if (unlockedSpecialGoldTargetIds == null) unlockedSpecialGoldTargetIds = new System.Collections.Generic.List<string>();
+        if (goldFruitHitCountsById == null) goldFruitHitCountsById = new System.Collections.Generic.List<TargetHitCountData>();
         if (selectedProfileTitleId == null) selectedProfileTitleId = "";
         if (selectedCrossbowSkinId == null) selectedCrossbowSkinId = "";
         if (selectedBoltSkinId == null) selectedBoltSkinId = "";
@@ -203,6 +209,7 @@ public sealed class SaveData
         }
         goldTargetsHit = System.Math.Max(0L, goldTargetsHit);
         goldHealingVialsCollected = System.Math.Max(0L, goldHealingVialsCollected);
+        SpecialGoldTargetSystem.RepairPermanentUnlocks(this);
         bestScore = UnityEngine.Mathf.Max(0, bestScore);
         lastSubmittedLeaderboardBestScore = UnityEngine.Mathf.Clamp(lastSubmittedLeaderboardBestScore, 0, bestScore);
         pendingLeaderboardBestScore = UnityEngine.Mathf.Max(pendingLeaderboardBestScore,

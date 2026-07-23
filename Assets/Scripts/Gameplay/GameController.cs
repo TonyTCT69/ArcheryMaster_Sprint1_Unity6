@@ -385,10 +385,12 @@ public sealed class GameController : MonoBehaviour
     private float healingPotionSpawnChance = HealingPotionRules.DefaultSpawnChance;
     private bool currentTargetIsHealingPotion;
     private bool previousSpawnWasHealingPotion;
-    [SerializeField, Range(0f, 1f)] private float goldTargetSpawnChance = GoldRewardRules.GoldTargetSpawnChance;
-    [SerializeField, Range(0f, 1f)] private float goldHealingVialSpawnChance = GoldRewardRules.GoldVialSpawnChance;
+    [SerializeField, Range(0f, 1f)]
+    private float specialGoldTargetSpawnChance =
+        SpecialGoldTargetSystem.GlobalSpawnChance;
     [SerializeField, Min(0)] private int minimumLevelsBetweenGoldVials = GoldRewardRules.MinimumLevelsBetweenGoldVials;
     private bool currentTargetIsGold;
+    private bool currentTargetResolved;
 
     private bool heartRestoredAtCheckpoint;
     private int roundCoins;
@@ -2301,6 +2303,7 @@ public sealed class GameController : MonoBehaviour
         state = GameFlowState.Playing;
         Time.timeScale = 1f;
         canShoot = true;
+        currentTargetResolved = false;
 
         charging = false;
         charge01 = 0f;
@@ -2331,18 +2334,34 @@ public sealed class GameController : MonoBehaviour
         );
         ApplyGameplayLayout(true);
 
-        bool spawnHealingPotion =
+        SpecialGoldTargetSystem.RepairPermanentUnlocks(save);
+        currentFruit = GetRandomUnlockedFruit();
+        CollectionItemData spawnedTarget = CollectionManager.Instance != null
+            ? CollectionManager.Instance.GetItem(CollectionCategory.Target,currentFruit)
+            : null;
+        bool fruitEligible =
+            spawnedTarget == null || spawnedTarget.TargetType == TargetType.Fruit;
+        bool potionEligible =
             healingPotionSprite != null &&
             GoldRewardRules.CanSpawnGoldVial(
-                save.goldHealingVialFeatureUnlocked,lives,MaxLives,level,
-                save.lastGoldVialSpawnLevel,currentTargetIsHealingPotion) &&
-            level - save.lastGoldVialSpawnLevel >= minimumLevelsBetweenGoldVials &&
-            Random.value < goldHealingVialSpawnChance;
+                SpecialGoldTargetSystem.IsUnlocked(
+                    save,SpecialGoldTargetSystem.GoldHealingPotionId),
+                lives,MaxLives,level,save.lastGoldVialSpawnLevel,false) &&
+            level - save.lastGoldVialSpawnLevel >= minimumLevelsBetweenGoldVials;
+        SpecialGoldTargetType special = SpecialGoldTargetSystem.Roll(
+            fruitEligible && SpecialGoldTargetSystem.IsUnlocked(
+                save,SpecialGoldTargetSystem.GoldFruitId),
+            SpecialGoldTargetSystem.IsUnlocked(
+                save,SpecialGoldTargetSystem.GoldHealingPotionId),
+            potionEligible,specialGoldTargetSpawnChance,Random.value,Random.value);
 
-        currentTargetIsHealingPotion = spawnHealingPotion;
-        previousSpawnWasHealingPotion = spawnHealingPotion;
+        currentTargetIsHealingPotion =
+            special == SpecialGoldTargetType.GoldHealingPotion;
+        currentTargetIsGold =
+            special == SpecialGoldTargetType.GoldFruit;
+        previousSpawnWasHealingPotion = currentTargetIsHealingPotion;
 
-        if (spawnHealingPotion)
+        if (currentTargetIsHealingPotion)
         {
             Sprite goldVial = LoadSprite("AchievementRewards/TargetSpecial_GoldHealingVial",288f);
             fruitRenderer.sprite = goldVial != null ? goldVial : healingPotionSprite;
@@ -2352,14 +2371,7 @@ public sealed class GameController : MonoBehaviour
         }
         else
         {
-            currentFruit = GetRandomUnlockedFruit();
             fruitRenderer.sprite = fruitSprites[currentFruit];
-            CollectionItemData spawnedTarget = CollectionManager.Instance != null
-                ? CollectionManager.Instance.GetItem(CollectionCategory.Target,currentFruit)
-                : null;
-            int targetBonus = spawnedTarget != null ? spawnedTarget.ExperienceBonus : 0;
-            currentTargetIsGold = GoldRewardRules.CanSpawnGoldTarget(
-                save.goldTargetFeatureUnlocked,false,targetBonus) && Random.value < goldTargetSpawnChance;
             fruitRenderer.color = currentTargetIsGold
                 ? new Color(1f,0.72f,0.16f,1f)
                 : Color.white;
@@ -3261,8 +3273,9 @@ public sealed class GameController : MonoBehaviour
 
     public void RegisterHit(float normalizedDistance, Vector2 impactPoint)
     {
-        if (state != GameFlowState.Playing || canShoot)
+        if (state != GameFlowState.Playing || canShoot || currentTargetResolved)
             return;
+        currentTargetResolved = true;
 
         if (currentTargetIsHealingPotion)
         {
@@ -3302,7 +3315,8 @@ public sealed class GameController : MonoBehaviour
             string.IsNullOrEmpty(save.selectedProjectileId) ? EquipmentCustomization.BoltId : save.selectedProjectileId,
             currentTargetIsGold);
         if (currentTargetIsGold)
-            save.goldTargetsHit++;
+            SpecialGoldTargetSystem.RegisterGoldFruitHit(
+                save,EquipmentCustomization.TargetStableId(currentFruit));
         save.dailyHits++;
         MissionSystem.AddProgress(save, MissionProgressType.Hits);
 
@@ -3413,13 +3427,14 @@ public sealed class GameController : MonoBehaviour
             return false;
         }
 
-        int restoredLives = GoldRewardRules.RestoreAllLives(lives, MaxLives);
+        int restoredLives =
+            SpecialGoldTargetSystem.RestoreOneLife(lives, MaxLives);
         if (restoredLives == lives)
             return false;
 
         lives = restoredLives;
         displayedLives = lives;
-        save.goldHealingVialsCollected++;
+        SpecialGoldTargetSystem.RegisterGoldHealingPotionHit(save);
         AchievementSystem.Synchronize(save);
         CommitSharedSave();
 
@@ -3428,8 +3443,9 @@ public sealed class GameController : MonoBehaviour
 
     public void RegisterVictimHit()
     {
-        if (state != GameFlowState.Playing || canShoot)
+        if (state != GameFlowState.Playing || canShoot || currentTargetResolved)
             return;
+        currentTargetResolved = true;
 
         if (currentTargetIsHealingPotion)
         {
@@ -3486,8 +3502,9 @@ public sealed class GameController : MonoBehaviour
 
     public void RegisterMiss()
     {
-        if (state != GameFlowState.Playing || canShoot)
+        if (state != GameFlowState.Playing || canShoot || currentTargetResolved)
             return;
+        currentTargetResolved = true;
 
         // La fiole est un bonus facultatif : la manquer ne retire aucune vie,
         // ne casse pas le combo et n'alimente aucune statistique de cible.
@@ -4513,6 +4530,7 @@ public sealed class GameController : MonoBehaviour
         state = GameFlowState.Playing;
         Time.timeScale = 1f;
         canShoot = true;
+        currentTargetResolved = false;
 
         charging = false;
         charge01 = 0f;

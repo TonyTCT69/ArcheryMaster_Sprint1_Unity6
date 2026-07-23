@@ -9,7 +9,6 @@ public sealed class MainMenuProfileController : MonoBehaviour
     private GameObject avatarContent;
     private GameObject titlesContent;
     private GameObject statisticsContent;
-    private GameObject titlePopup;
     private Transform titleList;
     private Text nameText;
     private Text mainMenuTitle;
@@ -105,8 +104,7 @@ public sealed class MainMenuProfileController : MonoBehaviour
         titlesContent = Panel("TitlesContent", card.transform,
             new Color(0.10f, 0.052f, 0.022f, 0.96f));
         SetRect(titlesContent.GetComponent<RectTransform>(), 0.055f, 0.105f, 0.945f, 0.77f);
-        Button manageTitles = Action("CHOISIR UN TITRE", titlesContent.transform, OpenTitlePopup);
-        SetRect(manageTitles.GetComponent<RectTransform>(), 0.30f, 0.42f, 0.70f, 0.58f);
+        BuildTitleList(titlesContent.transform);
 
         statisticsContent = new GameObject("StatisticsContent");
         statisticsContent.transform.SetParent(card.transform, false);
@@ -119,8 +117,6 @@ public sealed class MainMenuProfileController : MonoBehaviour
 
         avatarView = avatarContent.AddComponent<AvatarSelectionContentView>();
         avatarView.Initialize(avatarTab, close);
-
-        BuildTitlePopup();
 
         popup.SetActive(false);
     }
@@ -154,9 +150,6 @@ public sealed class MainMenuProfileController : MonoBehaviour
             FontStyle.Normal, TextAnchor.MiddleLeft);
         SetRect(identityCharacter.rectTransform, 0.40f, 0.40f, 0.88f, 0.52f);
 
-        Button titleSelector = Action("CHANGER DE TITRE", parent, OpenTitlePopup);
-        SetRect(titleSelector.GetComponent<RectTransform>(), 0.67f, 0.34f, 0.91f, 0.43f);
-
         nameInput = Input(parent);
         SetRect(nameInput.GetComponent<RectTransform>(), 0.40f, 0.22f,
             0.72f, 0.34f);
@@ -173,43 +166,45 @@ public sealed class MainMenuProfileController : MonoBehaviour
 
     private void Close()
     {
-        if (titlePopup != null)
-            titlePopup.SetActive(false);
         popup.SetActive(false);
     }
 
-    private void BuildTitlePopup()
+    private void BuildTitleList(Transform parent)
     {
-        titlePopup = Panel("ProfileTitleSelection", popup.transform,
-            new Color(0f, 0f, 0f, 0.88f));
-        Stretch(titlePopup.GetComponent<RectTransform>(), 0f);
-        GameObject card = Panel("TitleSelectionPanel", titlePopup.transform,
-            new Color(0.16f, 0.075f, 0.025f, 1f));
-        RectTransform rect = card.GetComponent<RectTransform>();
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.sizeDelta = new Vector2(900f, 760f);
-        Text heading = Label("Heading", card.transform, 34, FontStyle.Bold,
+        Text heading = Label("Heading", parent, 30, FontStyle.Bold,
             TextAnchor.MiddleCenter);
-        heading.text = "TITRES";
-        PlaceTop(heading.rectTransform, 150f, 28f, 600f, 64f);
+        heading.text = "TITRES DÉVERROUILLÉS";
+        SetRect(heading.rectTransform, 0.08f, 0.86f, 0.92f, 0.98f);
+
+        GameObject viewport = Panel("TitleViewport", parent,
+            new Color(0.06f, 0.04f, 0.025f, 0.8f));
+        SetRect(viewport.GetComponent<RectTransform>(), 0.12f, 0.08f, 0.88f, 0.84f);
+        viewport.AddComponent<RectMask2D>();
+
         GameObject list = new GameObject("TitleList", typeof(RectTransform));
-        list.transform.SetParent(card.transform, false);
+        list.transform.SetParent(viewport.transform, false);
+        RectTransform listRect = list.GetComponent<RectTransform>();
+        listRect.anchorMin = new Vector2(0f, 1f);
+        listRect.anchorMax = new Vector2(1f, 1f);
+        listRect.pivot = new Vector2(0.5f, 1f);
+        listRect.offsetMin = Vector2.zero;
+        listRect.offsetMax = Vector2.zero;
+        VerticalLayoutGroup layout = list.AddComponent<VerticalLayoutGroup>();
+        layout.padding = new RectOffset(12, 12, 12, 12);
+        layout.spacing = 10f;
+        layout.childControlHeight = true;
+        layout.childForceExpandHeight = false;
+        ContentSizeFitter fitter = list.AddComponent<ContentSizeFitter>();
+        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
         titleList = list.transform;
-        SetRect(list.GetComponent<RectTransform>(), 0.09f, 0.16f, 0.91f, 0.84f);
-        Button close = Action("FERMER", card.transform, CloseTitlePopup);
-        Place(close.GetComponent<RectTransform>(), 300f, 28f, 300f, 60f);
-        titlePopup.SetActive(false);
-    }
 
-    private void OpenTitlePopup()
-    {
-        RefreshTitleList();
-        titlePopup.SetActive(true);
-    }
-
-    private void CloseTitlePopup()
-    {
-        titlePopup.SetActive(false);
+        ScrollRect scroll = viewport.AddComponent<ScrollRect>();
+        scroll.viewport = viewport.GetComponent<RectTransform>();
+        scroll.content = listRect;
+        scroll.horizontal = false;
+        scroll.vertical = true;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = 32f;
     }
 
     private void SelectTab(int tab)
@@ -226,6 +221,8 @@ public sealed class MainMenuProfileController : MonoBehaviour
             avatarView.Refresh();
             avatarView.FocusSelectedAvatar();
         }
+        if (tab == 2)
+            RefreshTitleList();
         if (tab == 3 && statisticsView != null)
             statisticsView.Refresh();
         UIInteractionAudio.PlayClickOnce();
@@ -280,7 +277,7 @@ public sealed class MainMenuProfileController : MonoBehaviour
     private void HandleProfileTitleChanged(string titleId)
     {
         Refresh();
-        if (titlePopup != null && titlePopup.activeInHierarchy)
+        if (titlesContent != null && titlesContent.activeInHierarchy)
             RefreshTitleList();
     }
 
@@ -294,7 +291,7 @@ public sealed class MainMenuProfileController : MonoBehaviour
         Refresh();
         if (avatarView != null && avatarView.isActiveAndEnabled)
             avatarView.Refresh();
-        if (titlePopup != null && titlePopup.activeInHierarchy)
+        if (titlesContent != null && titlesContent.activeInHierarchy)
             RefreshTitleList();
     }
 
@@ -330,35 +327,33 @@ public sealed class MainMenuProfileController : MonoBehaviour
     {
         if (titleList == null) return;
         for (int i = titleList.childCount - 1; i >= 0; i--)
-            Destroy(titleList.GetChild(i).gameObject);
+        {
+            Transform stale = titleList.GetChild(i);
+            stale.SetParent(null, false);
+            Destroy(stale.gameObject);
+        }
         SaveData save = GameManager.Instance != null ? GameManager.Instance.GetSharedSave() : SaveSystem.Load();
         if (save == null) return;
         AddTitleOption("", "Aucun titre", save.selectedProfileTitleId);
-        if (save.unlockedProfileTitleIds == null) return;
-        for (int i = 0; i < save.unlockedProfileTitleIds.Count; i++)
+        System.Collections.Generic.List<string> unlocked =
+            AchievementSystem.GetUnlockedTitleIds(save);
+        for (int i = 0; i < unlocked.Count; i++)
         {
-            string id = save.unlockedProfileTitleIds[i];
-            if (!AchievementSystem.IsKnownTitle(id)) continue;
+            string id = unlocked[i];
             AddTitleOption(id, AchievementSystem.GetTitleDisplayName(id), save.selectedProfileTitleId);
         }
     }
 
     private void AddTitleOption(string id, string displayName, string selectedId)
     {
-        int index = titleList.childCount;
         bool selected = string.Equals(id, selectedId, System.StringComparison.Ordinal);
         string label = displayName;
         Button option = Action(label, titleList, () => SelectTitle(id));
         RectTransform rect = option.GetComponent<RectTransform>();
-        rect.anchorMin = new Vector2(0f, 1f);
-        rect.anchorMax = new Vector2(1f, 1f);
-        rect.pivot = new Vector2(0.5f, 1f);
-        rect.offsetMin = new Vector2(0f, 0f);
-        rect.offsetMax = new Vector2(0f, 0f);
         rect.sizeDelta = new Vector2(0f, 68f);
-        rect.anchoredPosition = new Vector2(0f, -index * 78f);
         LayoutElement fixedLayout = option.gameObject.AddComponent<LayoutElement>();
         fixedLayout.minHeight = fixedLayout.preferredHeight = 68f;
+        fixedLayout.flexibleHeight = 0f;
         Text badge = Label("SelectedBadge", option.transform, 15, FontStyle.Bold, TextAnchor.MiddleRight);
         badge.text = "SELECTIONNE";
         badge.gameObject.SetActive(selected);
