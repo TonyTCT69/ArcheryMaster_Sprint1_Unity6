@@ -290,14 +290,20 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
                 : unlocked ? "SÉLECTIONNER" : reward != null && RewardManager.Instance != null && RewardManager.Instance.CanClaim(reward.Id) ? "DÉBLOQUER" : "VERROUILLÉ";
         CreateText("Status", action.transform, status, 18, FruitGardenUITheme.Cream);
 
-        Button button = cardObject.AddComponent<Button>();
-        button.targetGraphic = cardObject.GetComponent<Image>();
-        button.transition = Selectable.Transition.None;
-        button.onClick.AddListener(() => ActivateItem(item.Id));
-        MainMenuPressFeedback feedback = cardObject.AddComponent<MainMenuPressFeedback>();
-        feedback.Target = cardObject.GetComponent<RectTransform>();
         SetEquipped(selectedFrame, ribbon.GetComponent<Image>(), action.GetComponent<Image>(), equipped);
-        cards.Add(button);
+
+        // Les cibles sont présentées comme un catalogue : toucher un fruit ou
+        // un légume ne doit déclencher ni action, ni retour visuel d'appui.
+        if (!filtersTargets)
+        {
+            Button button = cardObject.AddComponent<Button>();
+            button.targetGraphic = cardObject.GetComponent<Image>();
+            button.transition = Selectable.Transition.None;
+            button.onClick.AddListener(() => ActivateItem(item.Id));
+            MainMenuPressFeedback feedback = cardObject.AddComponent<MainMenuPressFeedback>();
+            feedback.Target = cardObject.GetComponent<RectTransform>();
+            cards.Add(button);
+        }
     }
 
     private static void SetEquipped(Outline equippedFrame, Image ribbon, Image action, bool equipped)

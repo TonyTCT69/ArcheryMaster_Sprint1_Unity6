@@ -58,6 +58,12 @@ public static class SaveSystem
     private const string TotalShotsKey = "ARCHERY_MASTER_TOTAL_SHOTS";
     private const string TotalHitsKey = "ARCHERY_MASTER_TOTAL_HITS";
     private const string TotalMissesKey = "ARCHERY_MASTER_TOTAL_MISSES";
+    private const string TotalFruitsHitKey =
+        "ARCHERY_MASTER_TOTAL_FRUITS_HIT";
+    private const string TotalVegetablesHitKey =
+        "ARCHERY_MASTER_TOTAL_VEGETABLES_HIT";
+    private const string TotalVictimHitsKey =
+        "ARCHERY_MASTER_TOTAL_VICTIM_HITS";
     private const string TotalPlayTimeSecondsKey =
         "ARCHERY_MASTER_TOTAL_PLAY_TIME_SECONDS";
     private const string PerfectHitsKey = "ARCHERY_MASTER_PERFECT_HITS";
@@ -258,6 +264,11 @@ public static class SaveSystem
             totalShots = PlayerPrefs.GetInt(TotalShotsKey, 0),
             totalHits = PlayerPrefs.GetInt(TotalHitsKey, 0),
             totalMisses = PlayerPrefs.GetInt(TotalMissesKey, 0),
+            totalFruitsHit = ReadNonNegativeLong(TotalFruitsHitKey),
+            totalVegetablesHit =
+                ReadNonNegativeLong(TotalVegetablesHitKey),
+            totalVictimHits =
+                ReadNonNegativeLong(TotalVictimHitsKey),
             totalPlayTimeSeconds = ReadNonNegativeDouble(
                 TotalPlayTimeSecondsKey),
             perfectHits = PlayerPrefs.GetInt(PerfectHitsKey, 0),
@@ -456,6 +467,15 @@ public static class SaveSystem
         PlayerPrefs.SetInt(TotalHitsKey, data.totalHits);
         PlayerPrefs.SetInt(TotalMissesKey, data.totalMisses);
         PlayerPrefs.SetString(
+            TotalFruitsHitKey,
+            data.totalFruitsHit.ToString(CultureInfo.InvariantCulture));
+        PlayerPrefs.SetString(
+            TotalVegetablesHitKey,
+            data.totalVegetablesHit.ToString(CultureInfo.InvariantCulture));
+        PlayerPrefs.SetString(
+            TotalVictimHitsKey,
+            data.totalVictimHits.ToString(CultureInfo.InvariantCulture));
+        PlayerPrefs.SetString(
             TotalPlayTimeSecondsKey,
             data.totalPlayTimeSeconds.ToString("R", CultureInfo.InvariantCulture));
         PlayerPrefs.SetInt(PerfectHitsKey, data.perfectHits);
@@ -641,6 +661,9 @@ public static class SaveSystem
         PlayerPrefs.DeleteKey(TotalShotsKey);
         PlayerPrefs.DeleteKey(TotalHitsKey);
         PlayerPrefs.DeleteKey(TotalMissesKey);
+        PlayerPrefs.DeleteKey(TotalFruitsHitKey);
+        PlayerPrefs.DeleteKey(TotalVegetablesHitKey);
+        PlayerPrefs.DeleteKey(TotalVictimHitsKey);
         PlayerPrefs.DeleteKey(TotalPlayTimeSecondsKey);
         PlayerPrefs.DeleteKey(PerfectHitsKey);
         PlayerPrefs.DeleteKey(AchievementsMaskKey);
