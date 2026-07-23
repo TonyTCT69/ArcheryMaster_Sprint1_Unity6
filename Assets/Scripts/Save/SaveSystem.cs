@@ -216,6 +216,7 @@ public static class SaveSystem
     {
         public List<AchievementProgressData> progress = new List<AchievementProgressData>();
         public List<string> titles = new List<string>();
+        public string selectedTitle = "";
         public List<string> avatars = new List<string>();
         public List<string> crossbowSkins = new List<string>();
         public List<string> boltSkins = new List<string>();
@@ -730,6 +731,7 @@ public static class SaveSystem
             if(state==null)return;
             data.achievementProgress=state.progress??new List<AchievementProgressData>();
             data.unlockedProfileTitleIds=state.titles??new List<string>();
+            data.selectedProfileTitleId=state.selectedTitle??"";
             data.unlockedAchievementAvatarIds=state.avatars??new List<string>();
             data.unlockedCrossbowSkinIds=state.crossbowSkins??new List<string>();
             data.unlockedBoltSkinIds=state.boltSkins??new List<string>();
@@ -756,6 +758,7 @@ public static class SaveSystem
         {
             progress=data.achievementProgress,
             titles=data.unlockedProfileTitleIds,
+            selectedTitle=data.selectedProfileTitleId,
             avatars=data.unlockedAchievementAvatarIds,
             crossbowSkins=data.unlockedCrossbowSkinIds,
             boltSkins=data.unlockedBoltSkinIds,

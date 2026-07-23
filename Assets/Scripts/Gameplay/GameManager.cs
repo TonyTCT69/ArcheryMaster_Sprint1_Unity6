@@ -13,6 +13,7 @@ public sealed class GameManager : MonoBehaviour
     }
 
     public event System.Action<SaveData> SaveChanged;
+    public event System.Action<string> ProfileTitleChanged;
     public bool IsPaused => Time.timeScale <= 0f;
 
     private Coroutine startRoutine;
@@ -147,6 +148,29 @@ public sealed class GameManager : MonoBehaviour
             SaveGame();
         else
             SaveChanged?.Invoke(shared);
+    }
+
+    public bool TrySelectProfileTitle(string titleId)
+    {
+        SaveData shared = GetSharedSave();
+        string normalizedId = titleId ?? string.Empty;
+        string previousId = shared.selectedProfileTitleId ?? string.Empty;
+
+        if (!AchievementSystem.SelectTitle(shared, normalizedId))
+            return false;
+
+        if (string.Equals(
+                previousId,
+                normalizedId,
+                System.StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        shared.selectedProfileTitleId = normalizedId;
+        SaveGame();
+        ProfileTitleChanged?.Invoke(normalizedId);
+        return true;
     }
 
     public void StartGame()

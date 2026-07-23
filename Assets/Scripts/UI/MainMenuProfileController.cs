@@ -10,6 +10,7 @@ public sealed class MainMenuProfileController : MonoBehaviour
     private GameObject titlePopup;
     private Transform titleList;
     private Text nameText;
+    private Text mainMenuTitle;
     private Text identityName;
     private Text identityRank;
     private Text identityTitle;
@@ -40,7 +41,11 @@ public sealed class MainMenuProfileController : MonoBehaviour
         Place(avatar.rectTransform, 10f, 10f, 78f, 78f);
         nameText = Label("Name", block.transform, 22, FontStyle.Bold,
             TextAnchor.MiddleLeft);
-        Place(nameText.rectTransform, 96f, 10f, 248f, 74f);
+        Place(nameText.rectTransform, 96f, 42f, 248f, 38f);
+        mainMenuTitle = Label("SelectedProfileTitle", block.transform, 17,
+            FontStyle.Normal, TextAnchor.MiddleLeft);
+        mainMenuTitle.color = FruitGardenUITheme.RipeGold;
+        Place(mainMenuTitle.rectTransform, 96f, 14f, 248f, 28f);
         BuildPopup();
         Subscribe();
         Refresh();
@@ -219,7 +224,10 @@ public sealed class MainMenuProfileController : MonoBehaviour
             CollectionManager.Instance.CollectionChanged += Refresh;
         subscribedGameManager = GameManager.Instance;
         if (subscribedGameManager != null)
+        {
             subscribedGameManager.SaveChanged += HandleSaveChanged;
+            subscribedGameManager.ProfileTitleChanged += HandleProfileTitleChanged;
+        }
         AchievementEvents.RewardClaimed += HandleRewardClaimed;
     }
 
@@ -228,7 +236,10 @@ public sealed class MainMenuProfileController : MonoBehaviour
         if (CollectionManager.Instance != null)
             CollectionManager.Instance.CollectionChanged -= Refresh;
         if (subscribedGameManager != null)
+        {
             subscribedGameManager.SaveChanged -= HandleSaveChanged;
+            subscribedGameManager.ProfileTitleChanged -= HandleProfileTitleChanged;
+        }
         AchievementEvents.RewardClaimed -= HandleRewardClaimed;
         subscribedGameManager = null;
     }
@@ -236,6 +247,13 @@ public sealed class MainMenuProfileController : MonoBehaviour
     private void HandleSaveChanged(SaveData save)
     {
         Refresh();
+    }
+
+    private void HandleProfileTitleChanged(string titleId)
+    {
+        Refresh();
+        if (titlePopup != null && titlePopup.activeInHierarchy)
+            RefreshTitleList();
     }
 
     private void HandleAvatarChanged(int avatarId)
@@ -269,8 +287,13 @@ public sealed class MainMenuProfileController : MonoBehaviour
     {
         SaveData save = GameManager.Instance != null ? GameManager.Instance.GetSharedSave() : SaveSystem.Load();
         if (save == null) return;
+        if (GameManager.Instance != null)
+        {
+            if (!GameManager.Instance.TrySelectProfileTitle(titleId)) return;
+            return;
+        }
         if (!AchievementSystem.SelectTitle(save, titleId)) return;
-        if (GameManager.Instance != null) GameManager.Instance.SaveGame(); else SaveSystem.Save(save);
+        SaveSystem.Save(save);
         Refresh();
         RefreshTitleList();
     }
@@ -329,6 +352,7 @@ public sealed class MainMenuProfileController : MonoBehaviour
 
         nameText.text = save.playerDisplayName;
         avatar.texture = portrait;
+        RefreshMainMenuTitle(save);
         if (identityName != null)
             identityName.text = save.playerDisplayName;
         if (identityRank != null)
@@ -353,6 +377,25 @@ public sealed class MainMenuProfileController : MonoBehaviour
             nameInput.text = save.playerDisplayName;
         if (avatarView != null && avatarContent.activeInHierarchy)
             avatarView.Refresh();
+    }
+
+    private void RefreshMainMenuTitle(SaveData save)
+    {
+        if (mainMenuTitle == null)
+            return;
+
+        string titleId = save != null ? save.selectedProfileTitleId : "";
+        bool hasValidTitle =
+            !string.IsNullOrEmpty(titleId) &&
+            AchievementSystem.IsKnownTitle(titleId) &&
+            save.unlockedProfileTitleIds != null &&
+            save.unlockedProfileTitleIds.Contains(titleId);
+
+        mainMenuTitle.gameObject.SetActive(hasValidTitle);
+        if (hasValidTitle)
+            mainMenuTitle.text = AchievementSystem.GetTitleDisplayName(titleId);
+        else if (!string.IsNullOrEmpty(titleId))
+            Debug.LogWarning("Titre de profil introuvable pour le menu principal : " + titleId);
     }
 
     private static GameObject Panel(string name, Transform parent, Color color)

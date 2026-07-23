@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Reflection;
 using NUnit.Framework;
+using UnityEngine;
 
 public sealed class AchievementAndGoldRewardTests
 {
@@ -40,6 +41,34 @@ public sealed class AchievementAndGoldRewardTests
 
     [Test] public void TitleSelectionSupportsNoneAndRejectsInvalidSavedTitle()
     { object save=Activator.CreateInstance(saveType);IList unlocked=(IList)saveType.GetField("unlockedProfileTitleIds").GetValue(save);unlocked.Add("crossbow_novice");Assert.IsTrue((bool)achievementType.GetMethod("SelectTitle").Invoke(null,new[]{save,(object)"crossbow_novice"}));Assert.AreEqual("crossbow_novice",saveType.GetField("selectedProfileTitleId").GetValue(save));Assert.IsTrue((bool)achievementType.GetMethod("SelectTitle").Invoke(null,new[]{save,(object)""}));Assert.AreEqual("",saveType.GetField("selectedProfileTitleId").GetValue(save));saveType.GetField("selectedProfileTitleId").SetValue(save,"missing");Assert.IsFalse((bool)achievementType.GetMethod("ValidateSelectedTitle").Invoke(null,new[]{save}));Assert.AreEqual("",saveType.GetField("selectedProfileTitleId").GetValue(save)); }
+
+    [Test] public void SelectedTitleAndNoneSurviveSaveReload()
+    {
+        const string key="ARCHERY_MASTER_ACHIEVEMENT_REWARD_STATE";
+        bool existed=PlayerPrefs.HasKey(key);string backup=PlayerPrefs.GetString(key,"");
+        try
+        {
+            Type saveSystem=Require("SaveSystem");object save=Activator.CreateInstance(saveType);
+            IList unlocked=(IList)saveType.GetField("unlockedProfileTitleIds").GetValue(save);
+            unlocked.Add("crossbow_novice");
+            saveType.GetField("selectedProfileTitleId").SetValue(save,"crossbow_novice");
+            saveSystem.GetMethod("Save").Invoke(null,new[]{save});
+            object loaded=saveSystem.GetMethod("Load").Invoke(null,null);
+            Assert.AreEqual("crossbow_novice",saveType.GetField("selectedProfileTitleId").GetValue(loaded));
+            saveType.GetField("selectedProfileTitleId").SetValue(loaded,"");
+            saveSystem.GetMethod("Save").Invoke(null,new[]{loaded});
+            object loadedNone=saveSystem.GetMethod("Load").Invoke(null,null);
+            Assert.AreEqual("",saveType.GetField("selectedProfileTitleId").GetValue(loadedNone));
+        }
+        finally
+        {
+            if(existed)PlayerPrefs.SetString(key,backup);else PlayerPrefs.DeleteKey(key);
+            PlayerPrefs.Save();
+        }
+    }
+
+    [Test] public void UnknownUnlockedTitleCannotBeSelected()
+    { object save=Activator.CreateInstance(saveType);((IList)saveType.GetField("unlockedProfileTitleIds").GetValue(save)).Add("missing");Assert.IsFalse((bool)achievementType.GetMethod("SelectTitle").Invoke(null,new[]{save,(object)"missing"}));Assert.AreEqual("",saveType.GetField("selectedProfileTitleId").GetValue(save)); }
 
     [Test] public void ClaimingTitleDoesNotAutoSelectIt()
     { object save=Activator.CreateInstance(saveType);saveType.GetField("totalHits").SetValue(save,1);Sync(save);Assert.IsTrue((bool)achievementType.GetMethod("Claim").Invoke(null,new[]{save,(object)0}));Assert.AreEqual("",saveType.GetField("selectedProfileTitleId").GetValue(save)); }

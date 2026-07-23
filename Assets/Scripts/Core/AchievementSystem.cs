@@ -184,7 +184,7 @@ public static class AchievementSystem
         }
     }
 
-    public static bool SelectTitle(SaveData save,string id) { EnsureCollections(save); if(string.IsNullOrEmpty(id)){save.selectedProfileTitleId="";return true;} if(!save.unlockedProfileTitleIds.Contains(id))return false;save.selectedProfileTitleId=id;return true; }
+    public static bool SelectTitle(SaveData save,string id) { EnsureCollections(save); if(save==null)return false;if(string.IsNullOrEmpty(id)){save.selectedProfileTitleId="";return true;} if(!IsKnownTitle(id)||!save.unlockedProfileTitleIds.Contains(id))return false;save.selectedProfileTitleId=id;return true; }
     public static bool IsKnownTitle(string id){if(string.IsNullOrEmpty(id))return false;for(int i=0;i<All.Length;i++)for(int j=0;j<All[i].Rewards.Length;j++)if(All[i].Rewards[j].rewardType==AchievementRewardType.ProfileTitle&&All[i].Rewards[j].rewardId==id)return true;return false;}
     public static bool ValidateSelectedTitle(SaveData save){EnsureCollections(save);if(save==null||string.IsNullOrEmpty(save.selectedProfileTitleId))return true;if(IsKnownTitle(save.selectedProfileTitleId)&&save.unlockedProfileTitleIds.Contains(save.selectedProfileTitleId))return true;Debug.LogWarning("Titre de profil sauvegardé invalide : "+save.selectedProfileTitleId+". Retour à Aucun titre.");save.selectedProfileTitleId="";return false;}
     public static string GetTitleDisplayName(string id){if(string.IsNullOrEmpty(id))return "Aucun titre";for(int i=0;i<All.Length;i++)for(int j=0;j<All[i].Rewards.Length;j++)if(All[i].Rewards[j].rewardType==AchievementRewardType.ProfileTitle&&All[i].Rewards[j].rewardId==id)return All[i].Rewards[j].displayName;return id;}
