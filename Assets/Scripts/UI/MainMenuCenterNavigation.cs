@@ -11,6 +11,7 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
     private RectTransform columnRect;
     private Texture2D buttonTexture;
     private Texture2D playButtonTexture;
+    private RectTransform shopButtonRect;
     private RectTransform settingsButtonRect;
     private Vector2 lastScreenSize;
 
@@ -36,11 +37,78 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
 
         CreateColumn();
         CreateNavigationButton("PlayButton", "JOUER", onPlay);
-        CreateNavigationButton("CharactersButton", "ÉCHOPPE", onCharacters);
         CreateNavigationButton("LeaderboardButton", "CLASSEMENT", onLeaderboard);
         CreateNavigationButton("QuitButton", "QUITTER", onQuit);
+        CreateShopButton(onCharacters);
         CreateSettingsButton(onSettings);
         UpdateResponsiveLayout(true);
+    }
+
+    private void CreateShopButton(UnityAction action)
+    {
+        GameObject go = new GameObject("ShopCrossbowIconButton");
+        go.transform.SetParent(view.SafeAreaRect, false);
+
+        Image background = go.AddComponent<Image>();
+        background.sprite = Resources.Load<Sprite>(
+            "Textures/UI/Theme/button_iron_gold"
+        );
+        background.type = Image.Type.Sliced;
+        background.color = Color.white;
+
+        Button button = go.AddComponent<Button>();
+        button.targetGraphic = background;
+        button.transition = Selectable.Transition.ColorTint;
+
+        ColorBlock colors = button.colors;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = new Color(1f, 0.94f, 0.78f, 1f);
+        colors.pressedColor = new Color(0.78f, 0.70f, 0.58f, 1f);
+        colors.selectedColor = colors.normalColor;
+        colors.disabledColor = new Color(0.45f, 0.45f, 0.45f, 0.7f);
+        colors.fadeDuration = 0.08f;
+        button.colors = colors;
+        button.onClick.AddListener(action);
+
+        shopButtonRect = background.rectTransform;
+        shopButtonRect.anchorMin = new Vector2(1f, 1f);
+        shopButtonRect.anchorMax = new Vector2(1f, 1f);
+        shopButtonRect.pivot = new Vector2(1f, 1f);
+        shopButtonRect.sizeDelta = new Vector2(164f, 164f);
+
+        MainMenuPressFeedback feedback = go.AddComponent<MainMenuPressFeedback>();
+        feedback.Target = shopButtonRect;
+
+        GameObject iconObject = new GameObject("CrossbowIcon");
+        iconObject.transform.SetParent(go.transform, false);
+        RawImage icon = iconObject.AddComponent<RawImage>();
+        icon.texture = Resources.Load<Texture2D>(
+            "Textures/UI/Icons/icon_shop_crossbow"
+        );
+        icon.raycastTarget = false;
+
+        RectTransform iconRect = icon.rectTransform;
+        iconRect.anchorMin = Vector2.zero;
+        iconRect.anchorMax = Vector2.one;
+        iconRect.offsetMin = new Vector2(20f, 32f);
+        iconRect.offsetMax = new Vector2(-20f, -8f);
+
+        GameObject labelObject = new GameObject("ShopLabel");
+        labelObject.transform.SetParent(go.transform, false);
+        Text label = labelObject.AddComponent<Text>();
+        label.text = "ÉCHOPPE";
+        label.font = CinzelTypography.SemiBold;
+        label.fontSize = 19;
+        label.alignment = TextAnchor.MiddleCenter;
+        label.color = new Color(1f, 0.88f, 0.58f, 1f);
+        label.raycastTarget = false;
+
+        RectTransform labelRect = label.rectTransform;
+        labelRect.anchorMin = new Vector2(0f, 0f);
+        labelRect.anchorMax = new Vector2(1f, 0f);
+        labelRect.pivot = new Vector2(0.5f, 0f);
+        labelRect.sizeDelta = new Vector2(0f, 28f);
+        labelRect.anchoredPosition = Vector2.zero;
     }
 
     private void CreateSettingsButton(UnityAction action)
@@ -214,7 +282,7 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         float playWidth = width;
         float playHeight = height * 2f;
         float spacing = 12f;
-        float columnHeight = playHeight + height * 3f + spacing * 3f;
+        float columnHeight = playHeight + height * 2f + spacing * 2f;
 
         columnRect.sizeDelta = new Vector2(playWidth, columnHeight);
         columnRect.anchoredPosition = new Vector2(0f, -140f);
@@ -245,6 +313,13 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
             float settingsScale = aspect <= 1.65f ? 0.84f : 1f;
             settingsButtonRect.localScale = Vector3.one * settingsScale;
             settingsButtonRect.anchoredPosition = new Vector2(-32f, -132f);
+        }
+
+        if (shopButtonRect != null)
+        {
+            float shopScale = aspect <= 1.65f ? 0.84f : 1f;
+            shopButtonRect.localScale = Vector3.one * shopScale;
+            shopButtonRect.anchoredPosition = new Vector2(-132f, -132f);
         }
     }
 }
