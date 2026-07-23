@@ -2914,6 +2914,10 @@ public sealed class GameController : MonoBehaviour
         }
 
         save.totalShots++;
+        EquipmentCustomization.AddShotMastery(
+            save,
+            string.IsNullOrEmpty(save.selectedWeaponId) ? EquipmentCustomization.CrossbowId : save.selectedWeaponId,
+            string.IsNullOrEmpty(save.selectedProjectileId) ? EquipmentCustomization.BoltId : save.selectedProjectileId);
 
         charging = false;
         targetCameraSize = normalCameraSize;
@@ -3285,6 +3289,18 @@ public sealed class GameController : MonoBehaviour
 
         save.totalHits++;
         EquipmentCustomization.RegisterTargetHit(save,currentFruit);
+        CollectionItemData hitTarget = CollectionManager.Instance != null
+            ? CollectionManager.Instance.GetItem(CollectionCategory.Target,currentFruit)
+            : null;
+        if (hitTarget != null && hitTarget.TargetType == TargetType.Vegetable)
+            save.totalVegetablesHit++;
+        else
+            save.totalFruitsHit++;
+        EquipmentCustomization.AddTargetHitMastery(
+            save,
+            string.IsNullOrEmpty(save.selectedWeaponId) ? EquipmentCustomization.CrossbowId : save.selectedWeaponId,
+            string.IsNullOrEmpty(save.selectedProjectileId) ? EquipmentCustomization.BoltId : save.selectedProjectileId,
+            currentTargetIsGold);
         if (currentTargetIsGold)
             save.goldTargetsHit++;
         save.dailyHits++;
@@ -3425,6 +3441,7 @@ public sealed class GameController : MonoBehaviour
         }
 
         victimHitCount++;
+        save.totalVictimHits++;
         save.totalMisses++;
         combo = 0;
         victimReactionUntil = Time.unscaledTime + 0.65f;

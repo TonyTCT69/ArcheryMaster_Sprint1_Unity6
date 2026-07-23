@@ -70,9 +70,6 @@ public sealed class MainMenuController : MonoBehaviour
             HandleQuit
         );
 
-        statisticsMenu =
-            gameObject.AddComponent<StatisticsMenuController>();
-        statisticsMenu.Initialize(view);
         leaderboardPanel = gameObject.AddComponent<LeaderboardPanelController>();
         leaderboardPanel.Initialize(view);
 
@@ -81,12 +78,6 @@ public sealed class MainMenuController : MonoBehaviour
         MainMenuAchievementShortcut achievementShortcut = gameObject.AddComponent<MainMenuAchievementShortcut>();
         achievementShortcut.Initialize(view, achievementMenu.Open);
 
-        MainMenuStatisticsShortcut statisticsShortcut =
-            gameObject.AddComponent<MainMenuStatisticsShortcut>();
-        statisticsShortcut.Initialize(
-            view,
-            HandleOpenStatistics
-        );
     }
 
     private void Update()

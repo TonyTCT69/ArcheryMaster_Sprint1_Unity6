@@ -135,8 +135,16 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         SetRect(frame.GetComponent<RectTransform>(), 0.15f, 0.34f, 0.85f, 0.80f);
         Texture2D preview = Resources.Load<Texture2D>(skin.ResourcePath);
         CreatePreview(frame.transform, preview, true);
-        Text current = CreateText("CurrentSkin", card.transform, "APPARENCE ACTUELLE :\n" + skin.DisplayName, 17, new Color(0.30f, 0.20f, 0.12f, 1f));
-        SetRect(current.rectTransform, 0.08f, 0.16f, 0.92f, 0.33f);
+        Text current = CreateText("CurrentSkin", card.transform, "APPARENCE ACTUELLE : " + skin.DisplayName, 15, new Color(0.30f, 0.20f, 0.12f, 1f));
+        SetRect(current.rectTransform, 0.08f, 0.25f, 0.92f, 0.34f);
+        int masteryLevel = EquipmentCustomization.GetMasteryLevel(save, family.Id);
+        long masteryExperience = EquipmentCustomization.GetMasteryExperience(save, family.Id);
+        long nextThreshold = EquipmentCustomization.GetThresholdForLevel(Mathf.Min(10, masteryLevel + 1));
+        string masteryLabel = masteryLevel >= 10
+            ? "MAITRISE NIVEAU 10"
+            : "MAITRISE " + masteryLevel + "  " + masteryExperience + " / " + nextThreshold + " EXP";
+        Text mastery = CreateText("Mastery", card.transform, masteryLabel, 15, FruitGardenUITheme.LeafGreen);
+        SetRect(mastery.rectTransform, 0.06f, 0.155f, 0.94f, 0.25f);
         GameObject action = CreateImage("Action", card.transform, FruitGardenUITheme.GetButtonSprite(), Color.white);
         SetRect(action.GetComponent<RectTransform>(), 0.10f, 0.025f, 0.90f, 0.145f);
         CreateText("Status", action.transform, "PERSONNALISER", 18, FruitGardenUITheme.Cream);

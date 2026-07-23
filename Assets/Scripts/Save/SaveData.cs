@@ -18,6 +18,11 @@ public sealed class SaveData
     public System.Collections.Generic.List<string> unlockedWeaponSkinIds = new System.Collections.Generic.List<string>();
     public System.Collections.Generic.List<string> unlockedProjectileSkinIds = new System.Collections.Generic.List<string>();
     public System.Collections.Generic.List<TargetHitCountData> targetHitCountsById = new System.Collections.Generic.List<TargetHitCountData>();
+    public System.Collections.Generic.List<EquipmentMasteryEntry> equipmentMasteryEntries = new System.Collections.Generic.List<EquipmentMasteryEntry>();
+    public long totalFruitsHit = 0L;
+    public long totalVegetablesHit = 0L;
+    public long totalVictimHits = 0L;
+    public int statisticsMigrationVersion = 0;
     public int equipmentCustomizationVersion = 0;
     public bool goldTargetFeatureUnlocked = false;
     public bool goldHealingVialFeatureUnlocked = false;
@@ -182,10 +187,20 @@ public sealed class SaveData
         if (unlockedAchievementAvatarIds == null) unlockedAchievementAvatarIds = new System.Collections.Generic.List<string>();
         if (unlockedCrossbowSkinIds == null) unlockedCrossbowSkinIds = new System.Collections.Generic.List<string>();
         if (unlockedBoltSkinIds == null) unlockedBoltSkinIds = new System.Collections.Generic.List<string>();
+        if (equipmentMasteryEntries == null) equipmentMasteryEntries = new System.Collections.Generic.List<EquipmentMasteryEntry>();
         if (selectedProfileTitleId == null) selectedProfileTitleId = "";
         if (selectedCrossbowSkinId == null) selectedCrossbowSkinId = "";
         if (selectedBoltSkinId == null) selectedBoltSkinId = "";
         EquipmentCustomization.Migrate(this);
+        if (statisticsMigrationVersion < 1)
+        {
+            // Les anciens totalHits restent la source historique du total.
+            // La ventilation fruit/légume/victime est impossible à reconstruire.
+            totalFruitsHit = System.Math.Max(0L, totalFruitsHit);
+            totalVegetablesHit = System.Math.Max(0L, totalVegetablesHit);
+            totalVictimHits = System.Math.Max(0L, totalVictimHits);
+            statisticsMigrationVersion = 1;
+        }
         goldTargetsHit = System.Math.Max(0L, goldTargetsHit);
         goldHealingVialsCollected = System.Math.Max(0L, goldHealingVialsCollected);
         bestScore = UnityEngine.Mathf.Max(0, bestScore);

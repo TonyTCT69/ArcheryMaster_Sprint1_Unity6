@@ -21,10 +21,18 @@ public enum SkinUnlockObjectiveType { None, HitTargetType, HitSpecificFruit, Hit
     public string Id, DisplayName, CompatibleFamilyId; public EquipmentFamilyKind Kind; public WeaponType WeaponType; public ProjectileType ProjectileType; public List<EquipmentSkinDefinition> Skins;
 }
 [Serializable] public sealed class TargetHitCountData { public string targetId; public int count; }
-public enum SkinActionState { Selected, Available, RankInsufficient, ObjectiveIncomplete, CoinsInsufficient, Unlockable }
+[Serializable] public sealed class EquipmentMasteryEntry
+{
+    public string equipmentId;
+    public EquipmentFamilyKind category;
+    public long experience;
+    public int level;
+}
+public enum SkinActionState { Selected, Available, MasteryInsufficient, ObjectiveIncomplete, CoinsInsufficient, Unlockable }
 
 public static class EquipmentCustomization
 {
+    private static readonly long[] masteryThresholds = { 0L, 100L, 250L, 500L, 900L, 1500L, 2300L, 3400L, 4800L, 6500L };
     public const string CrossbowId = "weapon_crossbow", BoltId = "projectile_bolt";
     public const string CrossbowBaseSkinId = "weapon_skin_crossbow_base", BoltBaseSkinId = "projectile_skin_bolt_base";
     private static readonly EquipmentFamilyDefinition crossbow = Family(CrossbowId, "ARBALETE", EquipmentFamilyKind.Weapon, BoltId, new[]
@@ -60,12 +68,14 @@ public static class EquipmentCustomization
         if(string.IsNullOrEmpty(s.selectedProjectileSkinId))s.selectedProjectileSkinId=Legacy(bolt,s.selectedArrow,BoltBaseSkinId);
         if(!s.unlockedWeaponSkinIds.Contains(s.selectedWeaponSkinId))s.selectedWeaponSkinId=CrossbowBaseSkinId;
         if(!s.unlockedProjectileSkinIds.Contains(s.selectedProjectileSkinId))s.selectedProjectileSkinId=BoltBaseSkinId;
-        s.selectedCrossbowSkinId=s.selectedWeaponSkinId;s.selectedBoltSkinId=s.selectedProjectileSkinId;s.equipmentCustomizationVersion=1;
+        MigrateMastery(s,crossbow,s.unlockedWeaponSkinIds);
+        MigrateMastery(s,bolt,s.unlockedProjectileSkinIds);
+        s.selectedCrossbowSkinId=s.selectedWeaponSkinId;s.selectedBoltSkinId=s.selectedProjectileSkinId;s.equipmentCustomizationVersion=2;
     }
     public static SkinActionState GetState(SaveData s,CollectionCategory c,EquipmentSkinDefinition skin)
     {
         if(GetSelectedSkinId(s,c)==skin.Id)return SkinActionState.Selected;if(GetUnlockedSkinIds(s,c).Contains(skin.Id))return SkinActionState.Available;
-        if(s.playerRank<skin.RequiredRank)return SkinActionState.RankInsufficient;if(!SkinObjectiveEvaluator.IsComplete(s,skin.UnlockObjective))return SkinActionState.ObjectiveIncomplete;
+        if(GetMasteryLevel(s,GetFamily(c).Id)<GetRequiredMasteryLevel(skin.Rarity))return SkinActionState.MasteryInsufficient;if(!SkinObjectiveEvaluator.IsComplete(s,skin.UnlockObjective))return SkinActionState.ObjectiveIncomplete;
         return s.coins<skin.CoinCost?SkinActionState.CoinsInsufficient:SkinActionState.Unlockable;
     }
     public static bool TryUnlock(SaveData s,CollectionCategory c,string id)
@@ -84,11 +94,33 @@ public static class EquipmentCustomization
     {
         if(s==null)return;Ensure(s);string id=TargetStableId(targetId);foreach(var e in s.targetHitCountsById)if(e.targetId==id){e.count++;return;}s.targetHitCountsById.Add(new TargetHitCountData{targetId=id,count=1});
     }
-    public static string TargetStableId(int id){switch(id){case 0:return "apple";case 9:return "strawberry";case 23:return "dragon_fruit";default:return "target_"+id;}}
+    public static void AddShotMastery(SaveData s,string weaponId,string projectileId){AddMasteryExperience(s,weaponId,EquipmentFamilyKind.Weapon,1);AddMasteryExperience(s,projectileId,EquipmentFamilyKind.Projectile,1);}
+    public static void AddTargetHitMastery(SaveData s,string weaponId,string projectileId,bool gold){long amount=gold?6L:4L;AddMasteryExperience(s,weaponId,EquipmentFamilyKind.Weapon,amount);AddMasteryExperience(s,projectileId,EquipmentFamilyKind.Projectile,amount);}
+    public static void AddMasteryExperience(SaveData s,string id,EquipmentFamilyKind kind,long amount)
+    {
+        if(s==null||string.IsNullOrWhiteSpace(id)||amount<=0)return;Ensure(s);var e=GetMasteryEntry(s,id,kind,true);e.experience=Math.Max(0L,e.experience)+amount;e.level=GetLevelForExperience(e.experience);
+    }
+    public static EquipmentMasteryEntry GetMasteryEntry(SaveData s,string id,EquipmentFamilyKind kind,bool create=false)
+    {
+        if(s==null)return null;Ensure(s);foreach(var e in s.equipmentMasteryEntries)if(e!=null&&e.equipmentId==id&&e.category==kind)return e;
+        if(!create)return null;var added=new EquipmentMasteryEntry{equipmentId=id,category=kind,experience=0L,level=1};s.equipmentMasteryEntries.Add(added);return added;
+    }
+    public static int GetMasteryLevel(SaveData s,string id){var f=id==CrossbowId?EquipmentFamilyKind.Weapon:EquipmentFamilyKind.Projectile;var e=GetMasteryEntry(s,id,f);return e==null?1:Mathf.Clamp(e.level,1,10);}
+    public static long GetMasteryExperience(SaveData s,string id){var f=id==CrossbowId?EquipmentFamilyKind.Weapon:EquipmentFamilyKind.Projectile;var e=GetMasteryEntry(s,id,f);return e==null?0L:Math.Max(0L,e.experience);}
+    public static int GetLevelForExperience(long xp){int level=1;for(int i=1;i<masteryThresholds.Length;i++){if(xp<masteryThresholds[i])break;level=i+1;}return level;}
+    public static long GetThresholdForLevel(int level){return masteryThresholds[Mathf.Clamp(level,1,10)-1];}
+    public static int GetRequiredMasteryLevel(CollectionRarity rarity){switch(rarity){case CollectionRarity.Rare:return 2;case CollectionRarity.Epic:return 4;case CollectionRarity.Legendary:return 6;case CollectionRarity.Mythic:return 8;case CollectionRarity.Ancestral:return 10;default:return 1;}}
+    public static string TargetStableId(int id){switch(id){case 0:return "apple";case 1:return "grapes";case 2:return "pineapple";case 3:return "banana";case 4:return "watermelon";case 6:return "lemon";case 7:return "orange";case 8:return "pear";case 9:return "strawberry";case 10:return "tomato";case 11:return "carrot";case 12:return "pepper";case 13:return "cucumber";case 14:return "eggplant";case 15:return "onion";case 16:return "corn";case 17:return "broccoli";case 18:return "raspberry";case 19:return "cherries";case 20:return "melon";case 21:return "lychee";case 22:return "mango";case 23:return "dragon_fruit";case 24:return "papaya";case 25:return "guava";default:return "target_"+id;}}
     public static int GetLegacyId(EquipmentFamilyDefinition f,string id){if(f!=null)foreach(var s in f.Skins)if(s.Id==id&&s.LegacyId>=0)return s.LegacyId;return 0;}
     private static EquipmentFamilyDefinition Family(string id,string name,EquipmentFamilyKind kind,string compatible,EquipmentSkinDefinition[] skins){return new EquipmentFamilyDefinition{Id=id,DisplayName=name,Kind=kind,CompatibleFamilyId=compatible,WeaponType=WeaponType.Crossbow,ProjectileType=ProjectileType.Bolt,Skins=new List<EquipmentSkinDefinition>(skins)};}
     private static EquipmentSkinDefinition Skin(string id,string name,CollectionRarity rarity,string path,int rank,SkinUnlockObjectiveType type,int required,int cost,int legacy,bool def=false,string target=""){return new EquipmentSkinDefinition{Id=id,DisplayName=name,Rarity=rarity,ResourcePath=path,RequiredRank=rank,UnlockObjective=new SkinUnlockObjectiveDefinition(type,required,target),CoinCost=cost,LegacyId=legacy,UnlockedByDefault=def};}
-    private static void Ensure(SaveData s){if(s.unlockedWeaponSkinIds==null)s.unlockedWeaponSkinIds=new List<string>();if(s.unlockedProjectileSkinIds==null)s.unlockedProjectileSkinIds=new List<string>();if(s.targetHitCountsById==null)s.targetHitCountsById=new List<TargetHitCountData>();}
+    private static void Ensure(SaveData s){if(s.unlockedWeaponSkinIds==null)s.unlockedWeaponSkinIds=new List<string>();if(s.unlockedProjectileSkinIds==null)s.unlockedProjectileSkinIds=new List<string>();if(s.targetHitCountsById==null)s.targetHitCountsById=new List<TargetHitCountData>();if(s.equipmentMasteryEntries==null)s.equipmentMasteryEntries=new List<EquipmentMasteryEntry>();}
+    private static void MigrateMastery(SaveData s,EquipmentFamilyDefinition family,List<string> unlocked)
+    {
+        var entry=GetMasteryEntry(s,family.Id,family.Kind,true);int minimum=1;
+        foreach(var skin in family.Skins)if(unlocked.Contains(skin.Id))minimum=Math.Max(minimum,GetRequiredMasteryLevel(skin.Rarity));
+        entry.level=Math.Max(GetLevelForExperience(entry.experience),minimum);entry.experience=Math.Max(entry.experience,GetThresholdForLevel(entry.level));
+    }
     private static void MigrateMask(int mask,List<EquipmentSkinDefinition> skins,List<string> to){foreach(var skin in skins)if(skin.LegacyId>=0&&(mask&(1<<skin.LegacyId))!=0)Add(to,skin.Id);}
     private static string Legacy(EquipmentFamilyDefinition f,int legacy,string fallback){foreach(var s in f.Skins)if(s.LegacyId==legacy)return s.Id;return fallback;}
     private static void Copy(List<string> from,List<string> to){if(from!=null)foreach(string id in from)Add(to,id);}

@@ -162,12 +162,15 @@ public sealed class ItemInformationPopup : MonoBehaviour
         icon.texture = Resources.Load<Texture2D>(skin.ResourcePath);
         rarity.text = "★ " + CollectionManager.GetRarityLabel(skin.Rarity);
         rarity.color = CollectionManager.GetRarityColor(skin.Rarity);
-        description.text = SkinObjectiveEvaluator.Describe(save, skin.UnlockObjective) + "\nCout : " + skin.CoinCost + " pieces";
+        int requiredMastery = EquipmentCustomization.GetRequiredMasteryLevel(skin.Rarity);
+        int currentMastery = EquipmentCustomization.GetMasteryLevel(save, family.Id);
+        description.text = "Maitrise " + family.DisplayName + " : niveau " + currentMastery + " / " + requiredMastery +
+            "\n" + SkinObjectiveEvaluator.Describe(save, skin.UnlockObjective) + "\nCout : " + skin.CoinCost + " pieces";
         state.text = actionState == SkinActionState.Selected ? "SELECTIONNE" : actionState == SkinActionState.Available ? "DISPONIBLE" : "A DEBLOQUER";
-        unlockCondition.text = (save.playerRank >= skin.RequiredRank ? "✓ " : "X ") + "Rang requis : " + skin.RequiredRank;
+        unlockCondition.text = (currentMastery >= requiredMastery ? "OK " : "X ") + "Maitrise requise : " + requiredMastery;
         equipLabel.text = actionState == SkinActionState.Selected ? "SELECTIONNE" :
             actionState == SkinActionState.Available ? "SELECTIONNER" :
-            actionState == SkinActionState.RankInsufficient ? "RANG REQUIS" :
+            actionState == SkinActionState.MasteryInsufficient ? "MAITRISE INSUFFISANTE" :
             actionState == SkinActionState.ObjectiveIncomplete ? "OBJECTIF INCOMPLET" :
             actionState == SkinActionState.CoinsInsufficient ? "PIECES INSUFFISANTES" : "DEBLOQUER";
         equipButton.interactable = actionState == SkinActionState.Available || actionState == SkinActionState.Unlockable;

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 public enum AchievementCategory { Progression, Precision, Score, Combo, Endurance, Collection, Special }
-public enum AchievementConditionType { GamesPlayed, TotalTargetsHit, ConsecutiveHits, BestCombo, BestScore, HighestLevel, CurrentRank, TotalExperience, TargetsHitWithoutMiss, SpecialTargetsHit, VictimHits, CrossbowsUnlocked, BoltsUnlocked, AvatarsUnlocked, GoldTargetsHit, GoldHealingVialsCollected }
+public enum AchievementConditionType { GamesPlayed, TotalTargetsHit, TotalFruitsHit, TotalVegetablesHit, SpecificTargetHit, ConsecutiveHits, BestCombo, BestScore, HighestLevel, CurrentRank, TotalExperience, TargetsHitWithoutMiss, SpecialTargetsHit, VictimHits, CrossbowsUnlocked, BoltsUnlocked, AvatarsUnlocked, GoldTargetsHit, GoldHealingVialsCollected, WeaponMasteryLevel, ProjectileMasteryLevel }
 public enum AchievementRewardType { ProfileTitle, Avatar, CrossbowSkin, BoltSkin, GoldTargetFeature, GoldHealingVialFeature }
 public enum ClaimRewardResult { Success, AchievementNotFound, ProgressNotFound, NotCompleted, AlreadyClaimed, RewardDefinitionMissing, RewardGrantFailed }
 
@@ -49,11 +49,14 @@ public sealed class RuntimeAchievementDefinition
     public readonly AchievementCategory Category;
     public readonly AchievementConditionType Condition;
     public readonly int Target;
+    public readonly string SubjectId;
     public int CoinReward => 0;
     public int XpReward => 0;
     public readonly AchievementRewardDefinition[] Rewards;
     public RuntimeAchievementDefinition(string id, string name, string description, AchievementCategory category, AchievementConditionType condition, long target, params AchievementRewardDefinition[] rewards)
-    { Id=id; Name=name; Description=description; Category=category; Condition=condition; Target=(int)Math.Min(int.MaxValue,Math.Max(0,target)); Rewards=rewards ?? Array.Empty<AchievementRewardDefinition>(); }
+        : this(id,name,description,category,condition,target,string.Empty,rewards) {}
+    public RuntimeAchievementDefinition(string id, string name, string description, AchievementCategory category, AchievementConditionType condition, long target, string subjectId, params AchievementRewardDefinition[] rewards)
+    { Id=id; Name=name; Description=description; Category=category; Condition=condition; Target=(int)Math.Min(int.MaxValue,Math.Max(0,target)); SubjectId=subjectId??string.Empty; Rewards=rewards ?? Array.Empty<AchievementRewardDefinition>(); }
 }
 
 public static class AchievementSystem
@@ -99,6 +102,30 @@ public static class AchievementSystem
         new RuntimeAchievementDefinition("gold_targets_25","Chasseur d'or","Touchez 25 cibles Gold.",AchievementCategory.Special,AchievementConditionType.GoldTargetsHit,25,R(AchievementRewardType.GoldHealingVialFeature,"gold_healing_vial","Fiole de soin Gold")),
         new RuntimeAchievementDefinition("gold_targets_100","Légende dorée","Touchez 100 cibles Gold.",AchievementCategory.Special,AchievementConditionType.GoldTargetsHit,100,R(AchievementRewardType.ProfileTitle,"golden_legend","Légende dorée")),
         new RuntimeAchievementDefinition("gold_vials_10","Élixir de vie","Récupérez 10 fioles de soin Gold.",AchievementCategory.Special,AchievementConditionType.GoldHealingVialsCollected,10,R(AchievementRewardType.Avatar,"avatar_alchemist","Avatar Alchimiste"))
+        ,new RuntimeAchievementDefinition("targets_hit_50","Tireur applique","Touchez 50 cibles.",AchievementCategory.Precision,AchievementConditionType.TotalTargetsHit,50,R(AchievementRewardType.ProfileTitle,"careful_shooter","Tireur applique"))
+        ,new RuntimeAchievementDefinition("targets_hit_250","Oeil sur","Touchez 250 cibles.",AchievementCategory.Precision,AchievementConditionType.TotalTargetsHit,250,R(AchievementRewardType.ProfileTitle,"sure_eye","Oeil sur"))
+        ,new RuntimeAchievementDefinition("targets_hit_1000","Maitre de la precision","Touchez 1 000 cibles.",AchievementCategory.Precision,AchievementConditionType.TotalTargetsHit,1000,R(AchievementRewardType.ProfileTitle,"precision_master","Maitre de la precision"))
+        ,new RuntimeAchievementDefinition("targets_hit_5000","Legende du tir","Touchez 5 000 cibles.",AchievementCategory.Precision,AchievementConditionType.TotalTargetsHit,5000,R(AchievementRewardType.ProfileTitle,"shooting_legend","Legende du tir"))
+        ,new RuntimeAchievementDefinition("fruits_hit_50","Panier garni","Touchez 50 fruits.",AchievementCategory.Collection,AchievementConditionType.TotalFruitsHit,50,R(AchievementRewardType.ProfileTitle,"fruit_picker","Cueilleur"))
+        ,new RuntimeAchievementDefinition("fruits_hit_250","Vergers en vue","Touchez 250 fruits.",AchievementCategory.Collection,AchievementConditionType.TotalFruitsHit,250,R(AchievementRewardType.ProfileTitle,"orchard_guardian","Gardien du verger"))
+        ,new RuntimeAchievementDefinition("fruits_hit_1000","Maitre fruitier","Touchez 1 000 fruits.",AchievementCategory.Collection,AchievementConditionType.TotalFruitsHit,1000,R(AchievementRewardType.ProfileTitle,"fruit_master","Maitre fruitier"))
+        ,new RuntimeAchievementDefinition("apple_hit_25","Pommes au panier","Touchez 25 pommes.",AchievementCategory.Collection,AchievementConditionType.SpecificTargetHit,25,"apple",R(AchievementRewardType.ProfileTitle,"apple_shooter","Tireur de pommes"))
+        ,new RuntimeAchievementDefinition("strawberry_hit_25","Rouge fraise","Touchez 25 fraises.",AchievementCategory.Collection,AchievementConditionType.SpecificTargetHit,25,"strawberry",R(AchievementRewardType.ProfileTitle,"strawberry_shooter","Rouge fraise"))
+        ,new RuntimeAchievementDefinition("dragon_fruit_hit_25","Ecailles exotiques","Touchez 25 fruits du dragon.",AchievementCategory.Collection,AchievementConditionType.SpecificTargetHit,25,"dragon_fruit",R(AchievementRewardType.ProfileTitle,"dragon_fruit_hunter","Chasseur de dragons"))
+        ,new RuntimeAchievementDefinition("vegetables_hit_50","Potager precis","Touchez 50 legumes.",AchievementCategory.Collection,AchievementConditionType.TotalVegetablesHit,50,R(AchievementRewardType.ProfileTitle,"garden_shooter","Tireur du potager"))
+        ,new RuntimeAchievementDefinition("vegetables_hit_250","Recolte experte","Touchez 250 legumes.",AchievementCategory.Collection,AchievementConditionType.TotalVegetablesHit,250,R(AchievementRewardType.ProfileTitle,"garden_expert","Expert du potager"))
+        ,new RuntimeAchievementDefinition("vegetables_hit_1000","Maitre maraicher","Touchez 1 000 legumes.",AchievementCategory.Collection,AchievementConditionType.TotalVegetablesHit,1000,R(AchievementRewardType.ProfileTitle,"garden_master","Maitre maraicher"))
+        ,new RuntimeAchievementDefinition("carrot_hit_25","Carottes en serie","Touchez 25 carottes.",AchievementCategory.Collection,AchievementConditionType.SpecificTargetHit,25,"carrot",R(AchievementRewardType.ProfileTitle,"carrot_shooter","Tireur de carottes"))
+        ,new RuntimeAchievementDefinition("victim_hit_1","Oups...","Touchez la victime une fois.",AchievementCategory.Special,AchievementConditionType.VictimHits,1,R(AchievementRewardType.ProfileTitle,"oops","Oups..."))
+        ,new RuntimeAchievementDefinition("victim_hit_10","Ca devient inquietant","Touchez la victime 10 fois.",AchievementCategory.Special,AchievementConditionType.VictimHits,10,R(AchievementRewardType.ProfileTitle,"worrying_shooter","Tireur inquietant"))
+        ,new RuntimeAchievementDefinition("victim_hit_50","Tireur maladroit","Touchez la victime 50 fois.",AchievementCategory.Special,AchievementConditionType.VictimHits,50,R(AchievementRewardType.ProfileTitle,"clumsy_shooter","Tireur maladroit"))
+        ,new RuntimeAchievementDefinition("victim_hit_250","Danger public","Touchez la victime 250 fois.",AchievementCategory.Special,AchievementConditionType.VictimHits,250,R(AchievementRewardType.ProfileTitle,"public_danger","Danger public"))
+        ,new RuntimeAchievementDefinition("games_50","Habitue du pas de tir","Jouez 50 parties.",AchievementCategory.Endurance,AchievementConditionType.GamesPlayed,50,R(AchievementRewardType.ProfileTitle,"range_regular","Habitue du pas de tir"))
+        ,new RuntimeAchievementDefinition("crossbow_mastery_2","Apprenti arbaletrier","Atteignez la maitrise 2 avec l'Arbalete.",AchievementCategory.Progression,AchievementConditionType.WeaponMasteryLevel,2,EquipmentCustomization.CrossbowId,R(AchievementRewardType.ProfileTitle,"crossbow_apprentice","Apprenti arbaletrier"))
+        ,new RuntimeAchievementDefinition("crossbow_mastery_6","Expert arbaletrier","Atteignez la maitrise 6 avec l'Arbalete.",AchievementCategory.Progression,AchievementConditionType.WeaponMasteryLevel,6,EquipmentCustomization.CrossbowId,R(AchievementRewardType.ProfileTitle,"crossbow_expert","Expert arbaletrier"))
+        ,new RuntimeAchievementDefinition("crossbow_mastery_10","Maitre arbaletrier","Atteignez la maitrise 10 avec l'Arbalete.",AchievementCategory.Progression,AchievementConditionType.WeaponMasteryLevel,10,EquipmentCustomization.CrossbowId,R(AchievementRewardType.ProfileTitle,"crossbow_master","Maitre arbaletrier"))
+        ,new RuntimeAchievementDefinition("bolt_mastery_2","Apprenti du carreau","Atteignez la maitrise 2 avec le Carreau.",AchievementCategory.Progression,AchievementConditionType.ProjectileMasteryLevel,2,EquipmentCustomization.BoltId,R(AchievementRewardType.ProfileTitle,"bolt_apprentice","Apprenti du carreau"))
+        ,new RuntimeAchievementDefinition("bolt_mastery_10","Maitre du carreau","Atteignez la maitrise 10 avec le Carreau.",AchievementCategory.Progression,AchievementConditionType.ProjectileMasteryLevel,10,EquipmentCustomization.BoltId,R(AchievementRewardType.ProfileTitle,"bolt_master","Maitre du carreau"))
     };
 
     public static int Count => All.Length;
@@ -112,7 +139,7 @@ public static class AchievementSystem
             var d=All[i];
             if (!known.Add(d.Id)) { Debug.LogError("Identifiant de succès dupliqué : "+d.Id); continue; }
             var p=Find(save,d.Id) ?? Add(save,d.Id);
-            long official=GetOfficialValue(save,d.Condition);
+            long official=GetOfficialValue(save,d);
             p.currentValue=Math.Max(p.currentValue,official);
             if (!p.isCompleted && p.currentValue>=d.Target) { p.isCompleted=true; p.completedAtUnixTime=DateTimeOffset.UtcNow.ToUnixTimeSeconds(); AchievementEvents.RaiseCompleted(d); }
         }
@@ -211,7 +238,7 @@ public static class AchievementSystem
             case AchievementRewardType.GoldHealingVialFeature:s.goldHealingVialFeatureUnlocked=true;break;
         }
     }
-    private static long GetOfficialValue(SaveData s,AchievementConditionType c){switch(c){case AchievementConditionType.GamesPlayed:return s.totalGames;case AchievementConditionType.TotalTargetsHit:return s.totalHits;case AchievementConditionType.BestCombo:return s.bestCombo;case AchievementConditionType.BestScore:return s.bestScore;case AchievementConditionType.HighestLevel:return s.highestLevel;case AchievementConditionType.CurrentRank:return s.playerRank;case AchievementConditionType.TotalExperience:return s.totalEarnedExperience;case AchievementConditionType.CrossbowsUnlocked:return CountBits(s.unlockedBowsMask);case AchievementConditionType.BoltsUnlocked:return CountBits(s.unlockedArrowsMask);case AchievementConditionType.GoldTargetsHit:return s.goldTargetsHit;case AchievementConditionType.GoldHealingVialsCollected:return s.goldHealingVialsCollected;default:return 0;}}
+    private static long GetOfficialValue(SaveData s,RuntimeAchievementDefinition d){switch(d.Condition){case AchievementConditionType.GamesPlayed:return s.totalGames;case AchievementConditionType.TotalTargetsHit:return s.totalHits;case AchievementConditionType.TotalFruitsHit:return s.totalFruitsHit;case AchievementConditionType.TotalVegetablesHit:return s.totalVegetablesHit;case AchievementConditionType.SpecificTargetHit:if(s.targetHitCountsById!=null)foreach(var e in s.targetHitCountsById)if(e!=null&&e.targetId==d.SubjectId)return e.count;return 0;case AchievementConditionType.VictimHits:return s.totalVictimHits;case AchievementConditionType.BestCombo:return s.bestCombo;case AchievementConditionType.BestScore:return s.bestScore;case AchievementConditionType.HighestLevel:return s.highestLevel;case AchievementConditionType.CurrentRank:return s.playerRank;case AchievementConditionType.TotalExperience:return s.totalEarnedExperience;case AchievementConditionType.CrossbowsUnlocked:return CountBits(s.unlockedBowsMask);case AchievementConditionType.BoltsUnlocked:return CountBits(s.unlockedArrowsMask);case AchievementConditionType.GoldTargetsHit:return s.goldTargetsHit;case AchievementConditionType.GoldHealingVialsCollected:return s.goldHealingVialsCollected;case AchievementConditionType.WeaponMasteryLevel:case AchievementConditionType.ProjectileMasteryLevel:return EquipmentCustomization.GetMasteryLevel(s,d.SubjectId);default:return 0;}}
     private static void EnsureCollections(SaveData s){if(s==null)return;if(s.achievementProgress==null)s.achievementProgress=new List<AchievementProgressData>();if(s.unlockedProfileTitleIds==null)s.unlockedProfileTitleIds=new List<string>();if(s.unlockedAchievementAvatarIds==null)s.unlockedAchievementAvatarIds=new List<string>();if(s.unlockedCrossbowSkinIds==null)s.unlockedCrossbowSkinIds=new List<string>();if(s.unlockedBoltSkinIds==null)s.unlockedBoltSkinIds=new List<string>();}
     private static AchievementProgressData Find(SaveData s,string id){for(int i=0;i<s.achievementProgress.Count;i++)if(s.achievementProgress[i]!=null&&s.achievementProgress[i].achievementId==id)return s.achievementProgress[i];return null;}
     private static AchievementProgressData Add(SaveData s,string id){var p=new AchievementProgressData{achievementId=id};s.achievementProgress.Add(p);return p;}

@@ -7,6 +7,8 @@ public sealed class MainMenuProfileController : MonoBehaviour
     private GameObject popup;
     private GameObject identityContent;
     private GameObject avatarContent;
+    private GameObject titlesContent;
+    private GameObject statisticsContent;
     private GameObject titlePopup;
     private Transform titleList;
     private Text nameText;
@@ -20,8 +22,13 @@ public sealed class MainMenuProfileController : MonoBehaviour
     private InputField nameInput;
     private Button identityTab;
     private Button avatarTab;
+    private Button titlesTab;
+    private Button statisticsTab;
     private Image identityTabImage;
     private Image avatarTabImage;
+    private Image titlesTabImage;
+    private Image statisticsTabImage;
+    private StatisticsMenuController statisticsView;
     private AvatarSelectionContentView avatarView;
     private GameManager subscribedGameManager;
 
@@ -70,13 +77,19 @@ public sealed class MainMenuProfileController : MonoBehaviour
         PlaceTop(title.rectTransform, 420f, 22f, 700f, 70f);
 
         identityTab = Action("Fiche d'identité", card.transform,
-            () => SelectTab(true));
-        PlaceTop(identityTab.GetComponent<RectTransform>(), 210f, 105f, 520f, 72f);
+            () => SelectTab(0));
+        PlaceTop(identityTab.GetComponent<RectTransform>(), 80f, 105f, 330f, 72f);
         identityTabImage = identityTab.GetComponent<Image>();
         avatarTab = Action("Avatar", card.transform,
-            () => SelectTab(false));
-        PlaceTop(avatarTab.GetComponent<RectTransform>(), 810f, 105f, 520f, 72f);
+            () => SelectTab(1));
+        PlaceTop(avatarTab.GetComponent<RectTransform>(), 430f, 105f, 330f, 72f);
         avatarTabImage = avatarTab.GetComponent<Image>();
+        titlesTab = Action("Titres", card.transform, () => SelectTab(2));
+        PlaceTop(titlesTab.GetComponent<RectTransform>(), 780f, 105f, 330f, 72f);
+        titlesTabImage = titlesTab.GetComponent<Image>();
+        statisticsTab = Action("Statistiques", card.transform, () => SelectTab(3));
+        PlaceTop(statisticsTab.GetComponent<RectTransform>(), 1130f, 105f, 330f, 72f);
+        statisticsTabImage = statisticsTab.GetComponent<Image>();
 
         identityContent = Panel("IdentityContent", card.transform,
             new Color(0.10f, 0.052f, 0.022f, 0.96f));
@@ -88,6 +101,18 @@ public sealed class MainMenuProfileController : MonoBehaviour
             new Color(0.10f, 0.052f, 0.022f, 0.96f));
         SetRect(avatarContent.GetComponent<RectTransform>(), 0.055f, 0.105f,
             0.945f, 0.77f);
+
+        titlesContent = Panel("TitlesContent", card.transform,
+            new Color(0.10f, 0.052f, 0.022f, 0.96f));
+        SetRect(titlesContent.GetComponent<RectTransform>(), 0.055f, 0.105f, 0.945f, 0.77f);
+        Button manageTitles = Action("CHOISIR UN TITRE", titlesContent.transform, OpenTitlePopup);
+        SetRect(manageTitles.GetComponent<RectTransform>(), 0.30f, 0.42f, 0.70f, 0.58f);
+
+        statisticsContent = new GameObject("StatisticsContent");
+        statisticsContent.transform.SetParent(card.transform, false);
+        SetRect(statisticsContent.AddComponent<RectTransform>(), 0.055f, 0.105f, 0.945f, 0.77f);
+        statisticsView = statisticsContent.AddComponent<StatisticsMenuController>();
+        statisticsView.InitializeEmbedded(statisticsContent.transform);
 
         Button close = Action("FERMER", card.transform, Close);
         Place(close.GetComponent<RectTransform>(), 610f, 22f, 320f, 58f);
@@ -142,7 +167,7 @@ public sealed class MainMenuProfileController : MonoBehaviour
     private void Open()
     {
         Refresh();
-        SelectTab(true);
+        SelectTab(0);
         popup.SetActive(true);
     }
 
@@ -187,19 +212,22 @@ public sealed class MainMenuProfileController : MonoBehaviour
         titlePopup.SetActive(false);
     }
 
-    private void SelectTab(bool identity)
+    private void SelectTab(int tab)
     {
-        identityContent.SetActive(identity);
-        avatarContent.SetActive(!identity);
-        identityTabImage.color = identity ? FruitGardenUITheme.LeafGreen :
-            FruitGardenUITheme.OrchardBrown;
-        avatarTabImage.color = identity ? FruitGardenUITheme.OrchardBrown :
-            FruitGardenUITheme.LeafGreen;
-        if (!identity && avatarView != null)
+        identityContent.SetActive(tab == 0);
+        avatarContent.SetActive(tab == 1);
+        titlesContent.SetActive(tab == 2);
+        statisticsContent.SetActive(tab == 3);
+        Image[] images = { identityTabImage, avatarTabImage, titlesTabImage, statisticsTabImage };
+        for (int i = 0; i < images.Length; i++)
+            images[i].color = i == tab ? FruitGardenUITheme.LeafGreen : FruitGardenUITheme.OrchardBrown;
+        if (tab == 1 && avatarView != null)
         {
             avatarView.Refresh();
             avatarView.FocusSelectedAvatar();
         }
+        if (tab == 3 && statisticsView != null)
+            statisticsView.Refresh();
         UIInteractionAudio.PlayClickOnce();
     }
 
@@ -319,7 +347,7 @@ public sealed class MainMenuProfileController : MonoBehaviour
     {
         int index = titleList.childCount;
         bool selected = string.Equals(id, selectedId, System.StringComparison.Ordinal);
-        string label = displayName + (selected ? "   SÉLECTIONNÉ" : string.Empty);
+        string label = displayName;
         Button option = Action(label, titleList, () => SelectTitle(id));
         RectTransform rect = option.GetComponent<RectTransform>();
         rect.anchorMin = new Vector2(0f, 1f);
@@ -329,6 +357,12 @@ public sealed class MainMenuProfileController : MonoBehaviour
         rect.offsetMax = new Vector2(0f, 0f);
         rect.sizeDelta = new Vector2(0f, 68f);
         rect.anchoredPosition = new Vector2(0f, -index * 78f);
+        LayoutElement fixedLayout = option.gameObject.AddComponent<LayoutElement>();
+        fixedLayout.minHeight = fixedLayout.preferredHeight = 68f;
+        Text badge = Label("SelectedBadge", option.transform, 15, FontStyle.Bold, TextAnchor.MiddleRight);
+        badge.text = "SELECTIONNE";
+        badge.gameObject.SetActive(selected);
+        SetRect(badge.rectTransform, 0.72f, 0f, 0.96f, 1f);
         option.GetComponent<Image>().color = selected ? FruitGardenUITheme.LeafGreen : FruitGardenUITheme.OrchardBrown;
     }
 

@@ -24,11 +24,49 @@ public sealed class StatisticsMenuController : MonoBehaviour
     private StatisticCardView shots;
     private StatisticCardView hits;
     private StatisticCardView rank;
+    private StatisticCardView fruits;
+    private StatisticCardView vegetables;
+    private StatisticCardView victims;
+    private StatisticCardView goldTargets;
+    private bool embedded;
 
     public void Initialize(MainMenuView view)
     {
         Build();
         CloseImmediate();
+    }
+
+    public void InitializeEmbedded(Transform parent)
+    {
+        embedded = true;
+        root = new GameObject("StatisticsTabContent");
+        root.transform.SetParent(parent, false);
+        Stretch(root.AddComponent<RectTransform>());
+        Image panel = CreateImage(root.transform, "Panel", new Color(0.10f, 0.052f, 0.022f, 0.96f));
+        Stretch(panel.rectTransform);
+        GameObject gridObject = new GameObject("StatisticsGrid");
+        gridObject.transform.SetParent(panel.transform, false);
+        RectTransform gridRect = gridObject.AddComponent<RectTransform>();
+        SetRect(gridRect, new Vector2(0.03f, 0.04f), new Vector2(0.97f, 0.96f));
+        grid = gridObject.AddComponent<GridLayoutGroup>();
+        grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+        grid.constraintCount = 4;
+        grid.spacing = new Vector2(14f, 12f);
+        grid.cellSize = new Vector2(300f, 125f);
+        bestScore=CreateCard(gridObject.transform,"MEILLEUR SCORE");
+        highestLevel=CreateCard(gridObject.transform,"MEILLEUR NIVEAU");
+        playTime=CreateCard(gridObject.transform,"TEMPS DE JEU");
+        games=CreateCard(gridObject.transform,"PARTIES JOUEES");
+        earnedExperience=CreateCard(gridObject.transform,"EXPERIENCE TOTALE");
+        bestCombo=CreateCard(gridObject.transform,"MEILLEUR COMBO");
+        shots=CreateCard(gridObject.transform,"CARREAUX TIRES");
+        hits=CreateCard(gridObject.transform,"CIBLES TOUCHEES");
+        fruits=CreateCard(gridObject.transform,"FRUITS TOUCHES");
+        vegetables=CreateCard(gridObject.transform,"LEGUMES TOUCHES");
+        victims=CreateCard(gridObject.transform,"VICTIMES TOUCHEES");
+        goldTargets=CreateCard(gridObject.transform,"CIBLES GOLD");
+        rank=CreateCard(gridObject.transform,"RANG ACTUEL");
+        Refresh();
     }
 
     public void Open()
@@ -51,7 +89,7 @@ public sealed class StatisticsMenuController : MonoBehaviour
 
     private void Update()
     {
-        if (!IsOpen)
+        if (!IsOpen || embedded)
             return;
 
         if (Input.GetKeyDown(KeyCode.Escape))
@@ -126,7 +164,7 @@ public sealed class StatisticsMenuController : MonoBehaviour
         closeButton.onClick.AddListener(Close);
     }
 
-    private void Refresh()
+    public void Refresh()
     {
         SaveData save = GameManager.Instance != null
             ? GameManager.Instance.GetSharedSave()
@@ -147,6 +185,10 @@ public sealed class StatisticsMenuController : MonoBehaviour
         shots.SetValue(Mathf.Max(0, save.totalShots).ToString("N0"));
         hits.SetValue(Mathf.Max(0, save.totalHits).ToString("N0"));
         rank.SetValue(Mathf.Max(1, save.playerRank).ToString("N0"));
+        if(fruits!=null)fruits.SetValue(Mathf.Max(0L,save.totalFruitsHit).ToString("N0"));
+        if(vegetables!=null)vegetables.SetValue(Mathf.Max(0L,save.totalVegetablesHit).ToString("N0"));
+        if(victims!=null)victims.SetValue(Mathf.Max(0L,save.totalVictimHits).ToString("N0"));
+        if(goldTargets!=null)goldTargets.SetValue(Mathf.Max(0L,save.goldTargetsHit).ToString("N0"));
     }
 
     private void UpdateResponsiveLayout(bool force)
