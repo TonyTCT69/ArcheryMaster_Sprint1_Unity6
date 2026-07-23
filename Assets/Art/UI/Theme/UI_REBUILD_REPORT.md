@@ -1,37 +1,78 @@
-# Archery Master — système UI minimaliste
+# Archery Master — rapport de refonte UI fantasy lumineuse
 
-## Direction retenue
+## Audit
 
-- Palette courte : ardoise `#1F2937`, bleu primaire `#3474D6`, blanc froid `#F1F5F9`, gris secondaire `#A5B1C2`, rouge fonctionnel `#BE464C`.
-- Surfaces plates, sans texture, motif, brillance ou relief artificiel.
-- Boutons rectangulaires à coins légèrement arrondis, contour discret et états conservés par les composants Unity existants.
-- Panneaux, cartes, rubans et HUD construits avec le même langage visuel.
-- Icônes monolignes, épaisseur homogène, formes géométriques simples.
-- Logo typographique sans cadre décoratif, dans la même famille sans-serif que l'interface runtime.
+- Scènes examinées : `Menu`, `Game`, `StartupLoading`, `test` et scènes de récupération.
+- Aucun prefab UI n’existait avant cette passe.
+- Les écrans sont construits principalement à l’exécution par les contrôleurs de `Assets/Scripts/UI`.
+- Les boutons et écrans partagent déjà `FruitGardenUITheme`, `RetroGUI`,
+  `MainMenuButtonVisualStyle` et `MainMenuPressFeedback`.
+- Les références sérialisées, UnityEvents, identifiants, clés de sauvegarde et données de
+  progression n’ont pas été renommés ou supprimés.
 
-## Portée
+## Direction visuelle
 
-La refonte couvre les ressources partagées chargées par les menus et le HUD :
+- Surfaces parchemin crème, bois chaud et pierre claire.
+- Bordures bronze/or vieilli fournies par les sprites 9-slice existants.
+- Titres dorés, texte crème ou encre brune suivant le contraste.
+- États fonctionnels : vert sélectionné/équipé, bleu disponible, rouge danger,
+  gris verrouillé et or action principale/récompense.
+- Ombres et contours allégés pour la lisibilité mobile.
+- Pression conservée à 3 % maximum et transitions couleur de 80 ms.
 
-- panneau et bouton 9-slice du thème runtime ;
-- boutons principal, secondaire et danger ;
-- panneaux HUD, cartes, rubans et fenêtres ;
-- navigation centrale ;
-- logo principal ;
-- icônes profil, paramètres, quitter, pause, météo, cadeau et application.
+## Scripts
 
-Les fonds illustratifs et les assets de gameplay restent inchangés afin de ne pas altérer le contenu du jeu.
+### Modifiés
 
-## Garanties fonctionnelles
+- `FruitGardenUITheme.cs` : palette, textes, panneaux, cartes et états partagés.
+- `RetroGUI.cs` : cohérence des contrôles IMGUI et uGUI.
 
-- Aucun script, UnityEvent, `OnClick`, donnée, sauvegarde, traduction ou texte n'a été modifié.
-- Les chemins, noms de fichiers, GUID et métadonnées Unity existants sont conservés.
-- Les dimensions sources sont conservées pour préserver les ratios, bordures 9-slice et mises en page responsives déjà en place.
-- Les formats PNG RGBA et la transparence sont conservés.
+### Créés
 
-## Vérifications
+- `FantasyUIElement.cs` : rôle sémantique configurable dans l’Inspector, avec états
+  sélectionné et verrouillé.
+- `UISafeArea.cs` : adaptation dynamique à `Screen.safeArea`.
+- `FantasyUIPrefabBuilder.cs` : génération déterministe de la bibliothèque de prefabs.
 
-- Cohérence visuelle contrôlée sur tous les assets partagés.
-- Absence de texture bois, métal, fruit, légume, cadre complexe ou ombre lourde dans les ressources UI remplacées.
-- Dimensions et formats vérifiés après génération.
-- Diff Git vérifié : assets graphiques et présent rapport uniquement.
+## Prefabs réutilisables
+
+Le générateur crée sous `Assets/Prefabs/UI` :
+
+- `UIButtonPrimary`
+- `UIButtonSecondary`
+- `UIButtonDanger`
+- `UITabButton`
+- `UIItemCard`
+- `UIPopup`
+- `UITitleBar`
+- `UICurrencyDisplay`
+- `UIProgressBar`
+
+Chaque composant conserve des enfants nommés explicitement (`Label`, `Title`, `Content`,
+`ActionArea`, `Fill`, `Value`) et peut être configuré via `FantasyUIElement`.
+
+## Compatibilité
+
+- Catégories, personnages, armes, projectiles et cibles conservent leurs noms et IDs internes.
+- Les libellés existants et les callbacks de tous les contrôleurs restent intacts.
+- Aucun changement de gameplay, score, combo, EXP, monnaie, déblocage ou sauvegarde.
+- Aucun package externe ajouté.
+- Les sprites et icônes existants restent chargés aux mêmes chemins.
+
+## Validation
+
+- Une compilation Android antérieure à cette passe est enregistrée comme réussie dans
+  `Logs/Editor.log`.
+- La validation finale de cette passe doit être relancée après import des nouveaux scripts.
+- L’éditeur ouvert verrouille actuellement le projet et empêche une seconde instance batch
+  de générer les prefabs automatiquement.
+
+## Vérification manuelle restante
+
+1. Attendre la fin de l’import/compilation dans l’éditeur ouvert.
+2. Exécuter `Archery Master > UI > Rebuild Fantasy Prefab Library`.
+3. Vérifier la Console sans erreur.
+4. Parcourir Menu, Armurerie, Personnages, Armes, Projectiles, Cibles, Statistiques,
+   Classement, Paramètres, pause, fin de partie et popups.
+5. Vérifier sur téléphone Android les encoches, les textes français longs, les ScrollRect,
+   l’audio des boutons, l’achat/équipement et la persistance après redémarrage.

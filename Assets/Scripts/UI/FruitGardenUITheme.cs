@@ -9,13 +9,17 @@ using UnityEngine.UI;
 [DisallowMultipleComponent]
 public sealed class FruitGardenUITheme : MonoBehaviour
 {
-    public static readonly Color NightPlum = new Color(0.025f, 0.030f, 0.050f, 0.98f);
-    public static readonly Color OrchardBrown = new Color(0.070f, 0.080f, 0.115f, 0.98f);
-    public static readonly Color LeafGreen = new Color(0.08f, 0.48f, 0.70f, 1f);
-    public static readonly Color RipeGold = new Color(1f, 0.79f, 0.22f, 1f);
-    public static readonly Color TomatoRed = new Color(0.60f, 0.13f, 0.10f, 1f);
-    public static readonly Color Cream = new Color(0.94f, 0.88f, 0.70f, 1f);
-    public static readonly Color Muted = new Color(0.27f, 0.29f, 0.34f, 0.78f);
+    public static readonly Color NightPlum = new Color(0.20f, 0.14f, 0.10f, 0.94f);
+    public static readonly Color OrchardBrown = new Color(0.43f, 0.28f, 0.16f, 0.98f);
+    public static readonly Color LeafGreen = new Color(0.25f, 0.55f, 0.31f, 1f);
+    public static readonly Color AvailableBlue = new Color(0.25f, 0.48f, 0.72f, 1f);
+    public static readonly Color RipeGold = new Color(0.91f, 0.70f, 0.28f, 1f);
+    public static readonly Color TomatoRed = new Color(0.68f, 0.22f, 0.18f, 1f);
+    public static readonly Color Cream = new Color(1f, 0.96f, 0.82f, 1f);
+    public static readonly Color Parchment = new Color(0.88f, 0.78f, 0.59f, 1f);
+    public static readonly Color Stone = new Color(0.72f, 0.70f, 0.64f, 1f);
+    public static readonly Color Ink = new Color(0.15f, 0.10f, 0.07f, 1f);
+    public static readonly Color Muted = new Color(0.48f, 0.47f, 0.43f, 0.82f);
 
     private static Sprite panelSprite;
     private static Sprite buttonSprite;
@@ -84,8 +88,8 @@ public sealed class FruitGardenUITheme : MonoBehaviour
         Shadow shadow = text.GetComponent<Shadow>();
         if (shadow == null)
             shadow = text.gameObject.AddComponent<Shadow>();
-        shadow.effectColor = new Color(0.035f, 0.012f, 0.025f, 0.88f);
-        shadow.effectDistance = new Vector2(2f, -2f);
+        shadow.effectColor = new Color(0.12f, 0.07f, 0.03f, 0.58f);
+        shadow.effectDistance = new Vector2(1f, -1f);
         shadow.useGraphicAlpha = true;
     }
 
@@ -107,9 +111,9 @@ public sealed class FruitGardenUITheme : MonoBehaviour
             MainMenuButtonVisualStyle.Apply(button, image, FindButtonLabel(button));
             ColorBlock states = button.colors;
             states.normalColor = Color.white;
-            states.highlightedColor = new Color(0.82f, 1f, 0.58f, 1f);
+            states.highlightedColor = new Color(1f, 0.94f, 0.72f, 1f);
             states.selectedColor = states.highlightedColor;
-            states.pressedColor = new Color(0.64f, 0.80f, 0.38f, 1f);
+            states.pressedColor = new Color(0.86f, 0.76f, 0.55f, 1f);
             states.disabledColor = Muted;
             states.fadeDuration = 0.08f;
             button.colors = states;
@@ -132,15 +136,13 @@ public sealed class FruitGardenUITheme : MonoBehaviour
             image.sprite = GetPanelSprite();
             image.type = Image.Type.Sliced;
             image.pixelsPerUnitMultiplier = 1f;
-            image.color = objectName.Contains("card")
-                ? new Color(0.72f, 0.76f, 0.88f, 1f)
-                : Color.white;
+            image.color = objectName.Contains("card") ? Parchment : Color.white;
 
             Outline outline = image.GetComponent<Outline>();
             if (outline == null)
                 outline = image.gameObject.AddComponent<Outline>();
-            outline.effectColor = new Color(0f, 0f, 0f, 0.72f);
-            outline.effectDistance = new Vector2(3f, -3f);
+            outline.effectColor = new Color(0.55f, 0.38f, 0.16f, 0.75f);
+            outline.effectDistance = new Vector2(2f, -2f);
             outline.useGraphicAlpha = true;
         }
     }

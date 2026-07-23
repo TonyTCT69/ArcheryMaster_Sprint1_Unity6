@@ -7,12 +7,7 @@ public static class RetroGUI
     private static bool initialized;
 
     private static readonly Color OutlineColor =
-        new Color(
-            0.035f,
-            0.012f,
-            0.025f,
-            1f
-        );
+        new Color(0.22f, 0.13f, 0.06f, 0.92f);
 
     private static readonly Color ShadowColor =
         new Color(
@@ -231,10 +226,10 @@ public static class MainMenuButtonVisualStyle
 
         ColorBlock colors = button.colors;
         colors.normalColor = Color.white;
-        colors.highlightedColor = new Color(1f, 0.88f, 0.50f, 1f);
-        colors.pressedColor = new Color(0.38f, 0.62f, 0.88f, 1f);
+        colors.highlightedColor = new Color(1f, 0.94f, 0.72f, 1f);
+        colors.pressedColor = new Color(0.86f, 0.76f, 0.55f, 1f);
         colors.selectedColor = colors.highlightedColor;
-        colors.disabledColor = new Color(0.47f, 0.43f, 0.37f, 0.78f);
+        colors.disabledColor = FruitGardenUITheme.Muted;
         colors.colorMultiplier = 1f;
         colors.fadeDuration = 0.08f;
         button.colors = colors;
@@ -260,14 +255,14 @@ public static class MainMenuButtonVisualStyle
         Shadow shadow = label.GetComponent<Shadow>();
         if (shadow == null)
             shadow = label.gameObject.AddComponent<Shadow>();
-        shadow.effectColor = new Color(0f, 0f, 0f, 0.85f);
-        shadow.effectDistance = new Vector2(2f, -3f);
+        shadow.effectColor = new Color(0.12f, 0.07f, 0.03f, 0.62f);
+        shadow.effectDistance = new Vector2(1f, -2f);
         shadow.useGraphicAlpha = true;
 
         Outline outline = label.GetComponent<Outline>();
         if (outline == null)
             outline = label.gameObject.AddComponent<Outline>();
-        outline.effectColor = new Color(0.035f, 0.012f, 0.025f, 0.9f);
+        outline.effectColor = new Color(0.22f, 0.13f, 0.06f, 0.78f);
         outline.effectDistance = new Vector2(1f, -1f);
         outline.useGraphicAlpha = true;
     }
