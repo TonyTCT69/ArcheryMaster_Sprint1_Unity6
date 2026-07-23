@@ -88,10 +88,14 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         }
         cards.Clear();
 
-        if (!filtersTargets && (category == CollectionCategory.Bow || category == CollectionCategory.Arrow))
-            CreateSkinCard();
-
         IReadOnlyList<CollectionItemData> items = CollectionManager.Instance.GetDisplayItems(category);
+        if (!filtersTargets && (category == CollectionCategory.Bow || category == CollectionCategory.Arrow))
+        {
+            CreateFamilyCard();
+            Canvas.ForceUpdateCanvases();
+            ConfigureNavigation();
+            return;
+        }
         for (int i = 0; i < items.Count; i++)
         {
             if (!filtersTargets || targetMode == TargetSelectionMode.Mixed ||
@@ -113,6 +117,34 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
                 }
             }
         }
+    }
+
+    private void CreateFamilyCard()
+    {
+        SaveData save = GameManager.Instance != null ? GameManager.Instance.GetSharedSave() : SaveSystem.Load();
+        EquipmentFamilyDefinition family = EquipmentCustomization.GetFamily(category);
+        if (save == null || family == null) return;
+        string selectedId = EquipmentCustomization.GetSelectedSkinId(save, category);
+        EquipmentSkinDefinition skin = EquipmentCustomization.GetSkin(category, selectedId) ?? family.Skins[0];
+        GameObject card = CreateImage("Family_" + family.Id, content, FruitGardenUITheme.GetPanelSprite(), new Color(0.72f, 0.57f, 0.34f, 1f));
+        card.AddComponent<Outline>().effectColor = new Color(0.31f, 0.14f, 0.04f, 1f);
+        GameObject ribbon = CreateImage("NameRibbon", card.transform, FruitGardenUITheme.GetButtonSprite(), new Color(0.35f, 0.16f, 0.05f, 1f));
+        SetRect(ribbon.GetComponent<RectTransform>(), 0.06f, 0.84f, 0.94f, 0.97f);
+        CreateText("Name", ribbon.transform, family.DisplayName, 23, FruitGardenUITheme.Cream);
+        GameObject frame = CreateImage("PreviewFrame", card.transform, FruitGardenUITheme.GetPanelSprite(), new Color(0.16f, 0.075f, 0.025f, 1f));
+        SetRect(frame.GetComponent<RectTransform>(), 0.15f, 0.34f, 0.85f, 0.80f);
+        Texture2D preview = Resources.Load<Texture2D>(skin.ResourcePath);
+        CreatePreview(frame.transform, preview, true);
+        Text current = CreateText("CurrentSkin", card.transform, "APPARENCE ACTUELLE :\n" + skin.DisplayName, 17, new Color(0.30f, 0.20f, 0.12f, 1f));
+        SetRect(current.rectTransform, 0.08f, 0.16f, 0.92f, 0.33f);
+        GameObject action = CreateImage("Action", card.transform, FruitGardenUITheme.GetButtonSprite(), Color.white);
+        SetRect(action.GetComponent<RectTransform>(), 0.10f, 0.025f, 0.90f, 0.145f);
+        CreateText("Status", action.transform, "PERSONNALISER", 18, FruitGardenUITheme.Cream);
+        Button button = card.AddComponent<Button>();
+        button.targetGraphic = card.GetComponent<Image>();
+        button.transition = Selectable.Transition.None;
+        button.onClick.AddListener(() => informationPopup.ShowFamily(category, button));
+        cards.Add(button);
     }
 
     public void FocusFirstCard()

@@ -219,6 +219,14 @@ public static class SaveSystem
         public List<string> avatars = new List<string>();
         public List<string> crossbowSkins = new List<string>();
         public List<string> boltSkins = new List<string>();
+        public List<string> weaponSkins = new List<string>();
+        public List<string> projectileSkins = new List<string>();
+        public string selectedWeapon = "";
+        public string selectedWeaponSkin = "";
+        public string selectedProjectile = "";
+        public string selectedProjectileSkin = "";
+        public List<TargetHitCountData> targetHits = new List<TargetHitCountData>();
+        public int equipmentVersion;
         public bool goldTargets;
         public bool goldVial;
     }
@@ -725,6 +733,14 @@ public static class SaveSystem
             data.unlockedAchievementAvatarIds=state.avatars??new List<string>();
             data.unlockedCrossbowSkinIds=state.crossbowSkins??new List<string>();
             data.unlockedBoltSkinIds=state.boltSkins??new List<string>();
+            data.unlockedWeaponSkinIds=state.weaponSkins??new List<string>();
+            data.unlockedProjectileSkinIds=state.projectileSkins??new List<string>();
+            data.selectedWeaponId=state.selectedWeapon??"";
+            data.selectedWeaponSkinId=state.selectedWeaponSkin??"";
+            data.selectedProjectileId=state.selectedProjectile??"";
+            data.selectedProjectileSkinId=state.selectedProjectileSkin??"";
+            data.targetHitCountsById=state.targetHits??new List<TargetHitCountData>();
+            data.equipmentCustomizationVersion=state.equipmentVersion;
             data.goldTargetFeatureUnlocked=state.goldTargets;
             data.goldHealingVialFeatureUnlocked=state.goldVial;
         }
@@ -743,6 +759,14 @@ public static class SaveSystem
             avatars=data.unlockedAchievementAvatarIds,
             crossbowSkins=data.unlockedCrossbowSkinIds,
             boltSkins=data.unlockedBoltSkinIds,
+            weaponSkins=data.unlockedWeaponSkinIds,
+            projectileSkins=data.unlockedProjectileSkinIds,
+            selectedWeapon=data.selectedWeaponId,
+            selectedWeaponSkin=data.selectedWeaponSkinId,
+            selectedProjectile=data.selectedProjectileId,
+            selectedProjectileSkin=data.selectedProjectileSkinId,
+            targetHits=data.targetHitCountsById,
+            equipmentVersion=data.equipmentCustomizationVersion,
             goldTargets=data.goldTargetFeatureUnlocked,
             goldVial=data.goldHealingVialFeatureUnlocked
         };

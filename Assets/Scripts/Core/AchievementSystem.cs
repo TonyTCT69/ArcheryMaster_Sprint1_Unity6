@@ -205,8 +205,8 @@ public static class AchievementSystem
         {
             case AchievementRewardType.ProfileTitle:AddUnique(s.unlockedProfileTitleIds,r.rewardId);break;
             case AchievementRewardType.Avatar:AddUnique(s.unlockedAchievementAvatarIds,r.rewardId);break;
-            case AchievementRewardType.CrossbowSkin:AddUnique(s.unlockedCrossbowSkinIds,r.rewardId);break;
-            case AchievementRewardType.BoltSkin:AddUnique(s.unlockedBoltSkinIds,r.rewardId);break;
+            case AchievementRewardType.CrossbowSkin:AddUnique(s.unlockedCrossbowSkinIds,r.rewardId);EquipmentCustomization.GrantRewardSkin(s,CollectionCategory.Bow,r.rewardId);break;
+            case AchievementRewardType.BoltSkin:AddUnique(s.unlockedBoltSkinIds,r.rewardId);EquipmentCustomization.GrantRewardSkin(s,CollectionCategory.Arrow,r.rewardId);break;
             case AchievementRewardType.GoldTargetFeature:s.goldTargetFeatureUnlocked=true;break;
             case AchievementRewardType.GoldHealingVialFeature:s.goldHealingVialFeatureUnlocked=true;break;
         }

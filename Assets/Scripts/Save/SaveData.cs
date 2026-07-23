@@ -11,6 +11,14 @@ public sealed class SaveData
     public string selectedCrossbowSkinId = "";
     public System.Collections.Generic.List<string> unlockedBoltSkinIds = new System.Collections.Generic.List<string>();
     public string selectedBoltSkinId = "";
+    public string selectedWeaponId = "";
+    public string selectedWeaponSkinId = "";
+    public string selectedProjectileId = "";
+    public string selectedProjectileSkinId = "";
+    public System.Collections.Generic.List<string> unlockedWeaponSkinIds = new System.Collections.Generic.List<string>();
+    public System.Collections.Generic.List<string> unlockedProjectileSkinIds = new System.Collections.Generic.List<string>();
+    public System.Collections.Generic.List<TargetHitCountData> targetHitCountsById = new System.Collections.Generic.List<TargetHitCountData>();
+    public int equipmentCustomizationVersion = 0;
     public bool goldTargetFeatureUnlocked = false;
     public bool goldHealingVialFeatureUnlocked = false;
     public long goldTargetsHit = 0L;
@@ -177,6 +185,7 @@ public sealed class SaveData
         if (selectedProfileTitleId == null) selectedProfileTitleId = "";
         if (selectedCrossbowSkinId == null) selectedCrossbowSkinId = "";
         if (selectedBoltSkinId == null) selectedBoltSkinId = "";
+        EquipmentCustomization.Migrate(this);
         goldTargetsHit = System.Math.Max(0L, goldTargetsHit);
         goldHealingVialsCollected = System.Math.Max(0L, goldHealingVialsCollected);
         bestScore = UnityEngine.Mathf.Max(0, bestScore);

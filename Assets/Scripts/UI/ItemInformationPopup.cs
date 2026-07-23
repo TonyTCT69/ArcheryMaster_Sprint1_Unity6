@@ -22,6 +22,12 @@ public sealed class ItemInformationPopup : MonoBehaviour
     private CollectionCategory category;
     private int itemId;
     private Action refreshMenu;
+    private bool customizationMode;
+    private int skinIndex;
+    private bool awaitingConfirmation;
+    private bool transactionBusy;
+    private Button previousButton;
+    private Button nextButton;
 
     public void Initialize(Transform parent, Action refresh)
     {
@@ -38,6 +44,9 @@ public sealed class ItemInformationPopup : MonoBehaviour
         if (item == null)
             return;
 
+        customizationMode = false;
+        previousButton.gameObject.SetActive(false);
+        nextButton.gameObject.SetActive(false);
         category = selectedCategory;
         itemId = selectedItemId;
         returnButton = source;
@@ -61,6 +70,25 @@ public sealed class ItemInformationPopup : MonoBehaviour
         Select(equipButton.interactable ? equipButton : closeButton);
     }
 
+    public void ShowFamily(CollectionCategory selectedCategory, Button source)
+    {
+        EquipmentFamilyDefinition family = EquipmentCustomization.GetFamily(selectedCategory);
+        if (root == null || family == null) return;
+        category = selectedCategory;
+        returnButton = source;
+        customizationMode = true;
+        awaitingConfirmation = false;
+        string selected = EquipmentCustomization.GetSelectedSkinId(CurrentSave(), category);
+        skinIndex = 0;
+        for (int i = 0; i < family.Skins.Count; i++) if (family.Skins[i].Id == selected) skinIndex = i;
+        previousButton.gameObject.SetActive(true);
+        nextButton.gameObject.SetActive(true);
+        RefreshCustomization();
+        root.SetActive(true);
+        root.transform.SetAsLastSibling();
+        Select(equipButton);
+    }
+
     public void Hide()
     {
         if (root == null || !root.activeSelf)
@@ -71,6 +99,11 @@ public sealed class ItemInformationPopup : MonoBehaviour
 
     private void Equip()
     {
+        if (customizationMode)
+        {
+            ActOnSkin();
+            return;
+        }
         if (CollectionManager.Instance == null ||
             !CollectionManager.Instance.IsUnlocked(category, itemId) ||
             !CollectionManager.Instance.Equip(category, itemId))
@@ -79,6 +112,70 @@ public sealed class ItemInformationPopup : MonoBehaviour
         root.SetActive(false);
         refreshMenu?.Invoke();
         Select(returnButton);
+    }
+
+    private void ChangeSkin(int direction)
+    {
+        EquipmentFamilyDefinition family = EquipmentCustomization.GetFamily(category);
+        if (family == null || family.Skins.Count == 0) return;
+        skinIndex = (skinIndex + direction + family.Skins.Count) % family.Skins.Count;
+        awaitingConfirmation = false;
+        RefreshCustomization();
+    }
+
+    private void ActOnSkin()
+    {
+        if (transactionBusy) return;
+        SaveData save = CurrentSave();
+        EquipmentFamilyDefinition family = EquipmentCustomization.GetFamily(category);
+        if (save == null || family == null) return;
+        EquipmentSkinDefinition skin = family.Skins[skinIndex];
+        SkinActionState actionState = EquipmentCustomization.GetState(save, category, skin);
+        if (actionState == SkinActionState.Available)
+            EquipmentCustomization.Select(save, category, skin.Id);
+        else if (actionState == SkinActionState.Unlockable)
+        {
+            if (!awaitingConfirmation)
+            {
+                awaitingConfirmation = true;
+                equipLabel.text = "CONFIRMER LE DEBLOCAGE";
+                description.text = "Debloquer " + skin.DisplayName + " pour " + skin.CoinCost + " pieces ?";
+                return;
+            }
+            transactionBusy = true;
+            EquipmentCustomization.TryUnlock(save, category, skin.Id);
+            transactionBusy = false;
+            awaitingConfirmation = false;
+        }
+        RefreshCustomization();
+        refreshMenu?.Invoke();
+    }
+
+    private void RefreshCustomization()
+    {
+        SaveData save = CurrentSave();
+        EquipmentFamilyDefinition family = EquipmentCustomization.GetFamily(category);
+        if (save == null || family == null) return;
+        EquipmentSkinDefinition skin = family.Skins[Mathf.Clamp(skinIndex, 0, family.Skins.Count - 1)];
+        SkinActionState actionState = EquipmentCustomization.GetState(save, category, skin);
+        itemName.text = family.DisplayName + " - " + skin.DisplayName;
+        icon.texture = Resources.Load<Texture2D>(skin.ResourcePath);
+        rarity.text = "★ " + CollectionManager.GetRarityLabel(skin.Rarity);
+        rarity.color = CollectionManager.GetRarityColor(skin.Rarity);
+        description.text = SkinObjectiveEvaluator.Describe(save, skin.UnlockObjective) + "\nCout : " + skin.CoinCost + " pieces";
+        state.text = actionState == SkinActionState.Selected ? "SELECTIONNE" : actionState == SkinActionState.Available ? "DISPONIBLE" : "A DEBLOQUER";
+        unlockCondition.text = (save.playerRank >= skin.RequiredRank ? "✓ " : "X ") + "Rang requis : " + skin.RequiredRank;
+        equipLabel.text = actionState == SkinActionState.Selected ? "SELECTIONNE" :
+            actionState == SkinActionState.Available ? "SELECTIONNER" :
+            actionState == SkinActionState.RankInsufficient ? "RANG REQUIS" :
+            actionState == SkinActionState.ObjectiveIncomplete ? "OBJECTIF INCOMPLET" :
+            actionState == SkinActionState.CoinsInsufficient ? "PIECES INSUFFISANTES" : "DEBLOQUER";
+        equipButton.interactable = actionState == SkinActionState.Available || actionState == SkinActionState.Unlockable;
+    }
+
+    private static SaveData CurrentSave()
+    {
+        return GameManager.Instance != null ? GameManager.Instance.GetSharedSave() : SaveSystem.Load();
     }
 
     private void Build(Transform parent)
@@ -123,6 +220,14 @@ public sealed class ItemInformationPopup : MonoBehaviour
         closeButton = CreateButton("CloseButton", panelObject.transform, out Text closeLabel, Hide);
         closeLabel.text = "FERMER";
         SetRect(closeButton.GetComponent<RectTransform>(), 0.53f, 0.08f, 0.88f, 0.22f);
+        previousButton = CreateButton("PreviousSkin", panelObject.transform, out Text previousLabel, () => ChangeSkin(-1));
+        previousLabel.text = "< PRECEDENT";
+        SetRect(previousButton.GetComponent<RectTransform>(), 0.08f, 0.25f, 0.29f, 0.34f);
+        nextButton = CreateButton("NextSkin", panelObject.transform, out Text nextLabel, () => ChangeSkin(1));
+        nextLabel.text = "SUIVANT >";
+        SetRect(nextButton.GetComponent<RectTransform>(), 0.71f, 0.25f, 0.92f, 0.34f);
+        previousButton.gameObject.SetActive(false);
+        nextButton.gameObject.SetActive(false);
         root.SetActive(false);
     }
 

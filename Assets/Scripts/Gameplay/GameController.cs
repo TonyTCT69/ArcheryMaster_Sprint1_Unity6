@@ -1211,8 +1211,11 @@ public sealed class GameController : MonoBehaviour
             Mathf.Clamp(save.selectedArcherSkin,0,5);
 
         activeCharacterId = archerSkin;
-        activeCrossbowId = Mathf.Clamp(save.selectedBow,0,3);
-        activeBoltId = Mathf.Clamp(save.selectedArrow,0,5);
+        EquipmentCustomization.Migrate(save);
+        activeCrossbowId = EquipmentCustomization.GetLegacyId(
+            EquipmentCustomization.GetFamily(CollectionCategory.Bow), save.selectedWeaponSkinId);
+        activeBoltId = EquipmentCustomization.GetLegacyId(
+            EquipmentCustomization.GetFamily(CollectionCategory.Arrow), save.selectedProjectileSkinId);
 
         currentArcherSkin = archerSkin;
 
@@ -1710,7 +1713,7 @@ public sealed class GameController : MonoBehaviour
         bowPivot.localPosition = bowRestLocalPosition;
 
         bowRenderer = CreateSprite("Bow", bowSprite, bowPivot, Vector3.zero, Vector3.one, 8).GetComponent<SpriteRenderer>();
-        if (save.selectedCrossbowSkinId == "gold_crossbow")
+        if (save.selectedWeaponSkinId == "gold_crossbow")
         {
             Sprite goldCrossbow = LoadSprite("AchievementRewards/CrossbowSkin_Gold",328f);
             if (goldCrossbow != null) bowRenderer.sprite = goldCrossbow;
@@ -2621,7 +2624,7 @@ public sealed class GameController : MonoBehaviour
             Vector3.one * ArrowVisualScale,
             10
         );
-        if (save.selectedBoltSkinId == "gold_bolt")
+        if (save.selectedProjectileSkinId == "gold_bolt")
         {
             Sprite goldBolt = LoadSprite("AchievementRewards/BoltSkin_Gold",720f);
             if (goldBolt != null) loadedArrow.GetComponent<SpriteRenderer>().sprite = goldBolt;
@@ -3281,6 +3284,7 @@ public sealed class GameController : MonoBehaviour
         bool perfect = normalizedDistance <= 0.30f;
 
         save.totalHits++;
+        EquipmentCustomization.RegisterTargetHit(save,currentFruit);
         if (currentTargetIsGold)
             save.goldTargetsHit++;
         save.dailyHits++;
