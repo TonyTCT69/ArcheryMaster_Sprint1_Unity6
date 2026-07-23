@@ -235,6 +235,8 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
 
         if (isPlayButton)
         {
+            go.AddComponent<PlayButtonAlphaRaycastFilter>();
+
             Shadow glow = go.AddComponent<Shadow>();
             glow.effectColor = new Color(1f, 0.62f, 0.08f, 0.24f);
             glow.effectDistance = new Vector2(0f, -2f);

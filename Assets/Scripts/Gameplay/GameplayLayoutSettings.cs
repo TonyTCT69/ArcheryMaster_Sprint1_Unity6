@@ -6,6 +6,8 @@ public sealed class GameplayLayoutSettings
 {
     public const float RequiredCharacterScaleMultiplier = 1.5f;
     public const float RequiredCrossbowScaleMultiplier = 1.3f;
+    public const float CharacterVisualReduction = 0.8f;
+    public const float CentimeterInWorldUnits = 0.01f;
 
     [SerializeField]
     private float shooterScaleMultiplier = RequiredCharacterScaleMultiplier;
@@ -112,6 +114,14 @@ public sealed class GameplayLayoutSettings
     public Vector3 GetCrossbowScale(Vector3 referenceScale)
     {
         return referenceScale * RequiredCrossbowScaleMultiplier;
+    }
+
+    public static float ScaleFromFixedBaseline(
+        float value,
+        float baseline,
+        float scale)
+    {
+        return baseline + (value - baseline) * scale;
     }
 
     public static Vector2 GetSafeWorldHorizontalRange(Camera camera, Rect safeArea)

@@ -89,6 +89,32 @@ public sealed class GameplayLayoutSettingsTests
     }
 
     [Test]
+    public void OneCentimeterUsesStandardUnityWorldScale()
+    {
+        FieldInfo field = settingsType.GetField("CentimeterInWorldUnits");
+        Assert.That((float)field.GetRawConstantValue(), Is.EqualTo(0.01f));
+    }
+
+    [Test]
+    public void VictimHitboxValuesScaleAroundTheFixedFootBaseline()
+    {
+        MethodInfo method = settingsType.GetMethod(
+            "ScaleFromFixedBaseline",
+            BindingFlags.Public | BindingFlags.Static);
+        const float baseline = -248f / 360f;
+
+        Assert.That(
+            (float)method.Invoke(null, new object[] { -0.16f, baseline, 0.8f }),
+            Is.EqualTo(-0.2657778f).Within(Tolerance));
+        Assert.That(
+            (float)method.Invoke(null, new object[] { 0.55f, baseline, 0.8f }),
+            Is.EqualTo(0.3022222f).Within(Tolerance));
+        Assert.That(
+            (float)method.Invoke(null, new object[] { 0.78f, baseline, 0.8f }),
+            Is.EqualTo(0.4862222f).Within(Tolerance));
+    }
+
+    [Test]
     public void AllPlayableCharacterReferenceScalesReceiveSameGlobalMultiplier()
     {
         float[] characterReferenceScales = { 1.62f, 1.62f, 1.62f, 1.62f, 1.62f, 1.62f };

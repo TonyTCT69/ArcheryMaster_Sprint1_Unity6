@@ -533,10 +533,39 @@ public sealed class GameController : MonoBehaviour
     // historiques sans accumulation à chaque nouvelle manche.
     // Visuals only: 20% smaller. Gameplay roots, hitboxes, weapon and fruit
     // retain their existing scales.
-    private const float CharacterVisualScaleFactor = 1.12f * 0.80f;
+    private const float CharacterVisualScaleFactor =
+        1.12f * GameplayLayoutSettings.CharacterVisualReduction;
     private const float ArcherBaseScale = 1.62f;
     private const float VictimBaseScale = 1.56f;
-    private const float VictimHeadAnchorY = 0.78f;
+    // The 512 px victim texture has 8 transparent pixels below the visible
+    // feet and is created at 360 PPU with a centered pivot.
+    private const float VictimVisualBaselineY = -248f / 360f;
+    private static readonly Vector2 VictimBodyHitboxSize =
+        new Vector2(0.34f, 0.86f) *
+        GameplayLayoutSettings.CharacterVisualReduction;
+    private static readonly Vector2 VictimBodyHitboxOffset =
+        new Vector2(
+            0.01f * GameplayLayoutSettings.CharacterVisualReduction,
+            GameplayLayoutSettings.ScaleFromFixedBaseline(
+                -0.16f,
+                VictimVisualBaselineY,
+                GameplayLayoutSettings.CharacterVisualReduction));
+    private static readonly Vector2 VictimHeadHitboxPosition =
+        new Vector2(
+            0.01f * GameplayLayoutSettings.CharacterVisualReduction,
+            GameplayLayoutSettings.ScaleFromFixedBaseline(
+                0.55f,
+                VictimVisualBaselineY,
+                GameplayLayoutSettings.CharacterVisualReduction));
+    private const float VictimHeadHitboxRadius =
+        0.195f * GameplayLayoutSettings.CharacterVisualReduction;
+    private static readonly Vector2 VictimHeadAnchorPosition =
+        new Vector2(
+            0.01f * GameplayLayoutSettings.CharacterVisualReduction,
+            GameplayLayoutSettings.ScaleFromFixedBaseline(
+                0.78f,
+                VictimVisualBaselineY,
+                GameplayLayoutSettings.CharacterVisualReduction));
 
     // V4 Sprint 5 : fruits smaller and resting directly on the victim's head.
     private const float FruitScaleFactor = 0.60f;
@@ -1776,17 +1805,9 @@ public sealed class GameController : MonoBehaviour
             victimObject.AddComponent<BoxCollider2D>();
 
         victimBodyCollider.isTrigger = true;
-        victimBodyCollider.size =
-            new Vector2(
-                0.34f,
-                0.86f
-            );
+        victimBodyCollider.size = VictimBodyHitboxSize;
 
-        victimBodyCollider.offset =
-            new Vector2(
-                0.01f,
-                -0.16f
-            );
+        victimBodyCollider.offset = VictimBodyHitboxOffset;
 
         GameObject headHitboxObject =
             new GameObject(
@@ -1799,11 +1820,7 @@ public sealed class GameController : MonoBehaviour
         );
 
         headHitboxObject.transform.localPosition =
-            new Vector3(
-                0.01f,
-                0.55f,
-                0f
-            );
+            VictimHeadHitboxPosition;
 
         CircleCollider2D victimHeadCollider =
             headHitboxObject.AddComponent<
@@ -1813,7 +1830,7 @@ public sealed class GameController : MonoBehaviour
         victimHeadCollider.isTrigger = true;
         // Hitbox légèrement plus généreuse que le dessin visible afin
         // d'éviter qu'un carreau rapide traverse la tête entre deux frames.
-        victimHeadCollider.radius = 0.195f;
+        victimHeadCollider.radius = VictimHeadHitboxRadius;
 
         victimHeadAnchor =
             new GameObject(
@@ -1826,11 +1843,7 @@ public sealed class GameController : MonoBehaviour
         );
 
         victimHeadAnchor.localPosition =
-            new Vector3(
-                0.01f,
-                VictimHeadAnchorY,
-                0f
-            );
+            VictimHeadAnchorPosition;
 
         victimVisualHeadAnchor =
             new GameObject(
@@ -1991,6 +2004,9 @@ public sealed class GameController : MonoBehaviour
                     GetHorizontalWorldOffset(cam, horizontalOffsetPixels);
                 bowRestLocalPosition += playerRoot.InverseTransformVector(
                     new Vector3(horizontalWorldOffset, 0f, 0f));
+                bowRestLocalPosition += playerRoot.InverseTransformVector(
+                    Vector3.right *
+                    GameplayLayoutSettings.CentimeterInWorldUnits);
                 bowPivot.localPosition = bowRestLocalPosition;
 
                 if (initializeCrossbowPosition)
@@ -2573,7 +2589,7 @@ public sealed class GameController : MonoBehaviour
             ? targetRoot.InverseTransformPoint(
                 victimVisualHeadAnchor.position)
             : victim.localPosition +
-              Vector3.up * VictimHeadAnchorY;
+              Vector3.up * VictimHeadAnchorPosition.y;
 
         float fruitBottom =
             fruitRenderer.sprite.bounds.min.y *
