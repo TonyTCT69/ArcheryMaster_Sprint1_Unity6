@@ -213,16 +213,33 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         button.targetGraphic = background;
         button.transition = Selectable.Transition.ColorTint;
 
+        bool isPlayButton = name == "PlayButton";
         ColorBlock colors = button.colors;
-        colors.normalColor = Color.white;
-        colors.highlightedColor = new Color(1f, 0.94f, 0.78f, 1f);
-        colors.pressedColor = new Color(0.78f, 0.70f, 0.58f, 1f);
+        colors.normalColor = isPlayButton
+            ? new Color(1f, 0.88f, 0.48f, 1f)
+            : Color.white;
+        colors.highlightedColor = isPlayButton
+            ? new Color(1f, 1f, 0.78f, 1f)
+            : new Color(1f, 0.94f, 0.78f, 1f);
+        colors.pressedColor = isPlayButton
+            ? new Color(0.82f, 0.64f, 0.30f, 1f)
+            : new Color(0.78f, 0.70f, 0.58f, 1f);
         colors.selectedColor = colors.highlightedColor;
-        colors.disabledColor = new Color(0.45f, 0.45f, 0.45f, 0.7f);
+        colors.disabledColor = isPlayButton
+            ? new Color(0.52f, 0.48f, 0.40f, 0.72f)
+            : new Color(0.45f, 0.45f, 0.45f, 0.7f);
         colors.colorMultiplier = 1f;
-        colors.fadeDuration = 0.08f;
+        colors.fadeDuration = isPlayButton ? 0.12f : 0.08f;
         button.colors = colors;
         button.onClick.AddListener(action);
+
+        if (isPlayButton)
+        {
+            Shadow glow = go.AddComponent<Shadow>();
+            glow.effectColor = new Color(1f, 0.62f, 0.08f, 0.24f);
+            glow.effectDistance = new Vector2(0f, -2f);
+            glow.useGraphicAlpha = true;
+        }
 
         Navigation navigation = button.navigation;
         navigation.mode = Navigation.Mode.Automatic;
@@ -240,7 +257,9 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         text.fontSize = name == "PlayButton" ? 52 : 38;
         text.fontStyle = FontStyle.Normal;
         text.alignment = TextAnchor.MiddleCenter;
-        text.color = new Color(1f, 0.88f, 0.58f, 1f);
+        text.color = isPlayButton
+            ? new Color(0.20f, 0.065f, 0.012f, 1f)
+            : new Color(1f, 0.88f, 0.58f, 1f);
         text.raycastTarget = false;
 
         Shadow shadow = labelObject.AddComponent<Shadow>();

@@ -531,7 +531,9 @@ public sealed class GameController : MonoBehaviour
     // Échelles de référence des personnages avant le facteur de mise en scène.
     // GameplayLayoutSettings applique le facteur global aux références
     // historiques sans accumulation à chaque nouvelle manche.
-    private const float CharacterVisualScaleFactor = 1.12f;
+    // Visuals only: 20% smaller. Gameplay roots, hitboxes, weapon and fruit
+    // retain their existing scales.
+    private const float CharacterVisualScaleFactor = 1.12f * 0.80f;
     private const float ArcherBaseScale = 1.62f;
     private const float VictimBaseScale = 1.56f;
     private const float VictimHeadAnchorY = 0.78f;
