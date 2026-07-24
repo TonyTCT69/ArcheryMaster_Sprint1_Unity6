@@ -341,52 +341,27 @@ public sealed class ProgressionManager : MonoBehaviour
 
     public float GetDifficulty01()
     {
-        return Mathf.Clamp01(
-            (Level - 1) /
-            49f
-        );
+        return DifficultyManager.Evaluate(Level).Difficulty01;
     }
 
     public float GetTargetSpeed()
     {
-        return Mathf.Lerp(
-            0.90f,
-            3.10f,
-            GetDifficulty01()
-        );
+        return DifficultyManager.Evaluate(Level).TargetSpeed;
     }
 
     public float GetTargetAmplitude()
     {
-        if (Level < 3)
-            return 0f;
-
-        return Mathf.Lerp(
-            0.18f,
-            1.10f,
-            GetDifficulty01()
-        );
+        return DifficultyManager.Evaluate(Level).TargetAmplitude;
     }
 
     public float GetMaximumWind()
     {
-        if (Level < 3)
-            return 0f;
-
-        return Mathf.Lerp(
-            0f,
-            7.2f,
-            GetDifficulty01()
-        );
+        return DifficultyManager.Evaluate(Level).MaximumWind;
     }
 
     public float GetFruitScaleFactor()
     {
-        return Mathf.Lerp(
-            1f,
-            0.82f,
-            GetDifficulty01()
-        );
+        return DifficultyManager.Evaluate(Level).FruitScaleMultiplier;
     }
 
     public int GetCoinsForDistance(

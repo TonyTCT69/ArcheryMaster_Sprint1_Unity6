@@ -2332,19 +2332,18 @@ public sealed class GameController : MonoBehaviour
         shotStartAngle = 0f;
         displayedLives = lives;
 
-        float difficulty = Mathf.Clamp01((level - 1) / 12f);
+        DifficultySnapshot difficulty = DifficultyManager.Evaluate(level);
+        if (DifficultyManager.Instance != null)
+            DifficultyManager.Instance.SetLevel(level);
         float victimGroundCompensation =
             victimFrames[0].bounds.extents.y *
             VictimBaseScale *
             (gameplayLayout.VictimScaleMultiplier - 1f);
         targetBaseY =
-            Mathf.Lerp(-2.55f,-2.20f,difficulty * Random.value) +
+            -2.55f + difficulty.MaximumVerticalOffset * Random.value +
             victimGroundCompensation;
-        targetAmplitude =
-            level >= 3 ? Mathf.Lerp(0.18f,1.02f,difficulty) : 0f;
-
-        targetSpeed =
-            Mathf.Lerp(0.90f,2.65f,difficulty);
+        targetAmplitude = difficulty.TargetAmplitude;
+        targetSpeed = difficulty.TargetSpeed;
         targetPhase = Random.value * Mathf.PI * 2f;
 
         targetRoot.position = new Vector3(
@@ -2403,7 +2402,8 @@ public sealed class GameController : MonoBehaviour
             Vector3.one * VictimBaseScale);
 
         currentFruitBaseScale =
-            GetFruitScaleForCurrentSprite();
+            GetFruitScaleForCurrentSprite() *
+            difficulty.FruitScaleMultiplier;
 
         if (currentTargetIsHealingPotion)
             currentFruitBaseScale = HealingPotionRules.GetGameplayScale(currentFruitBaseScale);
@@ -2414,10 +2414,20 @@ public sealed class GameController : MonoBehaviour
 
         AlignFruitToVictimHead();
 
-        float maximumWind =
-            Mathf.Lerp(0f,6.6f,difficulty);
-        windStrength = level < 3 ? 0f : Random.Range(-maximumWind,maximumWind);
+        float maximumWind = difficulty.MaximumWind;
+        windStrength = maximumWind <= 0.01f
+            ? 0f
+            : Random.Range(-maximumWind,maximumWind);
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        Debug.Log(
+            $"[Difficulty Runtime] L{level} speed={targetSpeed:0.00} " +
+            $"amplitude={targetAmplitude:0.00} " +
+            $"direction={difficulty.DirectionChangeInterval:0.00}s " +
+            $"wind={windStrength:0.00}/{maximumWind:0.00} " +
+            $"targetScale={difficulty.FruitScaleMultiplier:0.000} " +
+            $"difficulty={difficulty.Difficulty01:0.000}");
+#endif
 
         // V5 : météo visuelle, pluie, vent d'ambiance et cycles
         // jour/nuit supprimés. Le vent physique du gameplay est conservé.
