@@ -97,6 +97,8 @@ public static class SaveSystem
         "ARCHERY_MASTER_SELECTED_WORLD";
     private const string UnlockedWorldsMaskKey =
         "ARCHERY_MASTER_UNLOCKED_WORLDS_MASK";
+    public const string SelectedArenaIdKey =
+        "ARCHERY_MASTER_SELECTED_ARENA_ID";
 
     private const string PlayerXpKey =
         "ARCHERY_MASTER_PLAYER_XP";
@@ -302,6 +304,10 @@ public static class SaveSystem
                 PlayerPrefs.GetInt(SelectedWorldKey, 0),
             unlockedWorldsMask =
                 PlayerPrefs.GetInt(UnlockedWorldsMaskKey, 1),
+            selectedArenaId =
+                PlayerPrefs.GetString(
+                    SelectedArenaIdKey,
+                    ArenaCatalog.DefaultArenaId),
 
             playerXp =
                 PlayerPrefs.GetInt(PlayerXpKey, 0),
@@ -504,6 +510,11 @@ public static class SaveSystem
         PlayerPrefs.SetInt(QualityLevelKey, data.qualityLevel);
         PlayerPrefs.SetInt(SelectedWorldKey, data.selectedWorld);
         PlayerPrefs.SetInt(UnlockedWorldsMaskKey, data.unlockedWorldsMask);
+        PlayerPrefs.SetString(
+            SelectedArenaIdKey,
+            ArenaCatalog.ResolveAndRepair(data) != null
+                ? data.selectedArenaId
+                : ArenaCatalog.DefaultArenaId);
         PlayerPrefs.SetInt(PlayerXpKey, data.playerXp);
         PlayerPrefs.SetInt(PlayerRankKey, data.playerRank);
         PlayerPrefs.SetString(PlayerDisplayNameKey, data.playerDisplayName ?? "Joueur");

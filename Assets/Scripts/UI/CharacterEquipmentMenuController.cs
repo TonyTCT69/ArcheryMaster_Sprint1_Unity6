@@ -7,7 +7,7 @@ using UnityEngine.UI;
 [DefaultExecutionOrder(-5050)]
 public sealed class CharacterEquipmentMenuController : MonoBehaviour
 {
-    private enum MainTab { Characters, Crossbows, Bolts, Targets }
+    private enum MainTab { Characters = 0, Arenas = 1, Crossbows = 2, Bolts = 3, Targets = 4 }
     private enum TargetTab { Fruits, Vegetables, Mixed }
 
     public static CharacterEquipmentMenuController Instance { get; private set; }
@@ -26,6 +26,7 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
     private Button closeButton;
     private ItemInformationPopup itemInformationPopup;
     private CharacterSelectionContentView charactersView;
+    private ArenaSelectionContentView arenasView;
     private EquipmentCollectionContentView crossbowsView;
     private EquipmentCollectionContentView boltsView;
     private readonly List<EquipmentCollectionContentView> targetViews = new List<EquipmentCollectionContentView>();
@@ -194,19 +195,19 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
         rect.sizeDelta = new Vector2(1510f, 92f);
 
         HorizontalLayoutGroup layout = tabs.AddComponent<HorizontalLayoutGroup>();
-        layout.spacing = 18f;
+        layout.spacing = 12f;
         layout.childAlignment = TextAnchor.MiddleCenter;
         layout.childControlWidth = true;
         layout.childControlHeight = true;
         layout.childForceExpandWidth = true;
         layout.childForceExpandHeight = true;
 
-        string[] names = { "CharactersTab", "CrossbowsTab", "BoltsTab", "TargetsTab" };
-        string[] labels = { "Personnages", "Armes", "Projectiles", "Cibles" };
+        string[] names = { "CharactersTab", "ArenasTab", "CrossbowsTab", "BoltsTab", "TargetsTab" };
+        string[] labels = { "Personnages", "Arènes", "Armes", "Projectiles", "Cibles" };
         for (int i = 0; i < labels.Length; i++)
         {
             int index = i;
-            Button button = CreateButton(names[i], tabs.transform, labels[i], 31, () => SelectMainTab((MainTab)index));
+            Button button = CreateButton(names[i], tabs.transform, labels[i], 28, () => SelectMainTab((MainTab)index));
             if ((MainTab)index == MainTab.Targets)
             {
                 button.transition = Selectable.Transition.None;
@@ -232,6 +233,7 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
         areaRect.sizeDelta = new Vector2(1510f, 570f);
 
         mainContents.Add(CreateEmptyContent("CharactersContent", areaRect));
+        mainContents.Add(CreateEmptyContent("ArenaPanel", areaRect));
         mainContents.Add(CreateEmptyContent("CrossbowsContent", areaRect));
         mainContents.Add(CreateEmptyContent("BoltsContent", areaRect));
 
@@ -265,6 +267,13 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
             Destroy(charactersPlaceholder.gameObject);
         charactersView = charactersContent.AddComponent<CharacterSelectionContentView>();
         charactersView.Initialize(mainButtons[(int)MainTab.Characters], closeButton, itemInformationPopup);
+
+        GameObject arenasContent = mainContents[(int)MainTab.Arenas];
+        Transform arenasPlaceholder = arenasContent.transform.Find("Viewport");
+        if (arenasPlaceholder != null)
+            Destroy(arenasPlaceholder.gameObject);
+        arenasView = arenasContent.AddComponent<ArenaSelectionContentView>();
+        arenasView.Initialize(mainButtons[(int)MainTab.Arenas], closeButton);
 
         GameObject crossbowsContent = mainContents[(int)MainTab.Crossbows];
         Transform crossbowsPlaceholder = crossbowsContent.transform.Find("Viewport");
@@ -355,6 +364,8 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
             crossbowsView.FocusFirstCard();
         else if (tab == MainTab.Characters && charactersView != null)
             charactersView.FocusSelectedCard();
+        else if (tab == MainTab.Arenas && arenasView != null)
+            arenasView.FocusFirstCard();
         else if (tab == MainTab.Bolts && boltsView != null)
             boltsView.FocusFirstCard();
         else if (tab == MainTab.Targets && (int)currentTargetTab < targetViews.Count)
@@ -417,6 +428,8 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
             SetTabVisual(targetImages[i], i == (int)currentTargetTab);
         if (currentMainTab == MainTab.Characters && charactersView != null)
             charactersView.Refresh();
+        else if (currentMainTab == MainTab.Arenas && arenasView != null)
+            arenasView.Refresh();
         else if (currentMainTab == MainTab.Crossbows && crossbowsView != null)
             crossbowsView.Refresh();
         else if (currentMainTab == MainTab.Bolts && boltsView != null)

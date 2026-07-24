@@ -79,6 +79,7 @@ public sealed class SaveData
     public int qualityLevel = 2;
     public int selectedWorld = 0;
     public int unlockedWorldsMask = 1;
+    public string selectedArenaId = ArenaCatalog.DefaultArenaId;
 
     public int playerXp = 0;
     public int playerRank = 1;

@@ -647,7 +647,7 @@ public sealed class GameController : MonoBehaviour
 
         // Compatibilité des anciennes sauvegardes :
         // la sélection de monde n'est plus utilisée.
-        save.selectedWorld = 0;
+        ArenaCatalog.ResolveAndRepair(save);
         DailyQuestSystem.EnsureToday(save);
         tutorialVisible = !save.tutorialCompleted;
         roundSummaryVisible = false;
@@ -1359,9 +1359,17 @@ public sealed class GameController : MonoBehaviour
         flashSprite = LoadSprite("Gameplay/fx_flash",128f);
         forestTheme = Resources.Load<AudioClip>("Audio/forest_theme");
 
-        // Version 3 : un seul univers visuel permanent.
-        backgroundSprite =
-            LoadWorldBackground("forest_background");
+        ArenaDefinition arena = ArenaCatalog.ResolveAndRepair(save);
+        Texture2D arenaTexture = arena != null
+            ? Resources.Load<Texture2D>(arena.gameplayBackgroundResourcePath)
+            : null;
+        backgroundSprite = arenaTexture != null
+            ? Sprite.Create(
+                arenaTexture,
+                new Rect(0, 0, arenaTexture.width, arenaTexture.height),
+                new Vector2(.5f, .5f),
+                153.6f)
+            : LoadWorldBackground("forest_background");
 
         panel = Resources.Load<Texture2D>("Textures/UI/panel");
         button = Resources.Load<Texture2D>(

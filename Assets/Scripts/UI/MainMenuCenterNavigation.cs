@@ -196,17 +196,11 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
 
         RawImage background = go.AddComponent<RawImage>();
         background.texture = name == "PlayButton"
-            ? playButtonTexture
+            ? Texture2D.whiteTexture
             : buttonTexture;
-        if (name == "PlayButton")
-        {
-            background.uvRect = new Rect(
-                15f / 1024f,
-                68f / 256f,
-                996f / 1024f,
-                153f / 256f);
-        }
-        background.color = Color.white;
+        background.color = name == "PlayButton"
+            ? new Color(0.502f, 0.388f, 0.153f, 1f)
+            : Color.white;
         background.raycastTarget = true;
 
         LayoutElement size = go.AddComponent<LayoutElement>();
@@ -224,17 +218,17 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         bool isPlayButton = name == "PlayButton";
         ColorBlock colors = button.colors;
         colors.normalColor = isPlayButton
-            ? new Color(1f, 0.88f, 0.48f, 1f)
+            ? Color.white
             : Color.white;
         colors.highlightedColor = isPlayButton
-            ? new Color(1f, 1f, 0.78f, 1f)
+            ? new Color(1.22f, 1.22f, 1.22f, 1f)
             : new Color(1f, 0.94f, 0.78f, 1f);
         colors.pressedColor = isPlayButton
-            ? new Color(0.82f, 0.64f, 0.30f, 1f)
+            ? new Color(0.72f, 0.72f, 0.72f, 1f)
             : new Color(0.78f, 0.70f, 0.58f, 1f);
         colors.selectedColor = colors.highlightedColor;
         colors.disabledColor = isPlayButton
-            ? new Color(0.52f, 0.48f, 0.40f, 0.72f)
+            ? new Color(0.48f, 0.48f, 0.48f, 0.72f)
             : new Color(0.45f, 0.45f, 0.45f, 0.7f);
         colors.colorMultiplier = 1f;
         colors.fadeDuration = isPlayButton ? 0.12f : 0.08f;
@@ -243,12 +237,39 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
 
         if (isPlayButton)
         {
-            go.AddComponent<PlayButtonAlphaRaycastFilter>();
+            GameObject goldFiletObject = new GameObject("GoldInnerFilet");
+            goldFiletObject.transform.SetParent(go.transform, false);
+            Image goldFilet = goldFiletObject.AddComponent<Image>();
+            goldFilet.color = new Color(0.941f, 0.843f, 0.510f, 1f);
+            goldFilet.raycastTarget = false;
+            RectTransform goldRect = goldFilet.rectTransform;
+            goldRect.anchorMin = Vector2.zero;
+            goldRect.anchorMax = Vector2.one;
+            goldRect.offsetMin = new Vector2(3f, 3f);
+            goldRect.offsetMax = new Vector2(-3f, -3f);
 
-            Shadow glow = go.AddComponent<Shadow>();
-            glow.effectColor = new Color(1f, 0.62f, 0.08f, 0.24f);
-            glow.effectDistance = new Vector2(0f, -2f);
-            glow.useGraphicAlpha = true;
+            GameObject junglePanelObject = new GameObject("JunglePanel");
+            junglePanelObject.transform.SetParent(go.transform, false);
+            Image junglePanel = junglePanelObject.AddComponent<Image>();
+            junglePanel.color = new Color(0.071f, 0.239f, 0.169f, 1f);
+            junglePanel.raycastTarget = false;
+            RectTransform jungleRect = junglePanel.rectTransform;
+            jungleRect.anchorMin = Vector2.zero;
+            jungleRect.anchorMax = Vector2.one;
+            jungleRect.offsetMin = new Vector2(7f, 7f);
+            jungleRect.offsetMax = new Vector2(-7f, -7f);
+            button.targetGraphic = junglePanel;
+
+            GameObject reliefObject = new GameObject("JungleRelief");
+            reliefObject.transform.SetParent(junglePanelObject.transform, false);
+            Image relief = reliefObject.AddComponent<Image>();
+            relief.color = new Color(0.18f, 0.44f, 0.29f, 0.22f);
+            relief.raycastTarget = false;
+            RectTransform reliefRect = relief.rectTransform;
+            reliefRect.anchorMin = new Vector2(0.18f, 0.18f);
+            reliefRect.anchorMax = new Vector2(0.82f, 0.82f);
+            reliefRect.offsetMin = Vector2.zero;
+            reliefRect.offsetMax = Vector2.zero;
         }
 
         Navigation navigation = button.navigation;
@@ -268,7 +289,7 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         text.fontStyle = FontStyle.Normal;
         text.alignment = TextAnchor.MiddleCenter;
         text.color = isPlayButton
-            ? new Color(0.20f, 0.065f, 0.012f, 1f)
+            ? new Color(0.941f, 0.843f, 0.510f, 1f)
             : new Color(1f, 0.88f, 0.58f, 1f);
         text.raycastTarget = false;
 
