@@ -10,7 +10,7 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
     private MainMenuView view;
     private RectTransform columnRect;
     private Texture2D buttonTexture;
-    private Texture2D playButtonTexture;
+    private Sprite playButtonSprite;
     private RectTransform shopButtonRect;
     private RectTransform settingsButtonRect;
     private Vector2 lastScreenSize;
@@ -31,12 +31,12 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         buttonTexture = Resources.Load<Texture2D>(
             "Textures/UI/Theme/button_iron_gold"
         );
-        playButtonTexture = Resources.Load<Texture2D>(
+        playButtonSprite = Resources.Load<Sprite>(
             "Textures/UI/Theme/button_play_logo_frame"
         );
 
         CreateColumn();
-        CreateNavigationButton("PlayButton", "JOUER", onPlay);
+        CreateNavigationButton("PlayButton", "Jouer", onPlay);
         CreateNavigationButton("LeaderboardButton", "CLASSEMENT", onLeaderboard);
         CreateNavigationButton("QuitButton", "QUITTER", onQuit);
         CreateShopButton(onCharacters);
@@ -199,9 +199,9 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         if (isPlayButton)
         {
             Image playBackground = go.AddComponent<Image>();
-            playBackground.sprite = CreatePlayButtonSprite();
-            playBackground.type = Image.Type.Sliced;
-            playBackground.fillCenter = true;
+            playBackground.sprite = playButtonSprite;
+            playBackground.type = Image.Type.Simple;
+            playBackground.preserveAspect = true;
             background = playBackground;
         }
         else
@@ -281,33 +281,6 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         labelRect.anchorMax = Vector2.one;
         labelRect.offsetMin = new Vector2(44f, 10f);
         labelRect.offsetMax = new Vector2(-44f, -10f);
-    }
-
-    private Sprite CreatePlayButtonSprite()
-    {
-        if (playButtonTexture == null)
-        {
-            Debug.LogError(
-                "MainMenuCenterNavigation: button_play_logo_frame texture " +
-                "could not be loaded from Resources."
-            );
-            return null;
-        }
-
-        return Sprite.Create(
-            playButtonTexture,
-            new Rect(
-                0f,
-                0f,
-                playButtonTexture.width,
-                playButtonTexture.height
-            ),
-            new Vector2(0.5f, 0.5f),
-            100f,
-            0u,
-            SpriteMeshType.FullRect,
-            new Vector4(110f, 70f, 110f, 70f)
-        );
     }
 
     private void UpdateResponsiveLayout(bool force)

@@ -103,6 +103,11 @@ public sealed class FruitGardenUITheme : MonoBehaviour
             if (IsArmoryItemOrTargetSubTab(image.gameObject.name))
                 return;
 
+            // The Play button owns a dedicated complete artwork. Do not replace
+            // it with the shared brown sliced button during the runtime theme pass.
+            if (image.gameObject.name == "PlayButton")
+                return;
+
             // Keep invisible hit targets invisible when the approved artwork
             // already contains the complete button visual.
             if (image.color.a <= 0.02f)
