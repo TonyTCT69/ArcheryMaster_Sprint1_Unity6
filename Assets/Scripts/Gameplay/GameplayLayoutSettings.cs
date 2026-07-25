@@ -104,7 +104,7 @@ public sealed class GameplayLayoutSettings
         aimingWeaponRotation = -7.5f,
         // The bolt sprites are 704 px wide at 720 PPU and render at 1.35x.
         // -0.66 places their visible tip on muzzleOffset for every skin.
-        loadedBoltOffset = new Vector2(-0.66f, 0f),
+        loadedBoltOffset = new Vector2(-0.66f, -0.075f),
         loadedBoltRotation = 0f,
         muzzleOffset = new Vector2(0.69f, 0.045f),
         aimBodyOffset = new Vector2(0.025f, -0.01f),
