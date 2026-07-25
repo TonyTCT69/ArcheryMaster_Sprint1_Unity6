@@ -119,6 +119,36 @@ public static class HealingPotionRules
     public const float DefaultSpawnChance = 0.05f;
     public const float GameplayScaleMultiplier = 1.4f;
 
+    public static int ArmAttemptAfterLifeLost(
+        int pendingAttempts,
+        int livesBefore,
+        int livesAfter,
+        int maximumLives)
+    {
+        int maximumPending = Math.Max(0, maximumLives - 1);
+        int clampedPending = Math.Min(
+            maximumPending,
+            Math.Max(0, pendingAttempts));
+
+        if (livesAfter >= livesBefore || livesAfter <= 0)
+            return clampedPending;
+
+        return Math.Min(maximumPending, clampedPending + 1);
+    }
+
+    public static bool RollArmedAttempt(
+        bool attemptArmed,
+        bool canSpawn,
+        float spawnChance,
+        float roll)
+    {
+        if (!attemptArmed || !canSpawn)
+            return false;
+
+        float chance = Math.Min(1f, Math.Max(0f, spawnChance));
+        return roll < chance;
+    }
+
     public static bool CanSpawn(
         int currentLives,
         int maximumLives,

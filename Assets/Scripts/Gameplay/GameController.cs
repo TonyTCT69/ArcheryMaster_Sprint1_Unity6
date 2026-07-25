@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.Serialization;
 
 public sealed class GameController : MonoBehaviour
 {
@@ -381,15 +382,20 @@ public sealed class GameController : MonoBehaviour
     private int combo;
     private int bestComboThisRun;
     private int currentFruit;
+    [FormerlySerializedAs("healingPotionSpawnChance")]
     [SerializeField, Range(0f, 1f)]
-    private float healingPotionSpawnChance = HealingPotionRules.DefaultSpawnChance;
+    private float healingVialSpawnChanceAfterLifeLost =
+        HealingPotionRules.DefaultSpawnChance;
     private bool currentTargetIsHealingPotion;
+    private bool currentTargetIsGoldHealingPotion;
     private bool previousSpawnWasHealingPotion;
+    private int pendingHealingVialAttempts;
     [SerializeField, Range(0f, 1f)]
     private float specialGoldTargetSpawnChance =
         SpecialGoldTargetSystem.GlobalSpawnChance;
     [SerializeField, Min(0)] private int minimumLevelsBetweenGoldVials = GoldRewardRules.MinimumLevelsBetweenGoldVials;
     private bool currentTargetIsGold;
+    private GoldTargetSparkleFX goldTargetSparkleFx;
     private bool currentTargetResolved;
 
     private bool heartRestoredAtCheckpoint;
@@ -1893,6 +1899,9 @@ public sealed class GameController : MonoBehaviour
             );
         fruit = fruitObject.transform;
         fruitRenderer = fruitObject.GetComponent<SpriteRenderer>();
+        goldTargetSparkleFx =
+            fruitObject.AddComponent<GoldTargetSparkleFX>();
+        goldTargetSparkleFx.Initialize(sparkSprite,10);
         fruit.localScale =
             Vector3.one *
             FruitScaleFactor;
@@ -2368,21 +2377,52 @@ public sealed class GameController : MonoBehaviour
             : null;
         bool fruitEligible =
             spawnedTarget == null || spawnedTarget.TargetType == TargetType.Fruit;
-        bool potionEligible =
+        bool healingVialAttemptArmed = pendingHealingVialAttempts > 0;
+        if (healingVialAttemptArmed)
+            pendingHealingVialAttempts--;
+
+        bool healingVialEligible =
+            healingPotionSprite != null &&
+            HealingPotionRules.CanSpawn(
+                lives,
+                MaxLives,
+                previousSpawnWasHealingPotion,
+                currentTargetIsHealingPotion);
+        float healingVialRoll =
+            healingVialAttemptArmed
+                ? Random.value
+                : 1f;
+        bool spawnHealingVial =
+            HealingPotionRules.RollArmedAttempt(
+                healingVialAttemptArmed,
+                healingVialEligible,
+                healingVialSpawnChanceAfterLifeLost,
+                healingVialRoll);
+
+        bool goldPotionEligible =
             healingPotionSprite != null &&
             GoldRewardRules.CanSpawnGoldVial(
                 SpecialGoldTargetSystem.IsUnlocked(
                     save,SpecialGoldTargetSystem.GoldHealingPotionId),
                 lives,MaxLives,level,save.lastGoldVialSpawnLevel,false) &&
             level - save.lastGoldVialSpawnLevel >= minimumLevelsBetweenGoldVials;
-        SpecialGoldTargetType special = SpecialGoldTargetSystem.Roll(
-            fruitEligible && SpecialGoldTargetSystem.IsUnlocked(
-                save,SpecialGoldTargetSystem.GoldFruitId),
-            SpecialGoldTargetSystem.IsUnlocked(
-                save,SpecialGoldTargetSystem.GoldHealingPotionId),
-            potionEligible,specialGoldTargetSpawnChance,Random.value,Random.value);
+        SpecialGoldTargetType special =
+            healingVialAttemptArmed
+                ? SpecialGoldTargetType.None
+                : SpecialGoldTargetSystem.Roll(
+                    fruitEligible && SpecialGoldTargetSystem.IsUnlocked(
+                        save,SpecialGoldTargetSystem.GoldFruitId),
+                    SpecialGoldTargetSystem.IsUnlocked(
+                        save,SpecialGoldTargetSystem.GoldHealingPotionId),
+                    goldPotionEligible,
+                    specialGoldTargetSpawnChance,
+                    Random.value,
+                    Random.value);
 
         currentTargetIsHealingPotion =
+            spawnHealingVial ||
+            special == SpecialGoldTargetType.GoldHealingPotion;
+        currentTargetIsGoldHealingPotion =
             special == SpecialGoldTargetType.GoldHealingPotion;
         currentTargetIsGold =
             special == SpecialGoldTargetType.GoldFruit;
@@ -2390,10 +2430,16 @@ public sealed class GameController : MonoBehaviour
 
         if (currentTargetIsHealingPotion)
         {
-            Sprite goldVial = LoadSprite("AchievementRewards/TargetSpecial_GoldHealingVial",288f);
-            fruitRenderer.sprite = goldVial != null ? goldVial : healingPotionSprite;
+            Sprite goldVial = currentTargetIsGoldHealingPotion
+                ? LoadSprite(
+                    "AchievementRewards/TargetSpecial_GoldHealingVial",
+                    288f)
+                : null;
+            fruitRenderer.sprite =
+                goldVial != null ? goldVial : healingPotionSprite;
             fruitRenderer.color = Color.white;
-            save.lastGoldVialSpawnLevel = level;
+            if (currentTargetIsGoldHealingPotion)
+                save.lastGoldVialSpawnLevel = level;
             currentTargetIsGold = false;
         }
         else
@@ -2405,6 +2451,8 @@ public sealed class GameController : MonoBehaviour
         }
         RefreshFruitCollider();
         fruit.gameObject.SetActive(true);
+        if (goldTargetSparkleFx != null)
+            goldTargetSparkleFx.SetGoldTarget(currentTargetIsGold);
         victimRenderer.sprite = victimFrames[0];
         victim.localScale = gameplayLayout.GetVictimScale(
             Vector3.one * VictimBaseScale);
@@ -3319,6 +3367,7 @@ public sealed class GameController : MonoBehaviour
         {
             bool healed = TryRestoreLifeFromHealingPotion();
             currentTargetIsHealingPotion = false;
+            currentTargetIsGoldHealingPotion = false;
             fruit.gameObject.SetActive(false);
             ClearResolvedArrows();
 
@@ -3465,15 +3514,19 @@ public sealed class GameController : MonoBehaviour
             return false;
         }
 
-        int restoredLives =
-            SpecialGoldTargetSystem.RestoreOneLife(lives, MaxLives);
+        int restoredLives = currentTargetIsGoldHealingPotion
+            ? SpecialGoldTargetSystem.RestoreOneLife(lives, MaxLives)
+            : HealingPotionRules.RestoreOneLife(lives, MaxLives);
         if (restoredLives == lives)
             return false;
 
         lives = restoredLives;
         displayedLives = lives;
-        SpecialGoldTargetSystem.RegisterGoldHealingPotionHit(save);
-        AchievementSystem.Synchronize(save);
+        if (currentTargetIsGoldHealingPotion)
+        {
+            SpecialGoldTargetSystem.RegisterGoldHealingPotionHit(save);
+            AchievementSystem.Synchronize(save);
+        }
         CommitSharedSave();
 
         return true;
@@ -3488,6 +3541,7 @@ public sealed class GameController : MonoBehaviour
         if (currentTargetIsHealingPotion)
         {
             currentTargetIsHealingPotion = false;
+            currentTargetIsGoldHealingPotion = false;
             fruit.gameObject.SetActive(false);
             ClearResolvedArrows();
             StartCoroutine(NextSpecialTargetRound());
@@ -3524,7 +3578,14 @@ public sealed class GameController : MonoBehaviour
         }
 
         displayedLives = lives;
+        int livesBeforeVictimHit = lives;
         lives = VictimHitRules.GetLivesAfterHit(lives, victimHitCount);
+        pendingHealingVialAttempts =
+            HealingPotionRules.ArmAttemptAfterLifeLost(
+                pendingHealingVialAttempts,
+                livesBeforeVictimHit,
+                lives,
+                MaxLives);
         heartBreakUntil = Time.unscaledTime + 1.10f;
         AudioManager.Instance.PlayHeartBreak();
         StartScreenShake(0.18f,0.075f);
@@ -3549,6 +3610,7 @@ public sealed class GameController : MonoBehaviour
         if (currentTargetIsHealingPotion)
         {
             currentTargetIsHealingPotion = false;
+            currentTargetIsGoldHealingPotion = false;
             fruit.gameObject.SetActive(false);
             ClearResolvedArrows();
             StartCoroutine(NextSpecialTargetRound());
@@ -3562,7 +3624,14 @@ public sealed class GameController : MonoBehaviour
 
         combo = 0;
         displayedLives = lives;
+        int livesBeforeMiss = lives;
         lives--;
+        pendingHealingVialAttempts =
+            HealingPotionRules.ArmAttemptAfterLifeLost(
+                pendingHealingVialAttempts,
+                livesBeforeMiss,
+                lives,
+                MaxLives);
         heartBreakUntil = Time.unscaledTime + 1.10f;
         victimReactionUntil = Time.unscaledTime + 0.65f;
         AudioManager.Instance.PlayMiss();
@@ -4756,8 +4825,10 @@ public sealed class GameController : MonoBehaviour
         level = 1;
         combo = 0;
         currentTargetIsHealingPotion = false;
+        currentTargetIsGoldHealingPotion = false;
         currentTargetIsGold = false;
         previousSpawnWasHealingPotion = false;
+        pendingHealingVialAttempts = 0;
         bestComboThisRun = 0;
         earnedXpThisRun = 0;
         completedLevelExperienceRewardTracker.Reset();
@@ -5976,4 +6047,102 @@ public sealed class GameController : MonoBehaviour
         CommitSharedSave();
     }
 
+}
+
+public sealed class GoldTargetSparkleFX : MonoBehaviour
+{
+    private const int SparkleCount = 6;
+    private static readonly Color GoldColor =
+        new Color(1f,0.78f,0.18f,1f);
+
+    private readonly List<SpriteRenderer> sparkles = new();
+    private bool isGoldTarget;
+
+    public bool IsActiveForGoldTarget => isGoldTarget;
+    public int ActiveSparkleCount => isGoldTarget ? sparkles.Count : 0;
+
+    public void Initialize(Sprite sparkleSprite, int sortingOrder)
+    {
+        if (sparkles.Count > 0 || sparkleSprite == null)
+            return;
+
+        for (int index = 0; index < SparkleCount; index++)
+        {
+            GameObject sparkle = new GameObject(
+                "GoldSparkle_" + index);
+            sparkle.transform.SetParent(transform,false);
+
+            SpriteRenderer renderer =
+                sparkle.AddComponent<SpriteRenderer>();
+            renderer.sprite = sparkleSprite;
+            renderer.color = GoldColor;
+            renderer.sortingOrder = sortingOrder;
+            sparkles.Add(renderer);
+        }
+
+        ApplyVisibility();
+    }
+
+    public void SetGoldTarget(bool active)
+    {
+        isGoldTarget = active;
+        ApplyVisibility();
+        if (active)
+            UpdateSparkles();
+    }
+
+    private void Update()
+    {
+        if (isGoldTarget)
+            UpdateSparkles();
+    }
+
+    private void UpdateSparkles()
+    {
+        float time = Time.time;
+        int count = sparkles.Count;
+
+        for (int index = 0; index < count; index++)
+        {
+            SpriteRenderer renderer = sparkles[index];
+            if (renderer == null)
+                continue;
+
+            float phase =
+                time * 1.35f +
+                index * (Mathf.PI * 2f / SparkleCount);
+            float radius =
+                0.88f +
+                Mathf.Sin(time * 2.1f + index * 1.7f) * 0.10f;
+            renderer.transform.localPosition =
+                new Vector3(
+                    Mathf.Cos(phase) * radius,
+                    Mathf.Sin(phase) * radius,
+                    -0.01f);
+            renderer.transform.localRotation =
+                Quaternion.Euler(0f,0f,-phase * Mathf.Rad2Deg);
+
+            float pulse =
+                0.18f +
+                Mathf.Max(0f,Mathf.Sin(time * 4.2f + index * 1.3f)) *
+                0.12f;
+            renderer.transform.localScale = Vector3.one * pulse;
+
+            Color color = GoldColor;
+            color.a =
+                0.42f +
+                Mathf.Max(0f,Mathf.Sin(time * 4.2f + index * 1.3f)) *
+                0.48f;
+            renderer.color = color;
+        }
+    }
+
+    private void ApplyVisibility()
+    {
+        for (int index = 0; index < sparkles.Count; index++)
+        {
+            if (sparkles[index] != null)
+                sparkles[index].gameObject.SetActive(isGoldTarget);
+        }
+    }
 }

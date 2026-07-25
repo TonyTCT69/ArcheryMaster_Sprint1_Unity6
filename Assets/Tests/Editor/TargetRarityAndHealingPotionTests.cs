@@ -90,7 +90,7 @@ public sealed class TargetRarityAndHealingPotionTests
     public void FixedSeedStatisticalValidationMatchesOfficialDistribution()
     {
         int[] counts = new int[5];
-        Random random = new Random(240519);
+        System.Random random = new System.Random(240519);
         MethodInfo roll = selectorType.GetMethod("RollTargetRarity");
         for (int index = 0; index < 100000; index++)
         {
@@ -134,12 +134,89 @@ public sealed class TargetRarityAndHealingPotionTests
     }
 
     [Test]
+    public void LifeLossArmsExactlyOneAttemptAndIgnoresNonLossesOrGameOver()
+    {
+        MethodInfo arm = potionType.GetMethod("ArmAttemptAfterLifeLost");
+
+        Assert.AreEqual(1, arm.Invoke(null, new object[] { 0, 3, 2, 3 }));
+        Assert.AreEqual(2, arm.Invoke(null, new object[] { 1, 2, 1, 3 }));
+        Assert.AreEqual(1, arm.Invoke(null, new object[] { 1, 2, 2, 3 }));
+        Assert.AreEqual(1, arm.Invoke(null, new object[] { 1, 1, 0, 3 }));
+        Assert.AreEqual(2, arm.Invoke(null, new object[] { 2, 3, 2, 3 }));
+    }
+
+    [Test]
+    public void ArmedAttemptRollsOnceWithNormalizedZeroToOneChance()
+    {
+        MethodInfo roll = potionType.GetMethod("RollArmedAttempt");
+
+        Assert.IsFalse((bool)roll.Invoke(null, new object[] { false, true, 1f, 0f }));
+        Assert.IsFalse((bool)roll.Invoke(null, new object[] { true, false, 1f, 0f }));
+        Assert.IsTrue((bool)roll.Invoke(null, new object[] { true, true, 0.25f, 0.24f }));
+        Assert.IsFalse((bool)roll.Invoke(null, new object[] { true, true, 0.25f, 0.25f }));
+        Assert.IsTrue((bool)roll.Invoke(null, new object[] { true, true, 25f, 0.99f }));
+        Assert.IsFalse((bool)roll.Invoke(null, new object[] { true, true, -1f, 0f }));
+    }
+
+    [Test]
     public void PotionScaleUsesReferenceScaleAndDoesNotAccumulate()
     {
         MethodInfo scale = potionType.GetMethod("GetGameplayScale");
         Assert.AreEqual(1.4f, (float)potionType.GetField("GameplayScaleMultiplier").GetRawConstantValue());
         Assert.That((float)scale.Invoke(null, new object[] { 0.5f }), Is.EqualTo(0.7f).Within(0.0001f));
         Assert.That((float)scale.Invoke(null, new object[] { 0.5f }), Is.EqualTo(0.7f).Within(0.0001f));
+    }
+
+    [Test]
+    public void GoldSparkleFollowsTargetAndNeverActivatesForNormalFruit()
+    {
+        UnityEngine.GameObject target =
+            new UnityEngine.GameObject("GoldTargetTest");
+        UnityEngine.Texture2D texture =
+            new UnityEngine.Texture2D(2,2);
+        UnityEngine.Sprite sprite = UnityEngine.Sprite.Create(
+            texture,
+            new UnityEngine.Rect(0f,0f,2f,2f),
+            new UnityEngine.Vector2(0.5f,0.5f),
+            2f);
+
+        try
+        {
+            Type fxType = RequireType("GoldTargetSparkleFX");
+            UnityEngine.Component fx =
+                target.AddComponent(fxType);
+            MethodInfo initialize = fxType.GetMethod("Initialize");
+            MethodInfo setGoldTarget = fxType.GetMethod("SetGoldTarget");
+            PropertyInfo isActive =
+                fxType.GetProperty("IsActiveForGoldTarget");
+            PropertyInfo activeCount =
+                fxType.GetProperty("ActiveSparkleCount");
+
+            initialize.Invoke(fx,new object[] { sprite,10 });
+
+            setGoldTarget.Invoke(fx,new object[] { false });
+            Assert.IsFalse((bool)isActive.GetValue(fx));
+            Assert.AreEqual(0,(int)activeCount.GetValue(fx));
+
+            setGoldTarget.Invoke(fx,new object[] { true });
+            Assert.IsTrue((bool)isActive.GetValue(fx));
+            Assert.AreEqual(6,(int)activeCount.GetValue(fx));
+            foreach (UnityEngine.Transform sparkle in target.transform)
+            {
+                Assert.IsTrue(sparkle.gameObject.activeSelf);
+                Assert.AreSame(target.transform,sparkle.parent);
+            }
+
+            setGoldTarget.Invoke(fx,new object[] { false });
+            foreach (UnityEngine.Transform sparkle in target.transform)
+                Assert.IsFalse(sparkle.gameObject.activeSelf);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(sprite);
+            UnityEngine.Object.DestroyImmediate(texture);
+            UnityEngine.Object.DestroyImmediate(target);
+        }
     }
 
     [TestCase(3, 1, 2, false)]
