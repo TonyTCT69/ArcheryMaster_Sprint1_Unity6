@@ -300,7 +300,7 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
 
         float width = aspect >= 2f ? 680f : aspect <= 1.7f ? 580f : 640f;
         float height = aspect >= 2f ? 96f : 100f;
-        float playWidth = width;
+        float playWidth = width * 0.85f;
         float playHeight = playWidth / 4f;
         float spacing = 12f;
         float columnHeight = playHeight + height * 2f + spacing * 2f;
