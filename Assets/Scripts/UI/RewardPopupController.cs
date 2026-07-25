@@ -622,7 +622,7 @@ public sealed class RewardPopupController : MonoBehaviour
             "EquipButton",
             "ÉQUIPER",
             new Vector2(
-                -190f,
+                -210f,
                 -330f
             ),
             new Color(
@@ -639,7 +639,7 @@ public sealed class RewardPopupController : MonoBehaviour
             "ContinueButton",
             "CONTINUER",
             new Vector2(
-                190f,
+                210f,
                 -330f
             ),
             new Color(
@@ -870,7 +870,7 @@ public sealed class RewardPopupController : MonoBehaviour
 
         canvasPanelRect.sizeDelta =
             new Vector2(
-                900f,
+                980f,
                 Mathf.Min(
                     860f,
                     maxHeight
@@ -974,7 +974,7 @@ public sealed class RewardPopupController : MonoBehaviour
 
         rect.sizeDelta =
             new Vector2(
-                330f,
+                380f,
                 96f
             );
 
@@ -995,7 +995,12 @@ public sealed class RewardPopupController : MonoBehaviour
                 Color.white
             );
 
-        CanvasStretch(text.rectTransform);
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Truncate;
+        text.resizeTextForBestFit = true;
+        text.resizeTextMinSize = 21;
+        text.resizeTextMaxSize = 25;
+        CanvasStretchInset(text.rectTransform, 18f);
 
         MainMenuButtonVisualStyle.Apply(button, image, text);
 
@@ -1032,6 +1037,16 @@ public sealed class RewardPopupController : MonoBehaviour
         rect.anchorMax = Vector2.one;
         rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
+    }
+
+    private static void CanvasStretchInset(
+        RectTransform rect,
+        float horizontalInset)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = new Vector2(horizontalInset, 0f);
+        rect.offsetMax = new Vector2(-horizontalInset, 0f);
     }
 
     private static void EnsureCanvasEventSystem()

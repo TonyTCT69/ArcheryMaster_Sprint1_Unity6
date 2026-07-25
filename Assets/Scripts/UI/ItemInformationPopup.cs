@@ -204,7 +204,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
         GameObject panelObject = CreateImage("Window", root.transform, FruitGardenUITheme.GetPanelSprite(), new Color(0.20f, 0.09f, 0.025f, 0.99f));
         RectTransform panel = panelObject.GetComponent<RectTransform>();
         panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(0.5f, 0.5f);
-        panel.sizeDelta = new Vector2(920f, 720f);
+        panel.sizeDelta = new Vector2(1120f, 720f);
         Outline outline = panelObject.AddComponent<Outline>();
         outline.effectColor = FruitGardenUITheme.RipeGold;
         outline.effectDistance = new Vector2(5f, -5f);
@@ -247,16 +247,22 @@ public sealed class ItemInformationPopup : MonoBehaviour
         footer.transform.SetParent(panelObject.transform, false);
         SetRect(footer.AddComponent<RectTransform>(), 0.07f, 0.055f, 0.93f, 0.195f);
         equipButton = CreateButton("PrimaryButton", footer.transform, out equipLabel, Equip);
-        SetRect(equipButton.GetComponent<RectTransform>(), 0.02f, 0f, 0.48f, 1f);
+        SetRect(equipButton.GetComponent<RectTransform>(), 0.02f, 0f, 0.64f, 1f);
         closeButton = CreateButton("SecondaryButton", footer.transform, out Text closeLabel, Hide);
         closeLabel.text = "FERMER";
-        SetRect(closeButton.GetComponent<RectTransform>(), 0.52f, 0f, 0.98f, 1f);
+        SetRect(closeButton.GetComponent<RectTransform>(), 0.67f, 0f, 0.98f, 1f);
         previousButton = CreateButton("PreviousSkin", content.transform, out Text previousLabel, () => ChangeSkin(-1));
-        previousLabel.text = "< PRECEDENT";
-        SetRect(previousButton.GetComponent<RectTransform>(), 0.01f, 0.01f, 0.205f, 0.14f);
+        previousLabel.text = "PRÉCÉDENT";
+        previousLabel.resizeTextForBestFit = false;
+        previousLabel.fontSize = 20;
+        SetRect(previousButton.GetComponent<RectTransform>(), 0.01f, 0.01f, 0.215f, 0.14f);
+        StretchInset(previousLabel.rectTransform, 0f);
         nextButton = CreateButton("NextSkin", content.transform, out Text nextLabel, () => ChangeSkin(1));
-        nextLabel.text = "SUIVANT >";
-        SetRect(nextButton.GetComponent<RectTransform>(), 0.235f, 0.01f, 0.43f, 0.14f);
+        nextLabel.text = "SUIVANT";
+        nextLabel.resizeTextForBestFit = false;
+        nextLabel.fontSize = 20;
+        SetRect(nextButton.GetComponent<RectTransform>(), 0.225f, 0.01f, 0.43f, 0.14f);
+        StretchInset(nextLabel.rectTransform, 0f);
         previousButton.gameObject.SetActive(false);
         nextButton.gameObject.SetActive(false);
         root.SetActive(false);
@@ -268,6 +274,13 @@ public sealed class ItemInformationPopup : MonoBehaviour
         Button button = go.AddComponent<Button>();
         button.onClick.AddListener(action);
         label = CreateText("Label", go.transform, 25, FruitGardenUITheme.Cream);
+        label.horizontalOverflow = HorizontalWrapMode.Overflow;
+        label.verticalOverflow = VerticalWrapMode.Truncate;
+        label.supportRichText = false;
+        label.resizeTextForBestFit = true;
+        label.resizeTextMinSize = 20;
+        label.resizeTextMaxSize = 25;
+        StretchHorizontalInset(label.rectTransform, 18f);
         MainMenuButtonVisualStyle.Apply(button, go.GetComponent<Image>(), label);
         return button;
     }
@@ -317,6 +330,14 @@ public sealed class ItemInformationPopup : MonoBehaviour
         rect.anchorMax = Vector2.one;
         rect.offsetMin = new Vector2(inset, inset);
         rect.offsetMax = new Vector2(-inset, -inset);
+    }
+
+    private static void StretchHorizontalInset(RectTransform rect, float inset)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = new Vector2(inset, 0f);
+        rect.offsetMax = new Vector2(-inset, 0f);
     }
 
     private static void Select(Button button)

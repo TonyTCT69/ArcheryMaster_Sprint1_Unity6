@@ -365,7 +365,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         lockedPopup = CreateImage("LockedPopup", transform, FruitGardenUITheme.GetPanelSprite(), new Color(0.20f, 0.09f, 0.025f, 0.98f));
         RectTransform rect = lockedPopup.GetComponent<RectTransform>();
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.sizeDelta = new Vector2(700f, 380f);
+        rect.sizeDelta = new Vector2(760f, 380f);
         Outline outline = lockedPopup.AddComponent<Outline>();
         outline.effectColor = FruitGardenUITheme.RipeGold;
         outline.effectDistance = new Vector2(5f, -5f);
@@ -379,10 +379,11 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         lockedCondition.verticalOverflow = VerticalWrapMode.Truncate;
         SetRect(lockedCondition.rectTransform, 0.09f, 0.34f, 0.91f, 0.68f);
         GameObject close = CreateImage("ClosePopup", lockedPopup.transform, FruitGardenUITheme.GetButtonSprite(), Color.white);
-        SetRect(close.GetComponent<RectTransform>(), 0.29f, 0.08f, 0.71f, 0.27f);
+        SetRect(close.GetComponent<RectTransform>(), 0.27f, 0.08f, 0.73f, 0.27f);
         Text closeLabel = CreateText("Label", close.transform, "FERMER", 22, FruitGardenUITheme.Cream);
         closeLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
         closeLabel.verticalOverflow = VerticalWrapMode.Truncate;
+        closeLabel.resizeTextMinSize = 20;
         popupClose = close.AddComponent<Button>();
         popupClose.onClick.AddListener(() => { lockedPopup.SetActive(false); FocusFirstCard(); PlayClick(); });
         lockedPopup.SetActive(false);
