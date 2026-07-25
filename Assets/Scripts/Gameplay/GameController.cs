@@ -2557,10 +2557,17 @@ public sealed class GameController : MonoBehaviour
             "Arrow_Loaded",
             arrowSprite,
             arrowSpawn,
-            Vector3.zero,
+            GetLoadedBoltRestLocalPosition(),
             Vector3.one * ArrowVisualScale,
             10
         );
+
+        loadedArrow.transform.localRotation =
+            Quaternion.Euler(
+                0f,
+                0f,
+                gameplayLayout.GetLoadedBoltLocalRotation(activeCharacterId)
+            );
 
         loadedArrowBody = loadedArrow.AddComponent<Rigidbody2D>();
         loadedArrowBody.bodyType = RigidbodyType2D.Kinematic;
@@ -2707,11 +2714,13 @@ public sealed class GameController : MonoBehaviour
         if (loadedArrow == null)
             return;
 
+        Vector3 restLocalPosition = GetLoadedBoltRestLocalPosition();
+
         loadedArrow.transform.localPosition =
             new Vector3(
-                -LoadedBoltMaxPullback * charge01,
-                0f,
-                0f
+                restLocalPosition.x - LoadedBoltMaxPullback * charge01,
+                restLocalPosition.y,
+                restLocalPosition.z
             );
     }
 
@@ -2720,7 +2729,17 @@ public sealed class GameController : MonoBehaviour
         if (loadedArrow == null)
             return;
 
-        loadedArrow.transform.localPosition = Vector3.zero;
+        loadedArrow.transform.localPosition = GetLoadedBoltRestLocalPosition();
+    }
+
+    // Position de repos du carreau dans le rail, exprimée dans le repère local
+    // du point d'ancrage de l'arbalète. Seule Evora reçoit un décalage.
+    private Vector3 GetLoadedBoltRestLocalPosition()
+    {
+        Vector2 localOffset =
+            gameplayLayout.GetLoadedBoltLocalPosition(activeCharacterId);
+
+        return new Vector3(localOffset.x, localOffset.y, 0f);
     }
 
     private void ReleaseTouchShot()

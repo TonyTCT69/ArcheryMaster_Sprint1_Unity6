@@ -89,6 +89,32 @@ public sealed class GameplayLayoutSettingsTests
     }
 
     [Test]
+    public void OnlyEvoraReceivesALoadedBoltLocalOffset()
+    {
+        MethodInfo positionMethod = settingsType.GetMethod("GetLoadedBoltLocalPosition");
+        MethodInfo rotationMethod = settingsType.GetMethod("GetLoadedBoltLocalRotation");
+        Assert.IsNotNull(positionMethod);
+        Assert.IsNotNull(rotationMethod);
+
+        Vector2 evoraPosition =
+            (Vector2)positionMethod.Invoke(settings, new object[] { 1 });
+        Assert.AreNotEqual(Vector2.zero, evoraPosition);
+
+        for (int characterId = 0; characterId <= 5; characterId++)
+        {
+            if (characterId == 1)
+                continue;
+
+            Assert.That(
+                (Vector2)positionMethod.Invoke(settings, new object[] { characterId }),
+                Is.EqualTo(Vector2.zero));
+            Assert.That(
+                (float)rotationMethod.Invoke(settings, new object[] { characterId }),
+                Is.EqualTo(0f).Within(Tolerance));
+        }
+    }
+
+    [Test]
     public void AllPlayableCharacterReferenceScalesReceiveSameGlobalMultiplier()
     {
         float[] characterReferenceScales = { 1.62f, 1.62f, 1.62f, 1.62f, 1.62f, 1.62f };
