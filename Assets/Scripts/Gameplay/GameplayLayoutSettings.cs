@@ -7,6 +7,9 @@ public sealed class GameplayLayoutSettings
     public const float RequiredCharacterScaleMultiplier = 1.5f;
     public const float RequiredCrossbowScaleMultiplier = 1.3f;
 
+    // Identifiant du personnage Evora dans la Collection.
+    public const int EvoraCharacterId = 1;
+
     [SerializeField]
     private float shooterScaleMultiplier = RequiredCharacterScaleMultiplier;
 
@@ -35,6 +38,14 @@ public sealed class GameplayLayoutSettings
 
     [SerializeField]
     private Vector2 firePointOffset = new Vector2(0.62f, 0.08f);
+
+    // Décalage local du carreau tenu avant le tir, appliqué uniquement à
+    // Evora afin que le carreau repose dans le rail central de son arbalète.
+    [SerializeField]
+    private Vector2 evoraLoadedBoltLocalPosition = new Vector2(0.06f, -0.045f);
+
+    [SerializeField]
+    private float evoraLoadedBoltLocalRotation;
 
     [SerializeField]
     private Vector2 shooterFootViewport = new Vector2(0.338088f, 0.184151f);
@@ -68,6 +79,8 @@ public sealed class GameplayLayoutSettings
     public float VictimScreenMargin => victimScreenMargin;
     public float TargetVerticalGap => targetVerticalGap;
     public Vector2 FirePointOffset => firePointOffset;
+    public Vector2 EvoraLoadedBoltLocalPosition => evoraLoadedBoltLocalPosition;
+    public float EvoraLoadedBoltLocalRotation => evoraLoadedBoltLocalRotation;
     public Vector2 ShooterFootViewport => shooterFootViewport;
     public Vector2 TargetContactViewport => targetContactViewport;
     public Vector2 WeaponSpawnViewport => weaponSpawnViewport;
@@ -89,6 +102,20 @@ public sealed class GameplayLayoutSettings
         float desiredAnchorX)
     {
         return rootX + desiredAnchorX - currentAnchorX;
+    }
+
+    public Vector2 GetLoadedBoltLocalPosition(int characterId)
+    {
+        return characterId == EvoraCharacterId
+            ? evoraLoadedBoltLocalPosition
+            : Vector2.zero;
+    }
+
+    public float GetLoadedBoltLocalRotation(int characterId)
+    {
+        return characterId == EvoraCharacterId
+            ? evoraLoadedBoltLocalRotation
+            : 0f;
     }
 
     public Vector2 GetWeaponOffset(int characterId)
