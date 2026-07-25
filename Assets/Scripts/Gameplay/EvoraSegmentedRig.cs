@@ -14,7 +14,9 @@ public sealed class EvoraSegmentedRig : MonoBehaviour
         ReloadStart, ReloadAction, ReloadInsert, ReloadComplete, ReturnToIdle
     }
 
-    private const float PixelsPerUnit = 100f;
+    // Must match CharacterEvolutionSystem.LoadFrame(..., 360f).  The first
+    // segmented version used 100 PPU, making Evora 3.6x larger than Rowan.
+    private const float PixelsPerUnit = 360f;
     private const string ResourceRoot =
         "Textures/Characters/Roster/Gameplay/EvoraSegmented/evora_";
 
@@ -30,6 +32,8 @@ public sealed class EvoraSegmentedRig : MonoBehaviour
     private Transform frontElbow;
     private Transform backHand;
     private Transform frontHand;
+    private Vector3 backHandRestPosition;
+    private Vector3 frontHandRestPosition;
     private Transform hair;
     private Transform weaponRig;
     private Transform bowPivot;
@@ -98,14 +102,11 @@ public sealed class EvoraSegmentedRig : MonoBehaviour
         hair.localRotation = Quaternion.Euler(
             0f, 0f, -recoil * 1.8f - reloadArc * 0.7f);
 
-        SolveArm(
-            backShoulder, backElbow, backHand,
-            FindGripLocal("RearGripPoint", new Vector2(-0.15f, 0.02f)),
-            0.61f, 0.55f, -1f, -22f);
-        SolveArm(
-            frontShoulder, frontElbow, frontHand,
-            FindGripLocal("FrontGripPoint", new Vector2(0.22f, 0.02f)),
-            0.72f, 0.62f, 1f, -12f);
+        // The source pose already has both hands wrapped around the weapon.
+        // Keeping these anatomical pivots at their authored offsets prevents
+        // mobile aim extremes from pulling a limb away from the silhouette.
+        ResetArm(backShoulder, backElbow, backHand, backHandRestPosition);
+        ResetArm(frontShoulder, frontElbow, frontHand, frontHandRestPosition);
     }
 
     private Vector2 FindGripLocal(string name, Vector2 fallbackOnWeapon)
@@ -184,6 +185,8 @@ public sealed class EvoraSegmentedRig : MonoBehaviour
             "FrontForearmPivot", frontShoulder, 345f, 211f, 300f, 181f);
         AddPart("FrontForearm", frontElbow, 8, 345f, 211f);
         frontHand = AddPart("FrontHand", frontElbow, 10, 345f, 211f);
+        backHandRestPosition = backHand.localPosition;
+        frontHandRestPosition = frontHand.localPosition;
     }
 
     private Transform AddPart(
@@ -240,5 +243,17 @@ public sealed class EvoraSegmentedRig : MonoBehaviour
             (x - 256f) / PixelsPerUnit,
             (256f - topY) / PixelsPerUnit,
             0f);
+    }
+
+    private static void ResetArm(
+        Transform shoulder,
+        Transform elbow,
+        Transform hand,
+        Vector3 handRestPosition)
+    {
+        shoulder.localRotation = Quaternion.identity;
+        elbow.localRotation = Quaternion.identity;
+        hand.localPosition = handRestPosition;
+        hand.localRotation = Quaternion.identity;
     }
 }
