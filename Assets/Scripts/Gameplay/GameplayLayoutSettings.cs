@@ -121,8 +121,8 @@ public sealed class GameplayLayoutSettings
         recoverDuration = 0.22f,
         reloadDuration = 0.38f,
         returnToIdleDuration = 0.18f,
-        weaponSortingOrder = 6,
-        boltSortingOrder = 7
+        weaponSortingOrder = 9,
+        boltSortingOrder = 9
     };
 
     public float ShooterScaleMultiplier => shooterScaleMultiplier;
