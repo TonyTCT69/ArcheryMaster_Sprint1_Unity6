@@ -2040,10 +2040,12 @@ public sealed class GameController : MonoBehaviour
                     0f);
                 bowPivot.localPosition = bowRestLocalPosition;
 
+                Vector2 weaponSpawnViewport =
+                    gameplayLayout.GetWeaponSpawnViewport(activeCharacterId);
                 Vector3 desiredWeaponSpawn = cam.ViewportToWorldPoint(
                     new Vector3(
-                        gameplayLayout.WeaponSpawnViewport.x,
-                        gameplayLayout.WeaponSpawnViewport.y,
+                        weaponSpawnViewport.x,
+                        weaponSpawnViewport.y,
                         0f));
                 Vector3 weaponDelta = desiredWeaponSpawn - arrowSpawn.position;
                 weaponDelta.z = 0f;
@@ -2828,8 +2830,6 @@ public sealed class GameController : MonoBehaviour
         loadedArrow.AddComponent<ArrowController>().Configure(this);
         if (activeCharacterId == 1 && activeWeaponVisualProfile != null)
         {
-            loadedArrow.GetComponent<SpriteRenderer>().enabled = false;
-            canShoot = false;
             SetEvoraWeaponAnimationState(EvoraWeaponAnimationState.Reload);
         }
     }
@@ -3308,14 +3308,6 @@ public sealed class GameController : MonoBehaviour
                 bodyRotation = reloadArc * 0.7f;
                 if (reloadT >= 1f)
                 {
-                    if (loadedArrow != null)
-                    {
-                        SpriteRenderer boltRenderer =
-                            loadedArrow.GetComponent<SpriteRenderer>();
-                        if (boltRenderer != null)
-                            boltRenderer.enabled = true;
-                    }
-                    canShoot = state == GameFlowState.Playing;
                     SetEvoraWeaponAnimationState(
                         EvoraWeaponAnimationState.ReturnToIdle);
                 }

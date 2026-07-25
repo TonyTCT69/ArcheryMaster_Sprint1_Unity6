@@ -76,6 +76,9 @@ public sealed class GameplayLayoutSettings
     private Vector2 weaponSpawnViewport = new Vector2(0.357729f, 0.413001f);
 
     [SerializeField]
+    private Vector2 evoraWeaponSpawnViewport = new Vector2(0.386f, 0.354f);
+
+    [SerializeField]
     private Vector2 victimFootViewport = new Vector2(0.744500f, 0.148028f);
 
     [SerializeField]
@@ -167,6 +170,13 @@ public sealed class GameplayLayoutSettings
     public Vector3 GetVictimScale(Vector3 referenceScale)
     {
         return referenceScale * victimScaleMultiplier;
+    }
+
+    public Vector2 GetWeaponSpawnViewport(int characterId)
+    {
+        return characterId == 1
+            ? evoraWeaponSpawnViewport
+            : weaponSpawnViewport;
     }
 
     public CharacterWeaponVisualProfile GetWeaponVisualProfile(int characterId)
