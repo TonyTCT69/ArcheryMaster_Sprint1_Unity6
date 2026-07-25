@@ -98,10 +98,10 @@ public sealed class GameplayLayoutSettings
     [SerializeField]
     private CharacterWeaponVisualProfile evoraWeaponVisual = new CharacterWeaponVisualProfile
     {
-        idleWeaponOffset = new Vector2(-0.035f, -0.015f),
-        idleWeaponRotation = -1.5f,
-        aimingWeaponOffset = new Vector2(0.015f, 0.015f),
-        aimingWeaponRotation = 0f,
+        idleWeaponOffset = new Vector2(-0.035f, -0.20f),
+        idleWeaponRotation = -8.5f,
+        aimingWeaponOffset = new Vector2(0.015f, -0.085f),
+        aimingWeaponRotation = -7.5f,
         // The bolt sprites are 704 px wide at 720 PPU and render at 1.35x.
         // -0.66 places their visible tip on muzzleOffset for every skin.
         loadedBoltOffset = new Vector2(-0.66f, 0f),
@@ -113,8 +113,8 @@ public sealed class GameplayLayoutSettings
         recoilBodyOffset = new Vector2(-0.035f, -0.008f),
         recoilWeaponRotation = -2.2f,
         recoilBodyRotation = 1.2f,
-        reloadWeaponOffset = new Vector2(-0.08f, -0.11f),
-        reloadWeaponRotation = -6f,
+        reloadWeaponOffset = new Vector2(-0.08f, -0.18f),
+        reloadWeaponRotation = -10f,
         aimDuration = 0.14f,
         fireAnticipationDuration = 0.055f,
         recoilDuration = 0.09f,
