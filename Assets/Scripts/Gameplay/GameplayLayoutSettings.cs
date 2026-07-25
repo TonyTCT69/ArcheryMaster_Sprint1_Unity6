@@ -4,6 +4,34 @@ using UnityEngine;
 [Serializable]
 public sealed class GameplayLayoutSettings
 {
+    [Serializable]
+    public sealed class CharacterWeaponVisualProfile
+    {
+        public Vector2 idleWeaponOffset;
+        public float idleWeaponRotation;
+        public Vector2 aimingWeaponOffset;
+        public float aimingWeaponRotation;
+        public Vector2 loadedBoltOffset;
+        public float loadedBoltRotation;
+        public Vector2 muzzleOffset;
+        public Vector2 aimBodyOffset;
+        public float aimBodyRotation;
+        public Vector2 recoilWeaponOffset;
+        public Vector2 recoilBodyOffset;
+        public float recoilWeaponRotation;
+        public float recoilBodyRotation;
+        public Vector2 reloadWeaponOffset;
+        public float reloadWeaponRotation;
+        public float aimDuration;
+        public float fireAnticipationDuration;
+        public float recoilDuration;
+        public float recoverDuration;
+        public float reloadDuration;
+        public float returnToIdleDuration;
+        public int weaponSortingOrder;
+        public int boltSortingOrder;
+    }
+
     public const float RequiredCharacterScaleMultiplier = 1.5f;
     public const float RequiredCrossbowScaleMultiplier = 1.3f;
     public const float CharacterVisualReduction = 0.8f;
@@ -64,6 +92,36 @@ public sealed class GameplayLayoutSettings
         new Vector2(0.3111f, -0.5222f)  // Anthor
     };
 
+    [SerializeField]
+    private CharacterWeaponVisualProfile evoraWeaponVisual = new CharacterWeaponVisualProfile
+    {
+        idleWeaponOffset = new Vector2(-0.035f, -0.015f),
+        idleWeaponRotation = -1.5f,
+        aimingWeaponOffset = new Vector2(0.015f, 0.015f),
+        aimingWeaponRotation = 0f,
+        // The bolt sprites are 704 px wide at 720 PPU and render at 1.35x.
+        // -0.66 places their visible tip on muzzleOffset for every skin.
+        loadedBoltOffset = new Vector2(-0.66f, 0f),
+        loadedBoltRotation = 0f,
+        muzzleOffset = new Vector2(0.69f, 0.045f),
+        aimBodyOffset = new Vector2(0.025f, -0.01f),
+        aimBodyRotation = -0.8f,
+        recoilWeaponOffset = new Vector2(-0.075f, -0.012f),
+        recoilBodyOffset = new Vector2(-0.035f, -0.008f),
+        recoilWeaponRotation = -2.2f,
+        recoilBodyRotation = 1.2f,
+        reloadWeaponOffset = new Vector2(-0.08f, -0.11f),
+        reloadWeaponRotation = -6f,
+        aimDuration = 0.14f,
+        fireAnticipationDuration = 0.055f,
+        recoilDuration = 0.09f,
+        recoverDuration = 0.22f,
+        reloadDuration = 0.38f,
+        returnToIdleDuration = 0.18f,
+        weaponSortingOrder = 6,
+        boltSortingOrder = 7
+    };
+
     public float ShooterScaleMultiplier => shooterScaleMultiplier;
     public float VictimScaleMultiplier => victimScaleMultiplier;
     public float ShooterScreenMargin => shooterScreenMargin;
@@ -109,6 +167,11 @@ public sealed class GameplayLayoutSettings
     public Vector3 GetVictimScale(Vector3 referenceScale)
     {
         return referenceScale * victimScaleMultiplier;
+    }
+
+    public CharacterWeaponVisualProfile GetWeaponVisualProfile(int characterId)
+    {
+        return characterId == 1 ? evoraWeaponVisual : null;
     }
 
     public Vector3 GetCrossbowScale(Vector3 referenceScale)

@@ -454,6 +454,22 @@ public sealed class GameController : MonoBehaviour
     // V6.0.3 : détente visible de l'arc, ressort amorti et flash au départ.
     // Le système reste entièrement piloté par script : aucun prefab requis.
     private Vector3 bowRestLocalPosition;
+    private Transform weaponRig;
+    private GameplayLayoutSettings.CharacterWeaponVisualProfile
+        activeWeaponVisualProfile;
+    private enum EvoraWeaponAnimationState
+    {
+        Idle,
+        BeginAim,
+        AimLoop,
+        Fire,
+        Recover,
+        Reload,
+        ReturnToIdle
+    }
+    private EvoraWeaponAnimationState evoraWeaponAnimationState;
+    private float evoraWeaponAnimationStartedAt;
+    private bool evoraReleaseEventPending;
     private Vector3 crossbowReferenceLocalPosition;
     private Quaternion crossbowReferenceLocalRotation;
     private Vector3 crossbowReferenceLocalScale;
@@ -714,6 +730,9 @@ public sealed class GameController : MonoBehaviour
         charging = false;
         charge01 = 0f;
         pointerWasDown = false;
+        if (loadedArrow != null)
+            SetEvoraWeaponAnimationState(
+                EvoraWeaponAnimationState.ReturnToIdle);
 
         shotDragStart =
             Vector2.zero;
@@ -1746,8 +1765,10 @@ public sealed class GameController : MonoBehaviour
         archerVisualRestScale =
             archer.transform.localScale;
 
-        bowPivot = new GameObject("BowPivot").transform;
+        bowPivot = new GameObject("AimPivot").transform;
         bowPivot.SetParent(player);
+        activeWeaponVisualProfile =
+            gameplayLayout.GetWeaponVisualProfile(activeCharacterId);
         bowReferenceLocalScale = bowPivot.localScale;
         bowPivot.localScale =
             gameplayLayout.GetCrossbowScale(bowReferenceLocalScale);
@@ -1759,20 +1780,40 @@ public sealed class GameController : MonoBehaviour
             new Vector3(weaponOffset.x, weaponOffset.y, 0f);
         bowPivot.localPosition = bowRestLocalPosition;
 
-        bowRenderer = CreateSprite("Bow", bowSprite, bowPivot, Vector3.zero, Vector3.one, 8).GetComponent<SpriteRenderer>();
+        weaponRig = new GameObject("WeaponRig").transform;
+        weaponRig.SetParent(bowPivot, false);
+        if (activeWeaponVisualProfile != null)
+        {
+            weaponRig.localPosition =
+                activeWeaponVisualProfile.idleWeaponOffset;
+            weaponRig.localRotation = Quaternion.Euler(
+                0f, 0f, activeWeaponVisualProfile.idleWeaponRotation);
+            weaponRig.localScale = Vector3.one;
+        }
+        bowRenderer = CreateSprite(
+            "EquippedWeapon",
+            bowSprite,
+            weaponRig,
+            Vector3.zero,
+            Vector3.one,
+            activeWeaponVisualProfile != null
+                ? activeWeaponVisualProfile.weaponSortingOrder
+                : 8).GetComponent<SpriteRenderer>();
         if (save.selectedWeaponSkinId == "gold_crossbow")
         {
             Sprite goldCrossbow = LoadSprite("AchievementRewards/CrossbowSkin_Gold",328f);
             if (goldCrossbow != null) bowRenderer.sprite = goldCrossbow;
         }
 
-        arrowSpawn = new GameObject("ArrowSpawn").transform;
-        arrowSpawn.SetParent(bowPivot);
+        arrowSpawn = new GameObject("BoltSpawnPoint").transform;
+        arrowSpawn.SetParent(weaponRig);
         // Correctif 21 : le carreau est davantage engagé dans le rail
         // de l'arbalète au lieu de flotter trop loin devant.
         // Correctif 23 : le carreau est encore légèrement déplacé vers
         // la gauche afin d'être mieux engagé dans le rail de l'arbalète.
-        Vector2 firePointOffset = gameplayLayout.FirePointOffset;
+        Vector2 firePointOffset = activeWeaponVisualProfile != null
+            ? activeWeaponVisualProfile.muzzleOffset
+            : gameplayLayout.FirePointOffset;
         arrowSpawn.localPosition =
             new Vector3(firePointOffset.x, firePointOffset.y, 0f);
 
@@ -2167,6 +2208,8 @@ public sealed class GameController : MonoBehaviour
                     0f,
                     -windVisual * 0.45f
                 );
+
+            ApplyEvoraWeaponAnimation();
         }
 
         if (fruit != null && fruit.gameObject.activeSelf)
@@ -2715,13 +2758,23 @@ public sealed class GameController : MonoBehaviour
             Destroy(loadedArrow);
 
         loadedArrow = CreateSprite(
-            "Arrow_Loaded",
+            "LoadedBolt",
             arrowSprite,
             arrowSpawn,
-            Vector3.zero,
+            activeWeaponVisualProfile != null
+                ? (Vector3)activeWeaponVisualProfile.loadedBoltOffset
+                : Vector3.zero,
             Vector3.one * ArrowVisualScale,
-            10
+            activeWeaponVisualProfile != null
+                ? activeWeaponVisualProfile.boltSortingOrder
+                : 10
         );
+        loadedArrow.transform.localRotation = Quaternion.Euler(
+            0f,
+            0f,
+            activeWeaponVisualProfile != null
+                ? activeWeaponVisualProfile.loadedBoltRotation
+                : 0f);
         if (save.selectedProjectileSkinId == "gold_bolt")
         {
             Sprite goldBolt = LoadSprite("AchievementRewards/BoltSkin_Gold",720f);
@@ -2773,6 +2826,12 @@ public sealed class GameController : MonoBehaviour
         trail.emitting = false;
 
         loadedArrow.AddComponent<ArrowController>().Configure(this);
+        if (activeCharacterId == 1 && activeWeaponVisualProfile != null)
+        {
+            loadedArrow.GetComponent<SpriteRenderer>().enabled = false;
+            canShoot = false;
+            SetEvoraWeaponAnimationState(EvoraWeaponAnimationState.Reload);
+        }
     }
 
     private bool IsShotStartAllowed(Vector2 screenPosition)
@@ -2823,6 +2882,7 @@ public sealed class GameController : MonoBehaviour
         SetTrajectoryVisible(false);
 
         AudioManager.Instance.PlayBowDraw();
+        SetEvoraWeaponAnimationState(EvoraWeaponAnimationState.BeginAim);
     }
 
     private void UpdateTouchShot()
@@ -2862,6 +2922,10 @@ public sealed class GameController : MonoBehaviour
             charge01 >=
             MinimumReleasePower
         );
+        if (activeWeaponVisualProfile != null &&
+            Time.unscaledTime - evoraWeaponAnimationStartedAt >=
+            activeWeaponVisualProfile.aimDuration)
+            SetEvoraWeaponAnimationState(EvoraWeaponAnimationState.AimLoop);
     }
 
     private void UpdateLoadedBoltPullback()
@@ -2871,8 +2935,13 @@ public sealed class GameController : MonoBehaviour
 
         loadedArrow.transform.localPosition =
             new Vector3(
-                -LoadedBoltMaxPullback * charge01,
-                0f,
+                (activeWeaponVisualProfile != null
+                    ? activeWeaponVisualProfile.loadedBoltOffset.x
+                    : 0f) -
+                LoadedBoltMaxPullback * charge01,
+                activeWeaponVisualProfile != null
+                    ? activeWeaponVisualProfile.loadedBoltOffset.y
+                    : 0f,
                 0f
             );
     }
@@ -2882,7 +2951,10 @@ public sealed class GameController : MonoBehaviour
         if (loadedArrow == null)
             return;
 
-        loadedArrow.transform.localPosition = Vector3.zero;
+        loadedArrow.transform.localPosition =
+            activeWeaponVisualProfile != null
+                ? (Vector3)activeWeaponVisualProfile.loadedBoltOffset
+                : Vector3.zero;
     }
 
     private void ReleaseTouchShot()
@@ -3029,11 +3101,57 @@ public sealed class GameController : MonoBehaviour
             charge01
         );
 
-        loadedArrow.transform.SetParent(arrowContainer,true);
-        loadedArrowBody.bodyType = RigidbodyType2D.Dynamic;
-        loadedArrowBody.linearVelocity = bowPivot.right * power;
+        SetEvoraWeaponAnimationState(EvoraWeaponAnimationState.Fire);
+        if (activeCharacterId == 1 && activeWeaponVisualProfile != null)
+        {
+            evoraReleaseEventPending = true;
+            StartCoroutine(ReleaseLoadedBoltAtAnimationEvent(
+                loadedArrow,
+                loadedArrowBody,
+                arrowController,
+                power));
+            return;
+        }
 
-        TrailRenderer trail = loadedArrow.GetComponent<TrailRenderer>();
+        AnimationEvent_ReleaseLoadedBolt(
+            loadedArrow, loadedArrowBody, arrowController, power);
+    }
+
+    private IEnumerator ReleaseLoadedBoltAtAnimationEvent(
+        GameObject bolt,
+        Rigidbody2D boltBody,
+        ArrowController arrowController,
+        float power)
+    {
+        yield return new WaitForSecondsRealtime(
+            activeWeaponVisualProfile.fireAnticipationDuration);
+
+        if (!evoraReleaseEventPending ||
+            bolt == null ||
+            boltBody == null ||
+            arrowController == null)
+        {
+            yield break;
+        }
+
+        AnimationEvent_ReleaseLoadedBolt(
+            bolt, boltBody, arrowController, power);
+    }
+
+    // Equivalent procédural d'un Animation Event : l'arme reste dynamique,
+    // mais le départ visuel et le départ physique ont une source unique.
+    private void AnimationEvent_ReleaseLoadedBolt(
+        GameObject bolt,
+        Rigidbody2D boltBody,
+        ArrowController arrowController,
+        float power)
+    {
+        evoraReleaseEventPending = false;
+        bolt.transform.SetParent(arrowContainer, true);
+        boltBody.bodyType = RigidbodyType2D.Dynamic;
+        boltBody.linearVelocity = bowPivot.right * power;
+
+        TrailRenderer trail = bolt.GetComponent<TrailRenderer>();
         if (trail != null)
             trail.emitting = true;
 
@@ -3050,9 +3168,185 @@ public sealed class GameController : MonoBehaviour
 
         AudioManager.Instance.PlayShoot();
 
-        loadedArrow = null;
-        loadedArrowBody = null;
+        if (loadedArrow == bolt)
+        {
+            loadedArrow = null;
+            loadedArrowBody = null;
+        }
         charge01 = 0f;
+    }
+
+    private void SetEvoraWeaponAnimationState(
+        EvoraWeaponAnimationState animationState)
+    {
+        if (activeCharacterId != 1)
+            return;
+
+        if (evoraWeaponAnimationState == animationState)
+            return;
+
+        evoraWeaponAnimationState = animationState;
+        evoraWeaponAnimationStartedAt = Time.unscaledTime;
+    }
+
+    private void ApplyEvoraWeaponAnimation()
+    {
+        if (activeCharacterId != 1 ||
+            activeWeaponVisualProfile == null ||
+            weaponRig == null ||
+            archerRenderer == null)
+        {
+            return;
+        }
+
+        float elapsed = Time.unscaledTime - evoraWeaponAnimationStartedAt;
+        Vector2 weaponPosition = activeWeaponVisualProfile.idleWeaponOffset;
+        float weaponRotation = activeWeaponVisualProfile.idleWeaponRotation;
+        Vector2 bodyPosition = Vector2.zero;
+        float bodyRotation = 0f;
+
+        switch (evoraWeaponAnimationState)
+        {
+            case EvoraWeaponAnimationState.Idle:
+                float idleBreath = Mathf.Sin(
+                    Time.unscaledTime * 1.85f + livingAnimationPhase);
+                bodyPosition.y = idleBreath * 0.012f;
+                bodyRotation = idleBreath * 0.12f;
+                weaponPosition.y += idleBreath * 0.006f;
+                break;
+            case EvoraWeaponAnimationState.BeginAim:
+                float aimT = Smooth01(
+                    elapsed / activeWeaponVisualProfile.aimDuration);
+                weaponPosition = Vector2.Lerp(
+                    activeWeaponVisualProfile.idleWeaponOffset,
+                    activeWeaponVisualProfile.aimingWeaponOffset,
+                    aimT);
+                weaponRotation = Mathf.Lerp(
+                    activeWeaponVisualProfile.idleWeaponRotation,
+                    activeWeaponVisualProfile.aimingWeaponRotation,
+                    aimT);
+                bodyPosition = Vector2.Lerp(
+                    Vector2.zero,
+                    activeWeaponVisualProfile.aimBodyOffset,
+                    aimT);
+                bodyRotation = Mathf.Lerp(
+                    0f, activeWeaponVisualProfile.aimBodyRotation, aimT);
+                break;
+            case EvoraWeaponAnimationState.AimLoop:
+                weaponPosition =
+                    activeWeaponVisualProfile.aimingWeaponOffset;
+                weaponRotation =
+                    activeWeaponVisualProfile.aimingWeaponRotation;
+                bodyPosition = activeWeaponVisualProfile.aimBodyOffset;
+                bodyRotation = activeWeaponVisualProfile.aimBodyRotation;
+                break;
+            case EvoraWeaponAnimationState.Fire:
+                float fireT = Smooth01(
+                    elapsed / activeWeaponVisualProfile.recoilDuration);
+                weaponPosition = Vector2.Lerp(
+                    activeWeaponVisualProfile.aimingWeaponOffset,
+                    activeWeaponVisualProfile.aimingWeaponOffset +
+                    activeWeaponVisualProfile.recoilWeaponOffset,
+                    fireT);
+                weaponRotation = Mathf.Lerp(
+                    activeWeaponVisualProfile.aimingWeaponRotation,
+                    activeWeaponVisualProfile.aimingWeaponRotation +
+                    activeWeaponVisualProfile.recoilWeaponRotation,
+                    fireT);
+                bodyPosition = Vector2.Lerp(
+                    activeWeaponVisualProfile.aimBodyOffset,
+                    activeWeaponVisualProfile.aimBodyOffset +
+                    activeWeaponVisualProfile.recoilBodyOffset,
+                    fireT);
+                bodyRotation = Mathf.Lerp(
+                    activeWeaponVisualProfile.aimBodyRotation,
+                    activeWeaponVisualProfile.aimBodyRotation +
+                    activeWeaponVisualProfile.recoilBodyRotation,
+                    fireT);
+                if (elapsed >= activeWeaponVisualProfile.recoilDuration)
+                    SetEvoraWeaponAnimationState(
+                        EvoraWeaponAnimationState.Recover);
+                break;
+            case EvoraWeaponAnimationState.Recover:
+                float recoverT = Smooth01(
+                    elapsed / activeWeaponVisualProfile.recoverDuration);
+                weaponPosition = Vector2.Lerp(
+                    activeWeaponVisualProfile.aimingWeaponOffset +
+                    activeWeaponVisualProfile.recoilWeaponOffset,
+                    activeWeaponVisualProfile.reloadWeaponOffset,
+                    recoverT);
+                weaponRotation = Mathf.Lerp(
+                    activeWeaponVisualProfile.aimingWeaponRotation +
+                    activeWeaponVisualProfile.recoilWeaponRotation,
+                    activeWeaponVisualProfile.reloadWeaponRotation,
+                    recoverT);
+                bodyPosition = Vector2.Lerp(
+                    activeWeaponVisualProfile.aimBodyOffset +
+                    activeWeaponVisualProfile.recoilBodyOffset,
+                    Vector2.zero,
+                    recoverT);
+                bodyRotation = Mathf.Lerp(
+                    activeWeaponVisualProfile.aimBodyRotation +
+                    activeWeaponVisualProfile.recoilBodyRotation,
+                    0f,
+                    recoverT);
+                break;
+            case EvoraWeaponAnimationState.Reload:
+                float reloadT = Mathf.Clamp01(
+                    elapsed / activeWeaponVisualProfile.reloadDuration);
+                float reloadArc = Mathf.Sin(reloadT * Mathf.PI);
+                weaponPosition = Vector2.Lerp(
+                    activeWeaponVisualProfile.reloadWeaponOffset,
+                    activeWeaponVisualProfile.idleWeaponOffset,
+                    Smooth01(reloadT));
+                weaponPosition.y -= reloadArc * 0.025f;
+                weaponRotation = Mathf.Lerp(
+                    activeWeaponVisualProfile.reloadWeaponRotation,
+                    activeWeaponVisualProfile.idleWeaponRotation,
+                    Smooth01(reloadT));
+                bodyPosition = new Vector2(0f, -reloadArc * 0.018f);
+                bodyRotation = reloadArc * 0.7f;
+                if (reloadT >= 1f)
+                {
+                    if (loadedArrow != null)
+                    {
+                        SpriteRenderer boltRenderer =
+                            loadedArrow.GetComponent<SpriteRenderer>();
+                        if (boltRenderer != null)
+                            boltRenderer.enabled = true;
+                    }
+                    canShoot = state == GameFlowState.Playing;
+                    SetEvoraWeaponAnimationState(
+                        EvoraWeaponAnimationState.ReturnToIdle);
+                }
+                break;
+            case EvoraWeaponAnimationState.ReturnToIdle:
+                if (elapsed >=
+                    activeWeaponVisualProfile.returnToIdleDuration)
+                    SetEvoraWeaponAnimationState(
+                        EvoraWeaponAnimationState.Idle);
+                break;
+        }
+
+        weaponRig.localPosition = new Vector3(
+            weaponPosition.x,
+            weaponPosition.y,
+            0f);
+        weaponRig.localRotation =
+            Quaternion.Euler(0f, 0f, weaponRotation);
+        weaponRig.localScale = Vector3.one;
+
+        archerRenderer.transform.localPosition =
+            archerVisualRestPosition +
+            new Vector3(bodyPosition.x, bodyPosition.y, 0f);
+        archerRenderer.transform.localRotation =
+            Quaternion.Euler(0f, 0f, bodyRotation);
+    }
+
+    private static float Smooth01(float value)
+    {
+        value = Mathf.Clamp01(value);
+        return value * value * (3f - 2f * value);
     }
 
     private void StartBowReleaseFeel(float releasePower)

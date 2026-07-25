@@ -109,8 +109,11 @@ public static class CharacterEvolutionSystem
         if (characterId >= 1 && characterId <= 5)
         {
             string[] rosterIds = { "", "evora", "heline", "kaelys", "gavron", "anthor" };
+            string gameplayAsset = characterId == 1
+                ? "evora_gameplay_dynamic"
+                : rosterIds[characterId] + "_gameplay";
             Texture2D rosterTexture = Resources.Load<Texture2D>(
-                "Textures/Characters/Roster/Gameplay/" + rosterIds[characterId] + "_gameplay");
+                "Textures/Characters/Roster/Gameplay/" + gameplayAsset);
             if (rosterTexture == null)
                 return null;
 
