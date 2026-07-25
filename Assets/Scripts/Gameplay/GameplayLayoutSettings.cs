@@ -103,7 +103,7 @@ public sealed class GameplayLayoutSettings
         aimingWeaponOffset = new Vector2(0.015f, -0.085f),
         aimingWeaponRotation = -7.5f,
         // The bolt sprites are 704 px wide at 720 PPU and render at 1.35x.
-        // -0.66 places their visible tip on muzzleOffset for every skin.
+        // -0.63 lets the visible tip extend just beyond the front stirrup.
         loadedBoltOffset = new Vector2(-0.63f, -0.10f),
         loadedBoltRotation = -6.5f,
         muzzleOffset = new Vector2(0.69f, 0.045f),
@@ -122,7 +122,7 @@ public sealed class GameplayLayoutSettings
         reloadDuration = 0.38f,
         returnToIdleDuration = 0.18f,
         weaponSortingOrder = 9,
-        boltSortingOrder = 9
+        boltSortingOrder = 10
     };
 
     public float ShooterScaleMultiplier => shooterScaleMultiplier;
