@@ -18,6 +18,7 @@ public sealed class SettingsMenuController : MonoBehaviour
     }
 
     private GameObject root;
+    private GameObject resetConfirmation;
     private RectTransform safeAreaRect;
     private RectTransform panelRect;
 
@@ -317,6 +318,7 @@ public sealed class SettingsMenuController : MonoBehaviour
         CreateTitle();
         CreateSettingsRows();
         CreateBottomButtons();
+        CreateResetConfirmation();
 
         lastSafeArea =
             new Rect(
@@ -754,11 +756,11 @@ public sealed class SettingsMenuController : MonoBehaviour
             "ResetButton",
             "RÉGLAGES RECOMMANDÉS",
             new Vector2(
-                -170f,
+                -285f,
                 30f
             ),
             new Vector2(
-                330f,
+                280f,
                 78f
             ),
             new Color(
@@ -771,10 +773,19 @@ public sealed class SettingsMenuController : MonoBehaviour
         );
 
         CreateActionButton(
+            "ResetProgressButton",
+            "TOUT RECOMMENCER",
+            new Vector2(0f, 30f),
+            new Vector2(260f, 78f),
+            new Color(0.58f, 0.16f, 0.08f, 1f),
+            OpenResetConfirmation
+        );
+
+        CreateActionButton(
             "CloseButton",
             "FERMER",
             new Vector2(
-                205f,
+                270f,
                 30f
             ),
             new Vector2(
@@ -895,6 +906,101 @@ public sealed class SettingsMenuController : MonoBehaviour
             image,
             text
         );
+    }
+
+    private void CreateResetConfirmation()
+    {
+        resetConfirmation = new GameObject("ResetProgressConfirmation");
+        resetConfirmation.transform.SetParent(root.transform, false);
+        Image blocker = resetConfirmation.AddComponent<Image>();
+        blocker.color = new Color(0f, 0f, 0f, 0.78f);
+        Stretch(blocker.rectTransform);
+
+        GameObject dialogObject = new GameObject("Dialog");
+        dialogObject.transform.SetParent(resetConfirmation.transform, false);
+        Image dialog = dialogObject.AddComponent<Image>();
+        dialog.color = new Color(0.10f, 0.13f, 0.20f, 1f);
+        RectTransform rect = dialog.rectTransform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = new Vector2(700f, 390f);
+
+        Text title = CreateText(rect, "Title", "TOUT RECOMMENCER ?", 38,
+            FontStyle.Bold, TextAnchor.MiddleCenter, new Color(1f, 0.82f, 0.28f));
+        title.rectTransform.anchorMin = title.rectTransform.anchorMax =
+            new Vector2(0.5f, 0.5f);
+        title.rectTransform.sizeDelta = new Vector2(620f, 70f);
+        title.rectTransform.anchoredPosition = new Vector2(0f, 110f);
+
+        Text warning = CreateText(rect, "Warning",
+            "Toute votre progression sera définitivement effacée.\nCette action est irréversible.",
+            25, FontStyle.Normal, TextAnchor.MiddleCenter, Color.white);
+        warning.rectTransform.anchorMin = warning.rectTransform.anchorMax =
+            new Vector2(0.5f, 0.5f);
+        warning.rectTransform.sizeDelta = new Vector2(620f, 110f);
+        warning.rectTransform.anchoredPosition = new Vector2(0f, 15f);
+
+        CreateDialogButton(rect, "Cancel", "ANNULER", new Vector2(-155f, -120f),
+            new Color(0.20f, 0.30f, 0.46f, 1f), CancelReset);
+        CreateDialogButton(rect, "Confirm", "CONFIRMER", new Vector2(155f, -120f),
+            new Color(0.58f, 0.16f, 0.08f, 1f), ConfirmReset);
+        resetConfirmation.SetActive(false);
+    }
+
+    private void CreateDialogButton(RectTransform parent, string name, string label,
+        Vector2 position, Color color, UnityEngine.Events.UnityAction action)
+    {
+        GameObject buttonObject = new GameObject(name);
+        buttonObject.transform.SetParent(parent, false);
+        Image image = buttonObject.AddComponent<Image>();
+        image.color = color;
+        RectTransform rect = image.rectTransform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = new Vector2(250f, 75f);
+        rect.anchoredPosition = position;
+        Button button = buttonObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        button.onClick.AddListener(action);
+        Text text = CreateText(rect, "Label", label, 24, FontStyle.Bold,
+            TextAnchor.MiddleCenter, Color.white);
+        Stretch(text.rectTransform);
+        MainMenuButtonVisualStyle.Apply(button, image, text);
+    }
+
+    private void OpenResetConfirmation()
+    {
+        PlayClick();
+        if (resetConfirmation != null)
+            resetConfirmation.SetActive(true);
+    }
+
+    private void CancelReset()
+    {
+        PlayClick();
+        if (resetConfirmation != null)
+            resetConfirmation.SetActive(false);
+    }
+
+    private void ConfirmReset()
+    {
+        PlayClick();
+        SaveData current = GameManager.Instance != null
+            ? GameManager.Instance.GetSharedSave() : SaveSystem.Load();
+        SaveData fresh = SaveSystem.ResetAllProgress(current);
+        if (GameManager.Instance != null)
+            GameManager.Instance.ReplaceSharedSave(fresh, false);
+        if (SettingsManager.Instance != null)
+        {
+            SettingsManager.Instance.ReloadSave();
+            SettingsManager.Instance.ApplyAll();
+        }
+        if (RewardManager.Instance != null)
+            RewardManager.Instance.ReloadSave();
+        if (CollectionManager.Instance != null)
+            CollectionManager.Instance.ReloadSave();
+        resetConfirmation.SetActive(false);
+        Close();
+        if (UIManager.Instance != null)
+            UIManager.Instance.ResetToMainMenu();
     }
 
     private void RefreshValues()

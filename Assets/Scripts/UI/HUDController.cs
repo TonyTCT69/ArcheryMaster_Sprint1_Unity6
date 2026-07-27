@@ -1809,29 +1809,34 @@ public sealed class HUDController : MonoBehaviour
                 gameplay.HudEarnedCoinsThisRun
                     .ToString("N0");
 
-            EquipmentFragmentReward fragmentReward =
-                EquipmentFragmentRewardService.GetSavedReward(
+            System.Collections.Generic.IReadOnlyList<EquipmentFragmentReward> fragmentRewards =
+                EquipmentFragmentRewardService.GetSavedRewards(
                     GameManager.Instance != null
                         ? GameManager.Instance.GetSharedSave()
                         : SaveSystem.Load());
-            if (fragmentReward.IsValid)
+            if (fragmentRewards.Count > 0)
             {
-                CollectionCategory rewardCategory =
-                    fragmentReward.equipmentType == EquipmentFamilyKind.Weapon
-                        ? CollectionCategory.Bow
-                        : CollectionCategory.Arrow;
-                EquipmentSkinDefinition rewardSkin =
-                    EquipmentCustomization.GetSkin(
-                        rewardCategory, fragmentReward.equipmentId);
-                string rewardName = rewardSkin != null
-                    ? rewardSkin.DisplayName
-                    : fragmentReward.equipmentId;
-                gameOverFragmentValue.text =
-                    rewardName + "  +" + fragmentReward.amount +
-                    "\n" + fragmentReward.resultingAmount +
-                    " / " + fragmentReward.requiredAmount;
-                gameOverFragmentIcon.texture = rewardSkin != null
-                    ? Resources.Load<Texture2D>(rewardSkin.ResourcePath)
+                System.Text.StringBuilder rewardText = new System.Text.StringBuilder();
+                EquipmentSkinDefinition firstSkin = null;
+                for (int i = 0; i < fragmentRewards.Count; i++)
+                {
+                    EquipmentFragmentReward fragmentReward = fragmentRewards[i];
+                    CollectionCategory category =
+                        fragmentReward.equipmentType == EquipmentFamilyKind.Weapon
+                            ? CollectionCategory.Bow : CollectionCategory.Arrow;
+                    EquipmentSkinDefinition skin =
+                        EquipmentCustomization.GetSkin(category, fragmentReward.equipmentId);
+                    if (firstSkin == null)
+                        firstSkin = skin;
+                    if (rewardText.Length > 0)
+                        rewardText.Append("\n");
+                    rewardText.Append(skin != null ? skin.DisplayName : fragmentReward.equipmentId);
+                    rewardText.Append(" [").Append(fragmentReward.rarity).Append("]  +");
+                    rewardText.Append(fragmentReward.amount);
+                }
+                gameOverFragmentValue.text = rewardText.ToString();
+                gameOverFragmentIcon.texture = firstSkin != null
+                    ? Resources.Load<Texture2D>(firstSkin.ResourcePath)
                     : null;
                 gameOverFragmentIcon.gameObject.SetActive(
                     gameOverFragmentIcon.texture != null);

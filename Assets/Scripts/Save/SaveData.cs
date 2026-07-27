@@ -27,6 +27,8 @@ public sealed class SaveData
     public int lastFragmentAmount = 0;
     public int lastFragmentResultingAmount = 0;
     public int lastFragmentRequiredAmount = 0;
+    public System.Collections.Generic.List<EquipmentFragmentReward> lastFragmentRewards =
+        new System.Collections.Generic.List<EquipmentFragmentReward>();
     public long totalFruitsHit = 0L;
     public long totalVegetablesHit = 0L;
     public long totalVictimHits = 0L;
@@ -201,6 +203,8 @@ public sealed class SaveData
         if (unlockedCrossbowSkinIds == null) unlockedCrossbowSkinIds = new System.Collections.Generic.List<string>();
         if (unlockedBoltSkinIds == null) unlockedBoltSkinIds = new System.Collections.Generic.List<string>();
         EquipmentFragmentInventory.Sanitize(this);
+        if (lastFragmentRewards == null)
+            lastFragmentRewards = new System.Collections.Generic.List<EquipmentFragmentReward>();
         EquipmentUpgradeSystem.Sanitize(this);
         if (unlockedSpecialGoldTargetIds == null) unlockedSpecialGoldTargetIds = new System.Collections.Generic.List<string>();
         if (goldFruitHitCountsById == null) goldFruitHitCountsById = new System.Collections.Generic.List<TargetHitCountData>();

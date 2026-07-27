@@ -213,6 +213,7 @@ public sealed class EquipmentFragmentReward
     public int amount;
     public int resultingAmount;
     public int requiredAmount;
+    public CollectionRarity rarity;
 
     public bool IsValid
     {
@@ -303,135 +304,156 @@ public static class EquipmentFragmentInventory
 
 public static class EquipmentFragmentRewardService
 {
-    public static float GetBaseDropChance(int levelReached)
+    private struct RewardTier
     {
-        if (levelReached >= 40) return 0.45f;
-        if (levelReached >= 30) return 0.38f;
-        if (levelReached >= 20) return 0.32f;
-        if (levelReached >= 10) return 0.25f;
-        if (levelReached >= 5) return 0.18f;
-        return 0.10f;
+        public int extraRolls;
+        public float extraChance;
+        public RewardTier(int rolls, float chance)
+        {
+            extraRolls = rolls;
+            extraChance = chance;
+        }
     }
 
-    public static EquipmentFragmentReward TryGrantForRun(
+    public static float GetBaseDropChance(int levelReached)
+    {
+        return GetTier(levelReached).extraChance;
+    }
+
+    public static IReadOnlyList<EquipmentFragmentReward> TryGrantForRun(
         SaveData save, int levelReached, int runNumber,
         Func<float> random01 = null)
     {
         if (save == null)
-            return new EquipmentFragmentReward();
+            return new List<EquipmentFragmentReward>();
         EquipmentFragmentInventory.Sanitize(save);
         if (save.lastFragmentRewardRunNumber == runNumber)
-            return GetSavedReward(save);
+            return GetSavedRewards(save);
 
         save.lastFragmentRewardRunNumber = runNumber;
         ClearSavedReward(save);
-        float chance = GetBaseDropChance(levelReached);
-        if (save.fragmentGamesWithoutReward >= 5)
-            chance = 1f;
-        else if (save.fragmentGamesWithoutReward >= 4)
-            chance = Mathf.Max(chance, 0.60f);
-
         Func<float> rng = random01 ?? (() => UnityEngine.Random.value);
-        if (rng() > chance)
+        RewardTier tier = GetTier(levelReached);
+        List<EquipmentFragmentReward> rolled = new List<EquipmentFragmentReward>();
+
+        if (levelReached >= 10)
+            AddRoll(save, levelReached, CollectionRarity.Common, rng, rolled);
+
+        for (int i = 0; i < tier.extraRolls; i++)
         {
-            save.fragmentGamesWithoutReward++;
-            return new EquipmentFragmentReward();
+            if (rng() <= tier.extraChance)
+                AddRoll(save, levelReached, null, rng, rolled);
         }
 
-        List<EquipmentSkinDefinition> weapons = Eligible(save, CollectionCategory.Bow);
-        List<EquipmentSkinDefinition> projectiles = Eligible(save, CollectionCategory.Arrow);
-        List<EquipmentSkinDefinition> pool =
-            rng() < 0.5f ? weapons : projectiles;
-        if (pool.Count == 0)
-            pool = ReferenceEquals(pool, weapons) ? projectiles : weapons;
-        if (pool.Count == 0)
+        if (rolled.Count == 0)
         {
             save.fragmentGamesWithoutReward++;
-            return new EquipmentFragmentReward();
+            return GetSavedRewards(save);
         }
 
-        EquipmentSkinDefinition selected = WeightedPick(save, pool, rng);
-        int amount = RollAmount(selected.Rarity, rng);
-        EquipmentFragmentInventory.AddFragments(save, selected.FragmentEquipmentId, amount);
         save.fragmentGamesWithoutReward = 0;
-        save.lastFragmentEquipmentId = selected.FragmentEquipmentId;
-        save.lastFragmentEquipmentType = (int)selected.FamilyKind;
-        save.lastFragmentAmount = amount;
-        save.lastFragmentResultingAmount =
-            EquipmentFragmentInventory.GetFragments(save, selected.FragmentEquipmentId);
-        bool selectedUnlocked = EquipmentCustomization.GetUnlockedSkinIds(
-            save, selected.FamilyKind == EquipmentFamilyKind.Weapon
-                ? CollectionCategory.Bow : CollectionCategory.Arrow).Contains(selected.Id);
-        int selectedLevel = EquipmentUpgradeSystem.GetLevel(save, selected.Id);
-        save.lastFragmentRequiredAmount = selectedUnlocked &&
-            selectedLevel < EquipmentUpgradeSystem.MaximumLevel
-                ? EquipmentUpgradeSystem.GetCostForTargetLevel(
-                    selectedLevel + 1).fragmentCost
-                : selected.RequiredFragments;
-        return GetSavedReward(save);
+        for (int i = 0; i < rolled.Count; i++)
+            EquipmentFragmentInventory.AddFragments(
+                save, rolled[i].equipmentId, rolled[i].amount);
+        for (int i = 0; i < rolled.Count; i++)
+        {
+            rolled[i].resultingAmount =
+                EquipmentFragmentInventory.GetFragments(save, rolled[i].equipmentId);
+            save.lastFragmentRewards.Add(rolled[i]);
+        }
+        SyncLegacyReward(save);
+        return GetSavedRewards(save);
+    }
+
+    public static IReadOnlyList<EquipmentFragmentReward> GetSavedRewards(SaveData save)
+    {
+        if (save == null || save.lastFragmentRewards == null)
+            return new List<EquipmentFragmentReward>();
+        return save.lastFragmentRewards.AsReadOnly();
     }
 
     public static EquipmentFragmentReward GetSavedReward(SaveData save)
     {
-        if (save == null)
-            return new EquipmentFragmentReward();
-        return new EquipmentFragmentReward
+        IReadOnlyList<EquipmentFragmentReward> rewards = GetSavedRewards(save);
+        return rewards.Count > 0 ? rewards[0] : new EquipmentFragmentReward();
+    }
+
+    private static RewardTier GetTier(int level)
+    {
+        if (level >= 80) return new RewardTier(5, 0.75f);
+        if (level >= 60) return new RewardTier(4, 0.65f);
+        if (level >= 40) return new RewardTier(3, 0.55f);
+        if (level >= 20) return new RewardTier(2, 0.45f);
+        if (level >= 10) return new RewardTier(1, 0.35f);
+        return new RewardTier(1, Mathf.Lerp(0.20f, 0.30f, Mathf.Clamp01((level - 1) / 8f)));
+    }
+
+    private static void AddRoll(
+        SaveData save, int level, CollectionRarity? forcedRarity,
+        Func<float> rng, List<EquipmentFragmentReward> rewards)
+    {
+        CollectionRarity rarity = forcedRarity ?? RollRarity(level, rng);
+        List<EquipmentSkinDefinition> pool = Eligible(rarity, level);
+        if (pool.Count == 0)
+            return;
+        int index = Mathf.Min(pool.Count - 1, Mathf.FloorToInt(rng() * pool.Count));
+        EquipmentSkinDefinition selected = pool[index];
+        int amount = RollAmount(rarity, rng);
+        for (int i = 0; i < rewards.Count; i++)
         {
-            equipmentId = save.lastFragmentEquipmentId ?? "",
-            equipmentType = (EquipmentFamilyKind)save.lastFragmentEquipmentType,
-            amount = Mathf.Max(0, save.lastFragmentAmount),
-            resultingAmount = Mathf.Max(0, save.lastFragmentResultingAmount),
-            requiredAmount = Mathf.Max(0, save.lastFragmentRequiredAmount)
-        };
+            if (rewards[i].equipmentId != selected.FragmentEquipmentId)
+                continue;
+            rewards[i].amount += amount;
+            return;
+        }
+        rewards.Add(new EquipmentFragmentReward
+        {
+            equipmentId = selected.FragmentEquipmentId,
+            equipmentType = selected.FamilyKind,
+            rarity = selected.Rarity,
+            amount = amount,
+            requiredAmount = selected.RequiredFragments
+        });
     }
 
     private static List<EquipmentSkinDefinition> Eligible(
-        SaveData save, CollectionCategory category)
+        CollectionRarity rarity, int level)
     {
         List<EquipmentSkinDefinition> result = new List<EquipmentSkinDefinition>();
-        List<string> unlocked = EquipmentCustomization.GetUnlockedSkinIds(save, category);
-        List<EquipmentSkinDefinition> skins = EquipmentCustomization.GetSortedSkins(category);
-        for (int i = 0; i < skins.Count; i++)
+        CollectionCategory[] categories = { CollectionCategory.Bow, CollectionCategory.Arrow };
+        for (int c = 0; c < categories.Length; c++)
         {
-            EquipmentSkinDefinition skin = skins[i];
-            bool isUnlocked = unlocked.Contains(skin.Id);
-            if ((isUnlocked &&
-                 EquipmentUpgradeSystem.GetLevel(save, skin.Id) <
-                    EquipmentUpgradeSystem.MaximumLevel) ||
-                (!isUnlocked && !skin.UnlockedByDefault &&
-                 skin.RequiredFragments > 0))
-                result.Add(skin);
+            List<EquipmentSkinDefinition> skins =
+                EquipmentCustomization.GetSortedSkins(categories[c]);
+            for (int i = 0; i < skins.Count; i++)
+                if (skins[i].Rarity == rarity &&
+                    skins[i].RequiredRank <= Mathf.Max(1, level) &&
+                    (skins[i].UnlockedByDefault || skins[i].RequiredFragments > 0) &&
+                    !string.IsNullOrWhiteSpace(skins[i].FragmentEquipmentId))
+                    result.Add(skins[i]);
         }
         return result;
     }
 
-    private static EquipmentSkinDefinition WeightedPick(
-        SaveData save, List<EquipmentSkinDefinition> pool, Func<float> rng)
+    private static CollectionRarity RollRarity(int level, Func<float> rng)
     {
         float total = 0f;
-        float[] weights = new float[pool.Count];
-        for (int i = 0; i < pool.Count; i++)
+        float[] weights = new float[6];
+        for (int i = 0; i < weights.Length; i++)
         {
-            EquipmentSkinDefinition skin = pool[i];
-            float weight = RarityWeight(skin.Rarity);
-            if (EquipmentFragmentInventory.GetFragments(save, skin.FragmentEquipmentId) > 0)
-                weight *= 1.5f;
-            if (skin.RequiredRank > save.playerRank &&
-                skin.RequiredRank <= save.playerRank + 10)
-                weight *= 1.25f;
-            if (skin.RequiredRank <= save.playerRank)
-                weight *= 1.4f;
-            weights[i] = weight;
-            total += weight;
+            CollectionRarity rarity = (CollectionRarity)i;
+            if (Eligible(rarity, level).Count > 0)
+                weights[i] = GetRarityWeight(rarity, level);
+            total += weights[i];
         }
         float roll = rng() * total;
-        for (int i = 0; i < pool.Count; i++)
+        for (int i = 0; i < weights.Length; i++)
         {
             roll -= weights[i];
-            if (roll <= 0f)
-                return pool[i];
+            if (roll <= 0f && weights[i] > 0f)
+                return (CollectionRarity)i;
         }
-        return pool[pool.Count - 1];
+        return CollectionRarity.Common;
     }
 
     private static int RollAmount(CollectionRarity rarity, Func<float> rng)
@@ -439,32 +461,39 @@ public static class EquipmentFragmentRewardService
         switch (rarity)
         {
             case CollectionRarity.Common: return 1 + Mathf.FloorToInt(rng() * 3f);
-            case CollectionRarity.Rare:
-            case CollectionRarity.Epic: return 1 + Mathf.FloorToInt(rng() * 2f);
+            case CollectionRarity.Rare: return 1 + Mathf.FloorToInt(rng() * 2f);
             default: return 1;
         }
     }
 
-    private static float RarityWeight(CollectionRarity rarity)
+    public static float GetRarityWeight(CollectionRarity rarity, int level)
     {
-        switch (rarity)
-        {
-            case CollectionRarity.Common: return 45f;
-            case CollectionRarity.Rare: return 28f;
-            case CollectionRarity.Epic: return 15f;
-            case CollectionRarity.Legendary: return 8f;
-            case CollectionRarity.Mythic: return 3f;
-            case CollectionRarity.Ancestral: return 1f;
-            default: return 0f;
-        }
+        float progress = Mathf.Clamp01((level - 1) / 99f);
+        float[] low = { 65f, 23f, 8f, 3f, 0.9f, 0.1f };
+        float[] high = { 42f, 28f, 16f, 9f, 4f, 1f };
+        int index = Mathf.Clamp((int)rarity, 0, 5);
+        return Mathf.Lerp(low[index], high[index], progress);
     }
 
     private static void ClearSavedReward(SaveData save)
     {
+        save.lastFragmentRewards = new List<EquipmentFragmentReward>();
         save.lastFragmentEquipmentId = "";
         save.lastFragmentAmount = 0;
         save.lastFragmentResultingAmount = 0;
         save.lastFragmentRequiredAmount = 0;
+    }
+
+    private static void SyncLegacyReward(SaveData save)
+    {
+        if (save.lastFragmentRewards.Count == 0)
+            return;
+        EquipmentFragmentReward first = save.lastFragmentRewards[0];
+        save.lastFragmentEquipmentId = first.equipmentId;
+        save.lastFragmentEquipmentType = (int)first.equipmentType;
+        save.lastFragmentAmount = first.amount;
+        save.lastFragmentResultingAmount = first.resultingAmount;
+        save.lastFragmentRequiredAmount = first.requiredAmount;
     }
 }
 
@@ -531,13 +560,11 @@ public static class EquipmentFragmentDebugTools
             save.equipmentFragments = new List<EquipmentFragmentEntry>();
     }
 
-    public static EquipmentFragmentReward SimulateEndGame(
+    public static IReadOnlyList<EquipmentFragmentReward> SimulateEndGame(
         SaveData save, int levelReached, bool forceReward)
     {
         if (save == null)
-            return new EquipmentFragmentReward();
-        if (forceReward)
-            save.fragmentGamesWithoutReward = 5;
+            return new List<EquipmentFragmentReward>();
         int simulatedRun = Math.Max(save.totalGames, save.lastFragmentRewardRunNumber) + 1;
         return EquipmentFragmentRewardService.TryGrantForRun(
             save, levelReached, simulatedRun);

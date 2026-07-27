@@ -37,7 +37,32 @@ public static class SaveSystem
 
     public static void Reset()
     {
+        ResetAllProgress(Load());
+    }
+
+    public static SaveData ResetAllProgress(SaveData current)
+    {
+        SaveData fresh = CreateFreshProgressSavePreservingSettings(current);
         ResetLegacyPlayerPrefs();
+        Save(fresh);
+        return fresh;
+    }
+
+    public static SaveData CreateFreshProgressSavePreservingSettings(SaveData current)
+    {
+        SaveData fresh = new SaveData();
+        if (current != null)
+        {
+            fresh.musicEnabled = current.musicEnabled;
+            fresh.soundEnabled = current.soundEnabled;
+            fresh.vibrationEnabled = current.vibrationEnabled;
+            fresh.screenShakeEnabled = current.screenShakeEnabled;
+            fresh.weatherEffectsEnabled = current.weatherEffectsEnabled;
+            fresh.qualityLevel = current.qualityLevel;
+            fresh.leaderboardConsentAccepted = current.leaderboardConsentAccepted;
+        }
+        fresh.SanitizeForV4();
+        return fresh;
     }
 
     private const string BestScoreKey = "ARCHERY_MASTER_BEST_SCORE";
@@ -251,6 +276,8 @@ public static class SaveSystem
         public int lastFragmentAmount;
         public int lastFragmentResultingAmount;
         public int lastFragmentRequiredAmount;
+        public List<EquipmentFragmentReward> lastFragmentRewards =
+            new List<EquipmentFragmentReward>();
     }
 
     private static SaveData LoadLegacyPlayerPrefs()
@@ -701,8 +728,10 @@ public static class SaveSystem
         PlayerPrefs.DeleteKey(QualityLevelKey);
         PlayerPrefs.DeleteKey(SelectedWorldKey);
         PlayerPrefs.DeleteKey(UnlockedWorldsMaskKey);
+        PlayerPrefs.DeleteKey(SelectedArenaIdKey);
         PlayerPrefs.DeleteKey(PlayerXpKey);
         PlayerPrefs.DeleteKey(PlayerRankKey);
+        PlayerPrefs.DeleteKey(PlayerDisplayNameKey);
         PlayerPrefs.DeleteKey(TotalEarnedExperienceKey);
         PlayerPrefs.DeleteKey(ChestsOpenedKey);
 
@@ -805,6 +834,22 @@ public static class SaveSystem
             data.lastFragmentAmount=Math.Max(0,state.lastFragmentAmount);
             data.lastFragmentResultingAmount=Math.Max(0,state.lastFragmentResultingAmount);
             data.lastFragmentRequiredAmount=Math.Max(0,state.lastFragmentRequiredAmount);
+            data.lastFragmentRewards=state.lastFragmentRewards??
+                new List<EquipmentFragmentReward>();
+            if (data.lastFragmentRewards.Count == 0 &&
+                !string.IsNullOrWhiteSpace(data.lastFragmentEquipmentId) &&
+                data.lastFragmentAmount > 0)
+            {
+                data.lastFragmentRewards.Add(new EquipmentFragmentReward
+                {
+                    equipmentId = data.lastFragmentEquipmentId,
+                    equipmentType =
+                        (EquipmentFamilyKind)data.lastFragmentEquipmentType,
+                    amount = data.lastFragmentAmount,
+                    resultingAmount = data.lastFragmentResultingAmount,
+                    requiredAmount = data.lastFragmentRequiredAmount
+                });
+            }
             SpecialGoldTargetSystem.RepairPermanentUnlocks(data);
         }
         catch(Exception exception)
@@ -845,7 +890,8 @@ public static class SaveSystem
             lastFragmentEquipmentType=data.lastFragmentEquipmentType,
             lastFragmentAmount=data.lastFragmentAmount,
             lastFragmentResultingAmount=data.lastFragmentResultingAmount,
-            lastFragmentRequiredAmount=data.lastFragmentRequiredAmount
+            lastFragmentRequiredAmount=data.lastFragmentRequiredAmount,
+            lastFragmentRewards=data.lastFragmentRewards
         };
         PlayerPrefs.SetString(AchievementRewardStateKey,JsonUtility.ToJson(state));
     }
