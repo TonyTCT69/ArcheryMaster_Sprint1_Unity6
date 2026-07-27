@@ -104,8 +104,8 @@ public sealed class GameplayLayoutSettings
         aimingWeaponRotation = -7.5f,
         // The bolt sprites are 704 px wide at 720 PPU and render at 1.35x.
         // -0.63 lets the visible tip extend just beyond the front stirrup.
-        loadedBoltOffset = new Vector2(-0.63f, -0.10f),
-        loadedBoltRotation = -6.5f,
+        loadedBoltOffset = new Vector2(-0.6755f, 0.0059f),
+        loadedBoltRotation = 23.2654f,
         muzzleOffset = new Vector2(0.69f, 0.045f),
         aimBodyOffset = new Vector2(0.025f, -0.01f),
         aimBodyRotation = -0.8f,
