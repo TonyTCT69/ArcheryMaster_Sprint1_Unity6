@@ -261,6 +261,7 @@ public static class SaveSystem
         public string selectedProjectileSkin = "";
         public List<TargetHitCountData> targetHits = new List<TargetHitCountData>();
         public int equipmentVersion;
+        public int singleBoltMigrationVersion;
         public bool goldTargets;
         public bool goldVial;
         public List<string> specialGoldTargets = new List<string>();
@@ -819,6 +820,7 @@ public static class SaveSystem
             data.selectedProjectileSkinId=state.selectedProjectileSkin??"";
             data.targetHitCountsById=state.targetHits??new List<TargetHitCountData>();
             data.equipmentCustomizationVersion=state.equipmentVersion;
+            data.singleBoltMigrationVersion=state.singleBoltMigrationVersion;
             data.goldTargetFeatureUnlocked=state.goldTargets;
             data.goldHealingVialFeatureUnlocked=state.goldVial;
             data.unlockedSpecialGoldTargetIds=state.specialGoldTargets??new List<string>();
@@ -876,6 +878,7 @@ public static class SaveSystem
             selectedProjectileSkin=data.selectedProjectileSkinId,
             targetHits=data.targetHitCountsById,
             equipmentVersion=data.equipmentCustomizationVersion,
+            singleBoltMigrationVersion=data.singleBoltMigrationVersion,
             goldTargets=data.goldTargetFeatureUnlocked,
             goldVial=data.goldHealingVialFeatureUnlocked,
             specialGoldTargets=data.unlockedSpecialGoldTargetIds,

@@ -18,6 +18,8 @@ public sealed class ItemInformationPopup : MonoBehaviour
     private Text unlockCondition;
     private Text equipLabel;
     private Button equipButton;
+    private Text upgradeLabel;
+    private Button upgradeButton;
     private Button closeButton;
     private Button returnButton;
     private CollectionCategory category;
@@ -157,8 +159,10 @@ public sealed class ItemInformationPopup : MonoBehaviour
         skinIndex = 0;
         for (int i = 0; i < displayedSkins.Count; i++)
             if (displayedSkins[i].Id == selected) skinIndex = i;
-        previousButton.gameObject.SetActive(true);
-        nextButton.gameObject.SetActive(true);
+        bool singleBolt = category == CollectionCategory.Arrow;
+        previousButton.gameObject.SetActive(!singleBolt);
+        nextButton.gameObject.SetActive(!singleBolt);
+        upgradeButton.gameObject.SetActive(singleBolt);
         RefreshCustomization();
         root.SetActive(true);
         root.transform.SetAsLastSibling();
@@ -177,6 +181,11 @@ public sealed class ItemInformationPopup : MonoBehaviour
     {
         if (customizationMode)
         {
+            if (category == CollectionCategory.Arrow)
+            {
+                EquipBolt();
+                return;
+            }
             ActOnSkin();
             return;
         }
@@ -188,6 +197,32 @@ public sealed class ItemInformationPopup : MonoBehaviour
         root.SetActive(false);
         refreshMenu?.Invoke();
         Select(returnButton);
+    }
+
+    private void EquipBolt()
+    {
+        SaveData save = CurrentSave();
+        if (save == null) return;
+        EquipmentCustomization.Select(
+            save, CollectionCategory.Arrow, BoltEvolutionSystem.ProgressionId);
+        RefreshCustomization();
+        refreshMenu?.Invoke();
+    }
+
+    private void UpgradeBolt()
+    {
+        if (!customizationMode || category != CollectionCategory.Arrow ||
+            transactionBusy) return;
+        SaveData save = CurrentSave();
+        EquipmentSkinDefinition bolt = EquipmentCustomization.GetSkin(
+            CollectionCategory.Arrow, BoltEvolutionSystem.ProgressionId);
+        if (save == null || bolt == null) return;
+        transactionBusy = true;
+        EquipmentUpgradeSystem.TryUpgrade(
+            save, CollectionCategory.Arrow, bolt);
+        transactionBusy = false;
+        RefreshCustomization();
+        refreshMenu?.Invoke();
     }
 
     private void ChangeSkin(int direction)
@@ -269,7 +304,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
         bool fragmentsOk = maximum || fragments >= requiredFragments;
         bool goldOk = maximum || save.coins >= requiredGold;
         description.text = FormatUpgradeBonuses(
-                category, skin.Rarity, upgradeLevel,
+                category, visualSkin.Rarity, upgradeLevel,
                 Mathf.Min(EquipmentUpgradeSystem.MaximumLevel, upgradeLevel + 1));
         if (category == CollectionCategory.Arrow &&
             BoltEvolutionSystem.IsEvolutionProgression(skin.Id) && !maximum)
@@ -297,16 +332,23 @@ public sealed class ItemInformationPopup : MonoBehaviour
             rankOk && fragmentsOk && goldOk
                 ? "Toutes les conditions sont remplies"
                 : "Ressources insuffisantes";
-        equipLabel.text = actionState == SkinActionState.Selected
+        equipLabel.text = category == CollectionCategory.Arrow
+            ? actionState == SkinActionState.Selected ? "ÉQUIPÉ" : "ÉQUIPER"
+            : actionState == SkinActionState.Selected
             ? maximum ? "NIVEAU MAXIMUM" : "AMELIORER"
             :
             actionState == SkinActionState.Available ? "SELECTIONNER" :
             "DEBLOQUER";
-        equipButton.interactable =
+        equipButton.interactable = category == CollectionCategory.Arrow
+            ? actionState != SkinActionState.Selected :
             actionState == SkinActionState.Available ||
             actionState == SkinActionState.Unlockable ||
             (actionState == SkinActionState.Selected &&
              EquipmentUpgradeSystem.CanUpgrade(save, category, skin));
+        upgradeButton.gameObject.SetActive(category == CollectionCategory.Arrow);
+        upgradeLabel.text = maximum ? "NIVEAU MAXIMUM" : "AMÉLIORER";
+        upgradeButton.interactable = !maximum &&
+            EquipmentUpgradeSystem.CanUpgrade(save, category, skin);
     }
 
     private static string FormatUpgradeBonuses(
@@ -341,7 +383,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
             EquipmentUpgradeSystem.GetBoltGoldBonus(currentLevel)) * 100f);
         int nextGoldBonus = Mathf.RoundToInt((baseBonuses.goldBonus +
             EquipmentUpgradeSystem.GetBoltGoldBonus(nextLevel)) * 100f);
-        int boltPower = Mathf.RoundToInt(baseBonuses.shotPowerBonus * 100f);
+        int boltPower = 0;
         return "Bonus d'EXP : +" + currentExperience + " % -> +" +
             nextExperience + " %\nBonus de pièces : +" + currentGoldBonus +
             " % -> +" + nextGoldBonus + " %\nPuissance de tir : +" +
@@ -417,7 +459,12 @@ public sealed class ItemInformationPopup : MonoBehaviour
         footer.transform.SetParent(panelObject.transform, false);
         SetRect(footer.AddComponent<RectTransform>(), 0.07f, 0.055f, 0.93f, 0.195f);
         equipButton = CreateButton("PrimaryButton", footer.transform, out equipLabel, Equip);
-        SetRect(equipButton.GetComponent<RectTransform>(), 0.02f, 0f, 0.64f, 1f);
+        SetRect(equipButton.GetComponent<RectTransform>(), 0.02f, 0f, 0.32f, 1f);
+        upgradeButton = CreateButton(
+            "UpgradeButton", footer.transform, out upgradeLabel, UpgradeBolt);
+        upgradeLabel.text = "AMÉLIORER";
+        SetRect(upgradeButton.GetComponent<RectTransform>(), 0.34f, 0f, 0.64f, 1f);
+        upgradeButton.gameObject.SetActive(false);
         closeButton = CreateButton("SecondaryButton", footer.transform, out Text closeLabel, Hide);
         closeLabel.text = "FERMER";
         SetRect(closeButton.GetComponent<RectTransform>(), 0.67f, 0f, 0.98f, 1f);

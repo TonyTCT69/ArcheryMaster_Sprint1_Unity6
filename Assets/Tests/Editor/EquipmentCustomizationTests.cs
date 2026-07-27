@@ -40,11 +40,11 @@ public sealed class EquipmentCustomizationTests
     }
 
     [TestCase(0, "projectile_skin_bolt_base")]
-    [TestCase(1, "projectile_skin_bolt_phoenix")]
-    [TestCase(2, "projectile_skin_bolt_royal")]
-    [TestCase(3, "projectile_skin_bolt_hunting")]
-    [TestCase(4, "projectile_skin_bolt_dragon_scale")]
-    [TestCase(5, "projectile_skin_bolt_divine")]
+    [TestCase(1, "projectile_skin_bolt_base")]
+    [TestCase(2, "projectile_skin_bolt_base")]
+    [TestCase(3, "projectile_skin_bolt_base")]
+    [TestCase(4, "projectile_skin_bolt_base")]
+    [TestCase(5, "projectile_skin_bolt_base")]
     public void LegacyBoltSelectionMigrates(int legacyId, string expected)
     {
         object save = NewSave();
@@ -83,7 +83,7 @@ public sealed class EquipmentCustomizationTests
     }
 
     [TestCase("Bow", "Common,Rare,Legendary,Legendary,Mythic")]
-    [TestCase("Arrow", "Common,Rare,Epic,Legendary,Legendary,Mythic,Ancestral")]
+    [TestCase("Arrow", "Common")]
     public void ArmorySkinCatalogsUseOfficialRarityOrder(
         string category,
         string expected)

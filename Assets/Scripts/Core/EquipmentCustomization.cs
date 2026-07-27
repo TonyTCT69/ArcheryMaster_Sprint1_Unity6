@@ -54,6 +54,9 @@ public static class EquipmentCustomization
     {
         EquipmentFamilyDefinition family=GetFamily(category);
         if(family==null||family.Skins==null)return new List<EquipmentSkinDefinition>();
+        if(category==CollectionCategory.Arrow)
+            return new List<EquipmentSkinDefinition>{
+                GetSkin(CollectionCategory.Arrow,BoltBaseSkinId)};
         return SortSkinsForDisplay(family.Skins,family.Id);
     }
     public static List<EquipmentSkinDefinition> SortSkinsForDisplay(
@@ -103,7 +106,8 @@ public static class EquipmentCustomization
         if(string.IsNullOrEmpty(s.selectedWeaponSkinId))s.selectedWeaponSkinId=Legacy(crossbow,s.selectedBow,CrossbowBaseSkinId);
         if(string.IsNullOrEmpty(s.selectedProjectileSkinId))s.selectedProjectileSkinId=Legacy(bolt,s.selectedArrow,BoltBaseSkinId);
         if(!s.unlockedWeaponSkinIds.Contains(s.selectedWeaponSkinId))s.selectedWeaponSkinId=CrossbowBaseSkinId;
-        if(!s.unlockedProjectileSkinIds.Contains(s.selectedProjectileSkinId))s.selectedProjectileSkinId=BoltBaseSkinId;
+        s.unlockedProjectileSkinIds.RemoveAll(id=>BoltEvolutionSystem.IsLegacyBoltId(id));
+        s.selectedProjectileSkinId=BoltBaseSkinId;
         s.selectedCrossbowSkinId=s.selectedWeaponSkinId;s.selectedBoltSkinId=s.selectedProjectileSkinId;s.equipmentCustomizationVersion=2;
     }
     public static SkinActionState GetState(SaveData s,CollectionCategory c,EquipmentSkinDefinition skin)
@@ -115,11 +119,13 @@ public static class EquipmentCustomization
     }
     public static bool TryUnlock(SaveData s,CollectionCategory c,string id)
     {
+        if(c==CollectionCategory.Arrow&&id!=BoltBaseSkinId)return false;
         var skin=GetSkin(c,id);if(s==null||skin==null)return false;var list=GetUnlockedSkinIds(s,c);if(list.Contains(id))return true;
         return EquipmentUnlockService.TryUnlock(s,c,skin);
     }
     public static bool Select(SaveData s,CollectionCategory c,string id)
     {
+        if(c==CollectionCategory.Arrow)id=BoltBaseSkinId;
         if(s==null||!GetUnlockedSkinIds(s,c).Contains(id))return false;
         if(c==CollectionCategory.Bow){s.selectedWeaponSkinId=id;s.selectedCrossbowSkinId=id;}else{s.selectedProjectileSkinId=id;s.selectedBoltSkinId=id;}Persist(s);return true;
     }

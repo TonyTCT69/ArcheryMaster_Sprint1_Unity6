@@ -51,6 +51,16 @@ public sealed class BoltEvolutionTier
 
 public static class BoltEvolutionSystem
 {
+    public const string ProgressionId = EquipmentCustomization.BoltBaseSkinId;
+    private const int MigrationVersion = 1;
+    private static readonly string[] legacyBoltIds =
+    {
+        "projectile_skin_bolt_hunting",
+        "projectile_skin_bolt_royal",
+        "projectile_skin_bolt_dragon_scale",
+        "projectile_skin_bolt_phoenix",
+        "projectile_skin_bolt_divine"
+    };
     private static readonly BoltEvolutionTier[] tiers =
     {
         new BoltEvolutionTier(1, 3, CollectionRarity.Common,
@@ -72,6 +82,73 @@ public static class BoltEvolutionSystem
     public static bool IsEvolutionProgression(string progressionBoltId)
     {
         return progressionBoltId == EquipmentCustomization.BoltBaseSkinId;
+    }
+
+    public static bool IsLegacyBoltId(string id)
+    {
+        for (int i = 0; i < legacyBoltIds.Length; i++)
+            if (legacyBoltIds[i] == id) return true;
+        return false;
+    }
+
+    public static void MigrateLegacyProgression(SaveData save)
+    {
+        if (save == null || save.singleBoltMigrationVersion >= MigrationVersion)
+            return;
+        if (save.equipmentFragments == null)
+            save.equipmentFragments = new List<EquipmentFragmentEntry>();
+        if (save.equipmentUpgrades == null)
+            save.equipmentUpgrades = new List<EquipmentUpgradeEntry>();
+
+        int fragments = 0;
+        int migratedLevel = EquipmentUpgradeSystem.MinimumLevel;
+        bool baseLevelFound = false;
+        int highestLegacyLevel = EquipmentUpgradeSystem.MinimumLevel;
+        for (int i = save.equipmentFragments.Count - 1; i >= 0; i--)
+        {
+            EquipmentFragmentEntry entry = save.equipmentFragments[i];
+            if (entry == null) { save.equipmentFragments.RemoveAt(i); continue; }
+            if (entry.equipmentId == ProgressionId || IsLegacyBoltId(entry.equipmentId))
+            {
+                fragments += Mathf.Max(0, entry.amount);
+                save.equipmentFragments.RemoveAt(i);
+            }
+        }
+        save.equipmentFragments.Add(new EquipmentFragmentEntry
+            { equipmentId = ProgressionId, amount = fragments });
+
+        for (int i = save.equipmentUpgrades.Count - 1; i >= 0; i--)
+        {
+            EquipmentUpgradeEntry entry = save.equipmentUpgrades[i];
+            if (entry == null) { save.equipmentUpgrades.RemoveAt(i); continue; }
+            if (entry.objectId == ProgressionId || IsLegacyBoltId(entry.objectId))
+            {
+                if (entry.objectId == ProgressionId)
+                {
+                    migratedLevel = entry.upgradeLevel;
+                    baseLevelFound = true;
+                }
+                else
+                    highestLegacyLevel = Mathf.Max(
+                        highestLegacyLevel, entry.upgradeLevel);
+                save.equipmentUpgrades.RemoveAt(i);
+            }
+        }
+        if (!baseLevelFound) migratedLevel = highestLegacyLevel;
+        save.equipmentUpgrades.Add(new EquipmentUpgradeEntry {
+            objectId = ProgressionId,
+            upgradeLevel = Mathf.Clamp(migratedLevel,
+                EquipmentUpgradeSystem.MinimumLevel,
+                EquipmentUpgradeSystem.MaximumLevel)
+        });
+        save.selectedProjectileSkinId = ProgressionId;
+        save.selectedBoltSkinId = ProgressionId;
+        if (save.unlockedProjectileSkinIds == null)
+            save.unlockedProjectileSkinIds = new List<string>();
+        save.unlockedProjectileSkinIds.RemoveAll(id => IsLegacyBoltId(id));
+        if (!save.unlockedProjectileSkinIds.Contains(ProgressionId))
+            save.unlockedProjectileSkinIds.Add(ProgressionId);
+        save.singleBoltMigrationVersion = MigrationVersion;
     }
 
     public static BoltEvolutionTier GetTier(int level)
@@ -138,6 +215,8 @@ public static class EquipmentUpgradeSystem
 
     public static int GetLevel(SaveData save, string objectId)
     {
+        if (BoltEvolutionSystem.IsLegacyBoltId(objectId))
+            objectId = BoltEvolutionSystem.ProgressionId;
         EquipmentUpgradeEntry entry = Find(save, objectId, false);
         return entry == null ? MinimumLevel :
             Mathf.Clamp(entry.upgradeLevel, MinimumLevel, MaximumLevel);
@@ -154,6 +233,8 @@ public static class EquipmentUpgradeSystem
     {
         if (save == null || skin == null ||
             (category != CollectionCategory.Bow && category != CollectionCategory.Arrow) ||
+            (category == CollectionCategory.Arrow &&
+             skin.Id != BoltEvolutionSystem.ProgressionId) ||
             !EquipmentCustomization.GetUnlockedSkinIds(save, category).Contains(skin.Id))
             return false;
         int level = GetLevel(save, skin.Id);
@@ -326,6 +407,8 @@ public static class EquipmentFragmentInventory
     {
         if (save == null || string.IsNullOrWhiteSpace(equipmentId) || amount <= 0)
             return;
+        if (BoltEvolutionSystem.IsLegacyBoltId(equipmentId))
+            equipmentId = BoltEvolutionSystem.ProgressionId;
         Sanitize(save);
         EquipmentFragmentEntry entry = Find(save, equipmentId);
         if (entry == null)
@@ -491,17 +574,19 @@ public static class EquipmentFragmentRewardService
             return;
         int index = Mathf.Min(pool.Count - 1, Mathf.FloorToInt(rng() * pool.Count));
         EquipmentSkinDefinition selected = pool[index];
+        string rewardId = selected.FamilyKind == EquipmentFamilyKind.Projectile
+            ? BoltEvolutionSystem.ProgressionId : selected.FragmentEquipmentId;
         int amount = RollAmount(rarity, rng);
         for (int i = 0; i < rewards.Count; i++)
         {
-            if (rewards[i].equipmentId != selected.FragmentEquipmentId)
+            if (rewards[i].equipmentId != rewardId)
                 continue;
             rewards[i].amount += amount;
             return;
         }
         rewards.Add(new EquipmentFragmentReward
         {
-            equipmentId = selected.FragmentEquipmentId,
+            equipmentId = rewardId,
             equipmentType = selected.FamilyKind,
             rarity = selected.Rarity,
             amount = amount,

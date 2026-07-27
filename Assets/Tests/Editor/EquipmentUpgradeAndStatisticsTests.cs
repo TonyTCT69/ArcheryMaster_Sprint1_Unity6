@@ -122,6 +122,42 @@ public sealed class EquipmentUpgradeAndStatisticsTests
     }
 
     [Test]
+    public void LegacyBoltProgressIsMergedExactlyOnce()
+    {
+        object save = New("SaveData");
+        IList fragments = (IList)Get(save, "equipmentFragments");
+        foreach (object[] value in new[] {
+            new object[]{"projectile_skin_bolt_base", 3},
+            new object[]{"projectile_skin_bolt_hunting", 4},
+            new object[]{"projectile_skin_bolt_divine", 5}})
+        {
+            object entry = New("EquipmentFragmentEntry");
+            Set(entry, "equipmentId", value[0]);
+            Set(entry, "amount", value[1]);
+            fragments.Add(entry);
+        }
+        IList upgrades = (IList)Get(save, "equipmentUpgrades");
+        foreach (object[] value in new[] {
+            new object[]{"projectile_skin_bolt_base", 3},
+            new object[]{"projectile_skin_bolt_royal", 11}})
+        {
+            object entry = New("EquipmentUpgradeEntry");
+            Set(entry, "objectId", value[0]);
+            Set(entry, "upgradeLevel", value[1]);
+            upgrades.Add(entry);
+        }
+
+        Call("BoltEvolutionSystem", "MigrateLegacyProgression", save);
+        Assert.AreEqual(12, Call("EquipmentFragmentInventory", "GetFragments",
+            save, "projectile_skin_bolt_base"));
+        Assert.AreEqual(3, Call("EquipmentUpgradeSystem", "GetLevel",
+            save, "projectile_skin_bolt_base"));
+        Call("BoltEvolutionSystem", "MigrateLegacyProgression", save);
+        Assert.AreEqual(12, Call("EquipmentFragmentInventory", "GetFragments",
+            save, "projectile_skin_bolt_base"));
+    }
+
+    [Test]
     public void AchievementSynchronization_IsRetroactiveAndMonotonic()
     {
         object save = New("SaveData");

@@ -34,6 +34,7 @@ public sealed class SaveData
     public long totalVictimHits = 0L;
     public int statisticsMigrationVersion = 0;
     public int equipmentCustomizationVersion = 0;
+    public int singleBoltMigrationVersion = 0;
     public bool goldTargetFeatureUnlocked = false;
     public bool goldHealingVialFeatureUnlocked = false;
     public System.Collections.Generic.List<string> unlockedSpecialGoldTargetIds =
@@ -202,6 +203,7 @@ public sealed class SaveData
         if (unlockedAchievementAvatarIds == null) unlockedAchievementAvatarIds = new System.Collections.Generic.List<string>();
         if (unlockedCrossbowSkinIds == null) unlockedCrossbowSkinIds = new System.Collections.Generic.List<string>();
         if (unlockedBoltSkinIds == null) unlockedBoltSkinIds = new System.Collections.Generic.List<string>();
+        BoltEvolutionSystem.MigrateLegacyProgression(this);
         EquipmentFragmentInventory.Sanitize(this);
         if (lastFragmentRewards == null)
             lastFragmentRewards = new System.Collections.Generic.List<EquipmentFragmentReward>();

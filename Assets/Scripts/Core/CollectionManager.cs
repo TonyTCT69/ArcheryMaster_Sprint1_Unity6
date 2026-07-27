@@ -129,8 +129,7 @@ public sealed class CollectionItemData
     public float ShotPowerBonus =>
         Category == CollectionCategory.Bow
             ? EquipmentRarityBonusTable.GetWeaponShotPowerBonus((int)Rarity)
-            : Category == CollectionCategory.Arrow
-                ? EquipmentRarityBonusTable.GetProjectileBonuses((int)Rarity).shotPowerBonus : 0f;
+            : 0f;
     public float ExperiencePercentBonus =>
         Category == CollectionCategory.Arrow
             ? EquipmentRarityBonusTable.GetProjectileBonuses((int)Rarity).experienceBonus : 0f;
