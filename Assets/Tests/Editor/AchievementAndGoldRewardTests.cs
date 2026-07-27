@@ -124,6 +124,26 @@ public sealed class AchievementAndGoldRewardTests
     [Test] public void EveryDefinedRewardHasAVisual()
     { Assert.IsTrue((bool)achievementType.GetMethod("ValidateRewardCatalog").Invoke(null,new object[]{false})); }
 
+    [Test] public void AchievementFragmentLabelsNeverExposeEquipmentNames()
+    {
+        MethodInfo label=achievementType.GetMethod("GetFragmentRewardLabel");
+        Assert.AreEqual("Fragments de carreau",label.Invoke(null,new object[]{"bolt",Enum.Parse(Require("AchievementFragmentType"),"Bolt")}));
+        Assert.AreEqual("Fragments d'arbalète",label.Invoke(null,new object[]{"crossbow",Enum.Parse(Require("AchievementFragmentType"),"Crossbow")}));
+        Array all=(Array)achievementType.GetField("All").GetValue(null);
+        foreach(object definition in all)
+        {
+            Array rewards=(Array)definition.GetType().GetField("Rewards").GetValue(definition);
+            foreach(object reward in rewards)
+            {
+                string display=(string)reward.GetType().GetField("displayName").GetValue(reward);
+                Assert.IsFalse(display.Contains("Royal"),display);
+                Assert.IsFalse(display.Contains("Phénix"),display);
+                Assert.IsFalse(display.Contains("Dragon"),display);
+                Assert.IsFalse(display.Contains("d'équipement"),display);
+            }
+        }
+    }
+
     [Test] public void GoldDoublesOnlyTargetBonusAndStaysLocked()
     { Assert.AreEqual(8,goldType.GetMethod("GoldTargetBonus").Invoke(null,new object[]{4,true}));Assert.AreEqual(4,goldType.GetMethod("GoldTargetBonus").Invoke(null,new object[]{4,false}));Assert.IsFalse((bool)goldType.GetMethod("CanSpawnGoldTarget").Invoke(null,new object[]{false,false,4})); }
 

@@ -19,6 +19,9 @@ public sealed class AchievementMenuController : MonoBehaviour
     private GameObject modalRoot;
     private CanvasGroup modalCanvasGroup;
     private Vector2 scrollPosition;
+    private ScrollRect achievementScroll;
+    private RectTransform achievementContent;
+    private int renderedCategoryIndex = -1;
     private int categoryIndex;
     private string claimFeedback = "";
     private float claimFeedbackUntil;
@@ -71,7 +74,6 @@ public sealed class AchievementMenuController : MonoBehaviour
     {
         save = GetCurrentSave();
         categoryIndex = 0;
-        scrollPosition = Vector2.zero;
         StopAllCoroutines();
         if (modalRoot != null)
         {
@@ -83,6 +85,7 @@ public sealed class AchievementMenuController : MonoBehaviour
         }
         IsOpen = true;
         rowAnimationStartedAt = Time.unscaledTime;
+        RefreshScrollableList(true);
     }
 
     public void Close()
@@ -230,7 +233,6 @@ public sealed class AchievementMenuController : MonoBehaviour
             if (GUI.Button(rect, GUIContent.none, invisibleButtonStyle))
             {
                 categoryIndex = i;
-                scrollPosition = Vector2.zero;
                 AudioManager.Instance.PlayClick();
             }
         }
@@ -238,6 +240,12 @@ public sealed class AchievementMenuController : MonoBehaviour
 
     private void DrawAchievementList(Rect p)
     {
+        if (achievementScroll == null)
+            BuildScrollableList();
+        if (renderedCategoryIndex != categoryIndex)
+            RefreshScrollableList(true);
+        return;
+#pragma warning disable CS0162
         List<int> sorted = GetSorted();
         Rect viewport = new Rect(p.x + p.width * 0.045f,
             p.y + p.height * 0.176f, p.width * 0.91f, p.height * 0.68f);
@@ -255,6 +263,7 @@ public sealed class AchievementMenuController : MonoBehaviour
             DrawAchievementRow(rect, sorted[row], row);
         }
         GUI.EndScrollView();
+#pragma warning restore CS0162
     }
 
     private void DrawAchievementRow(Rect rect, int index, int row)
@@ -345,7 +354,9 @@ public sealed class AchievementMenuController : MonoBehaviour
         List<string> parts = new List<string>();
         if (reward.goldAmount > 0) parts.Add("PIÈCES " + reward.goldAmount.ToString("N0"));
         if (reward.fragmentAmount > 0)
-            parts.Add("FRAGMENTS x" + reward.fragmentAmount);
+            parts.Add("+" + reward.fragmentAmount + " " +
+                AchievementSystem.GetFragmentRewardLabel(
+                    achievement.Id, reward.fragmentType));
         if (!string.IsNullOrEmpty(reward.titleId)) parts.Add("TITRE");
         if (!string.IsNullOrEmpty(reward.avatarId)) parts.Add("AVATAR");
         if (reward.hasFeature) parts.Add(reward.displayName);
@@ -363,6 +374,7 @@ public sealed class AchievementMenuController : MonoBehaviour
             claimPulseUntil = Time.unscaledTime + 0.18f;
             animatedAchievementId = achievement.Id;
             rowAnimationStartedAt = Time.unscaledTime;
+            RefreshScrollableList(false);
             AudioManager.Instance.PlayClick();
             AudioManager.Instance.Vibrate();
         }
@@ -380,5 +392,156 @@ public sealed class AchievementMenuController : MonoBehaviour
         return GameManager.Instance != null
             ? GameManager.Instance.GetSharedSave()
             : SaveSystem.Load();
+    }
+
+    private void BuildScrollableList()
+    {
+        GameObject viewportObject = new GameObject("AchievementViewport",
+            typeof(RectTransform), typeof(Image), typeof(RectMask2D),
+            typeof(ScrollRect));
+        viewportObject.transform.SetParent(modalRoot.transform, false);
+        RectTransform viewport = viewportObject.GetComponent<RectTransform>();
+        SetRect(viewport, new Vector2(0.072f, 0.185f),
+            new Vector2(0.928f, 0.797f));
+        Image viewportImage = viewportObject.GetComponent<Image>();
+        viewportImage.color = new Color(0f, 0f, 0f, 0.001f);
+        viewportImage.raycastTarget = true;
+
+        GameObject contentObject = new GameObject("Content",
+            typeof(RectTransform), typeof(VerticalLayoutGroup),
+            typeof(ContentSizeFitter));
+        contentObject.transform.SetParent(viewportObject.transform, false);
+        achievementContent = contentObject.GetComponent<RectTransform>();
+        achievementContent.anchorMin = new Vector2(0f, 1f);
+        achievementContent.anchorMax = new Vector2(1f, 1f);
+        achievementContent.pivot = new Vector2(0.5f, 1f);
+        achievementContent.anchoredPosition = Vector2.zero;
+        achievementContent.sizeDelta = Vector2.zero;
+        VerticalLayoutGroup layout =
+            contentObject.GetComponent<VerticalLayoutGroup>();
+        layout.padding = new RectOffset(4, 14, 4, 4);
+        layout.spacing = 12f;
+        layout.childControlHeight = true;
+        layout.childControlWidth = true;
+        layout.childForceExpandHeight = false;
+        layout.childForceExpandWidth = true;
+        ContentSizeFitter fitter =
+            contentObject.GetComponent<ContentSizeFitter>();
+        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        achievementScroll = viewportObject.GetComponent<ScrollRect>();
+        achievementScroll.viewport = viewport;
+        achievementScroll.content = achievementContent;
+        achievementScroll.horizontal = false;
+        achievementScroll.vertical = true;
+        achievementScroll.inertia = true;
+        achievementScroll.decelerationRate = 0.135f;
+        achievementScroll.movementType = ScrollRect.MovementType.Elastic;
+        achievementScroll.elasticity = 0.08f;
+        achievementScroll.scrollSensitivity = 32f;
+        RefreshScrollableList(true);
+    }
+
+    private void RefreshScrollableList(bool resetPosition)
+    {
+        if (achievementContent == null) return;
+        for (int child = achievementContent.childCount - 1;
+            child >= 0; child--)
+            Destroy(achievementContent.GetChild(child).gameObject);
+        List<int> sorted = GetSorted();
+        for (int row = 0; row < sorted.Count; row++)
+            CreateScrollableRow(sorted[row]);
+        renderedCategoryIndex = categoryIndex;
+        Canvas.ForceUpdateCanvases();
+        LayoutRebuilder.ForceRebuildLayoutImmediate(achievementContent);
+        if (resetPosition && achievementScroll != null)
+        {
+            achievementScroll.StopMovement();
+            achievementScroll.verticalNormalizedPosition = 1f;
+        }
+    }
+
+    private void CreateScrollableRow(int index)
+    {
+        RuntimeAchievementDefinition achievement = AchievementSystem.All[index];
+        int progress = AchievementSystem.GetProgress(save, index);
+        bool complete = AchievementSystem.IsComplete(save, index);
+        bool claimed = AchievementSystem.IsClaimed(save, index);
+        bool canClaim = complete && !claimed;
+        GameObject row = new GameObject("Achievement_" + achievement.Id,
+            typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+        row.transform.SetParent(achievementContent, false);
+        Image background = row.GetComponent<Image>();
+        background.sprite = FruitGardenUITheme.GetPanelSprite();
+        background.type = Image.Type.Sliced;
+        background.color = complete
+            ? new Color(1f, 0.94f, 0.76f)
+            : new Color(0.84f, 0.74f, 0.60f);
+        background.raycastTarget = true;
+        LayoutElement rowLayout = row.GetComponent<LayoutElement>();
+        rowLayout.preferredHeight = 148f;
+        rowLayout.minHeight = 116f;
+
+        Text details = CreateText(row.transform, "Details",
+            achievement.Name + "\n" + achievement.Description + "\n" +
+            FormatRewards(achievement) + "\n" +
+            Mathf.Min(progress, achievement.Target) + " / " +
+            achievement.Target, 20, TextAnchor.MiddleLeft);
+        SetRect(details.rectTransform, new Vector2(0.035f, 0.08f),
+            new Vector2(0.75f, 0.92f));
+        details.color = new Color(0.20f, 0.10f, 0.035f);
+        details.raycastTarget = false;
+
+        Button action = CreateUiButton(row.transform, "Claim",
+            claimed ? "RÉCLAMÉ" : canClaim ? "RÉCLAMER" : "EN COURS");
+        SetRect(action.GetComponent<RectTransform>(),
+            new Vector2(0.77f, 0.25f), new Vector2(0.97f, 0.75f));
+        action.interactable = canClaim;
+        if (canClaim)
+            action.onClick.AddListener(() => Claim(achievement));
+    }
+
+    private static Text CreateText(Transform parent, string name, string value,
+        int fontSize, TextAnchor alignment)
+    {
+        GameObject element = new GameObject(name,
+            typeof(RectTransform), typeof(Text));
+        element.transform.SetParent(parent, false);
+        Text text = element.GetComponent<Text>();
+        text.text = value;
+        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.fontSize = fontSize;
+        text.alignment = alignment;
+        text.resizeTextForBestFit = true;
+        text.resizeTextMinSize = 12;
+        text.resizeTextMaxSize = fontSize;
+        return text;
+    }
+
+    private static Button CreateUiButton(Transform parent, string name,
+        string label)
+    {
+        GameObject element = new GameObject(name,
+            typeof(RectTransform), typeof(Image), typeof(Button));
+        element.transform.SetParent(parent, false);
+        Image image = element.GetComponent<Image>();
+        image.sprite = FruitGardenUITheme.GetButtonSprite();
+        image.type = Image.Type.Sliced;
+        Button result = element.GetComponent<Button>();
+        Text text = CreateText(element.transform, "Label", label, 20,
+            TextAnchor.MiddleCenter);
+        SetRect(text.rectTransform, Vector2.zero, Vector2.one);
+        text.color = FruitGardenUITheme.Cream;
+        text.raycastTarget = false;
+        return result;
+    }
+
+    private static void SetRect(RectTransform rect, Vector2 minimum,
+        Vector2 maximum)
+    {
+        rect.anchorMin = minimum;
+        rect.anchorMax = maximum;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
     }
 }

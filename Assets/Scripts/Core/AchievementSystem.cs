@@ -165,7 +165,10 @@ public static class AchievementSystem
     private static RuntimeAchievementDefinition A(string id,string name,string description,
         AchievementCategory category,AchievementConditionType condition,long target,
         AchievementDifficulty difficulty,AchievementRewardDefinition reward,string subject="")
-        =>new RuntimeAchievementDefinition(id,name,description,category,condition,target,difficulty,reward,subject);
+    {
+        if(reward!=null)reward.displayName=FormatReward(reward,id);
+        return new RuntimeAchievementDefinition(id,name,description,category,condition,target,difficulty,reward,subject);
+    }
 
     public static int Count=>All.Length;
     public static void Synchronize(SaveData save)
@@ -277,11 +280,11 @@ public static class AchievementSystem
         return"Textures/UI/Icons/icon_coin";
     }
 
-    private static string FormatReward(AchievementRewardDefinition reward)
+    private static string FormatReward(AchievementRewardDefinition reward,string achievementId="")
     {
         var parts=new List<string>();
         if(reward.goldAmount>0)parts.Add(reward.goldAmount.ToString("N0")+" pièces");
-        if(reward.fragmentAmount>0)parts.Add("+"+reward.fragmentAmount+" fragments "+FragmentLabel(reward.fragmentType));
+        if(reward.fragmentAmount>0)parts.Add("+"+reward.fragmentAmount+" "+GetFragmentRewardLabel(achievementId,reward.fragmentType));
         if(!string.IsNullOrEmpty(reward.titleId))parts.Add("Titre : "+TitleName(reward.titleId));
         if(!string.IsNullOrEmpty(reward.avatarId))parts.Add("Avatar : "+AvatarName(reward.avatarId));
         if(reward.hasFeature&&reward.featureType==AchievementRewardType.GoldTargetFeature)parts.Add("Cibles Gold");
@@ -329,7 +332,12 @@ public static class AchievementSystem
     }
 
     private static int StableHash(string value){unchecked{int hash=17;for(int i=0;i<(value?.Length??0);i++)hash=hash*31+value[i];return hash;}}
-    private static string FragmentLabel(AchievementFragmentType type)=>type==AchievementFragmentType.Bolt?"de carreau":type==AchievementFragmentType.Crossbow?"d'arbalète":"d'équipement";
+    public static string GetFragmentRewardLabel(string achievementId,AchievementFragmentType type)
+    {
+        if(type==AchievementFragmentType.RandomEquipment)
+            type=(StableHash(achievementId)&1)==0?AchievementFragmentType.Crossbow:AchievementFragmentType.Bolt;
+        return type==AchievementFragmentType.Bolt?"Fragments de carreau":"Fragments d'arbalète";
+    }
     private static string TitleName(string id){switch(id){case"crossbow_novice":return"Novice de l'arbalète";case"master_archer":return"Maître archer";case"game_master":return"Maître du jeu";case"golden_legend":return"Légende dorée";case"careful_shooter":return"Tireur appliqué";case"sure_eye":return"Œil sûr";case"precision_master":return"Maître du combo";case"shooting_legend":return"Légende du combo";case"fruit_picker":return"Cueilleur";case"orchard_guardian":return"Gardien du verger";case"fruit_master":return"Maître fruitier";case"apple_shooter":return"Tireur de pommes";case"strawberry_shooter":return"Rouge fraise";case"dragon_fruit_hunter":return"Chasseur de dragons";case"garden_shooter":return"Tireur du potager";case"garden_expert":return"Expert du potager";case"garden_master":return"Maître maraîcher";case"carrot_shooter":return"Tireur de carottes";case"oops":return"Oups...";case"worrying_shooter":return"Tireur inquiétant";case"clumsy_shooter":return"Tireur maladroit";case"public_danger":return"Danger public";case"range_regular":return"Habitué du pas de tir";default:return id;}}
     private static string AvatarName(string id){switch(id){case"avatar_hawk":return"Œil de faucon";case"avatar_champion":return"Champion";case"avatar_adventurer":return"Aventurier";case"avatar_alchemist":return"Alchimiste";default:return id;}}
     private static RuntimeAchievementDefinition FindDefinition(string id){for(int i=0;i<All.Length;i++)if(All[i].Id==id)return All[i];return null;}
