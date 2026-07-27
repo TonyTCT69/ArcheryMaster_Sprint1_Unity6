@@ -77,15 +77,68 @@ public sealed class ItemInformationPopup : MonoBehaviour
     {
         string baseDescription = item.Description ?? string.Empty;
         if (item.Category == CollectionCategory.Bow)
-            return baseDescription + "\n\nPuissance de tir : +" +
-                Mathf.RoundToInt(item.ShotPowerBonus * 100f) + " %";
+            return baseDescription + "\n\n" +
+                FormatEquipmentBonuses(
+                    item.Category,
+                    item.ExperiencePercentBonus,
+                    item.GoldPercentBonus,
+                    item.ShotPowerBonus);
         if (item.Category == CollectionCategory.Arrow)
-            return baseDescription + "\n\nEXP : +" +
-                Mathf.RoundToInt(item.ExperiencePercentBonus * 100f) +
-                " %\nPièces : +" + Mathf.RoundToInt(item.GoldPercentBonus * 100f) +
-                " %\nPuissance de tir : +" +
-                Mathf.RoundToInt(item.ShotPowerBonus * 100f) + " %";
+            return baseDescription + "\n\n" +
+                FormatEquipmentBonuses(
+                    item.Category,
+                    item.ExperiencePercentBonus,
+                    item.GoldPercentBonus,
+                    item.ShotPowerBonus);
         return baseDescription;
+    }
+
+    private static string GetSkinBonuses(
+        CollectionCategory selectedCategory,
+        CollectionRarity selectedRarity)
+    {
+        if (selectedCategory == CollectionCategory.Bow)
+            return FormatEquipmentBonuses(
+                selectedCategory,
+                0f,
+                0f,
+                EquipmentRarityBonusTable.GetWeaponShotPowerBonus(
+                    (int)selectedRarity));
+
+        if (selectedCategory == CollectionCategory.Arrow)
+        {
+            ProjectileRarityBonuses bonuses =
+                EquipmentRarityBonusTable.GetProjectileBonuses(
+                    (int)selectedRarity);
+            return FormatEquipmentBonuses(
+                selectedCategory,
+                bonuses.experienceBonus,
+                bonuses.goldBonus,
+                bonuses.shotPowerBonus);
+        }
+
+        return string.Empty;
+    }
+
+    private static string FormatEquipmentBonuses(
+        CollectionCategory selectedCategory,
+        float experienceBonus,
+        float goldBonus,
+        float powerBonus)
+    {
+        if (selectedCategory == CollectionCategory.Bow)
+            return "Puissance de tir : +" +
+                Mathf.RoundToInt(powerBonus * 100f) + " %";
+
+        if (selectedCategory == CollectionCategory.Arrow)
+            return "EXP : +" +
+                Mathf.RoundToInt(experienceBonus * 100f) +
+                " %\nPièces : +" +
+                Mathf.RoundToInt(goldBonus * 100f) +
+                " %\nPuissance de tir : +" +
+                Mathf.RoundToInt(powerBonus * 100f) + " %";
+
+        return string.Empty;
     }
 
     public void ShowFamily(CollectionCategory selectedCategory, Button source)
@@ -198,7 +251,8 @@ public sealed class ItemInformationPopup : MonoBehaviour
         bool rankOk = save.playerRank >= skin.RequiredRank;
         bool fragmentsOk = fragments >= skin.RequiredFragments;
         bool goldOk = save.coins >= skin.CoinCost;
-        description.text = (rankOk ? "✓ " : "✗ ") + "Rang : " + save.playerRank + " / " + skin.RequiredRank +
+        description.text = GetSkinBonuses(category, skin.Rarity) +
+            "\n\n" + (rankOk ? "✓ " : "✗ ") + "Rang : " + save.playerRank + " / " + skin.RequiredRank +
             "\n" + (fragmentsOk ? "✓ " : "✗ ") + "Fragments : " + fragments + " / " + skin.RequiredFragments +
             "\n" + (goldOk ? "✓ " : "✗ ") + "Or : " + save.coins.ToString("N0") + " / " + skin.CoinCost.ToString("N0") +
             "\nProgression fragments : " + Mathf.Min(100, skin.RequiredFragments <= 0 ? 100 :

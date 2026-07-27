@@ -3216,9 +3216,13 @@ public sealed class GameController : MonoBehaviour
             Destroy(loadedBoltVisual);
             loadedBoltVisual = null;
         }
+        // The launched object is the loaded bolt itself. Read its world axis
+        // before detaching it so physics follows the exact visible orientation
+        // inherited from AimPivot/WeaponRig/BoltSpawnPoint.
+        Vector2 launchDirection = bolt.transform.right;
         bolt.transform.SetParent(arrowContainer, true);
         boltBody.bodyType = RigidbodyType2D.Dynamic;
-        boltBody.linearVelocity = bowPivot.right * power;
+        boltBody.linearVelocity = launchDirection * power;
 
         TrailRenderer trail = bolt.GetComponent<TrailRenderer>();
         if (trail != null)
@@ -3633,8 +3637,10 @@ public sealed class GameController : MonoBehaviour
         // V3 : arbalètes et carreaux sont uniquement cosmétiques.
         float power = GetFinalShotPower();
 
-        Vector2 velocity = bowPivot.right * power;
-        Vector2 start = arrowSpawn.position;
+        Transform trajectorySource =
+            loadedArrow != null ? loadedArrow.transform : arrowSpawn;
+        Vector2 velocity = (Vector2)trajectorySource.right * power;
+        Vector2 start = trajectorySource.position;
         Vector2 effectiveAcceleration =
             Physics2D.gravity + Vector2.right * windStrength;
 
