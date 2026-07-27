@@ -41,7 +41,6 @@ public sealed class HUDController : MonoBehaviour
 
     private Text gameOverLevelValue;
     private Text gameOverScoreValue;
-    private Text gameOverComboValue;
     private Text gameOverEarnedXpValue;
     private Text gameOverEarnedCoinsValue;
     private Text gameOverFragmentValue;
@@ -354,11 +353,11 @@ public sealed class HUDController : MonoBehaviour
 
         HorizontalLayoutGroup layout =
             containerObject.GetComponent<HorizontalLayoutGroup>();
-        layout.spacing = 12f;
+        layout.spacing = 4f;
         layout.childAlignment = TextAnchor.MiddleCenter;
         layout.childControlWidth = true;
         layout.childControlHeight = true;
-        layout.childForceExpandWidth = true;
+        layout.childForceExpandWidth = false;
         layout.childForceExpandHeight = false;
 
         for (int index = 0; index < heartImages.Length; index++)
@@ -1240,23 +1239,13 @@ public sealed class HUDController : MonoBehaviour
                 )
             );
 
-        gameOverComboValue =
-            CreateStatLine(
-                panel,
-                "COMBO MAX",
-                new Vector2(
-                    0f,
-                    30f
-                )
-            );
-
         gameOverEarnedXpValue =
             CreateStatLine(
                 panel,
                 "EXP GAGNÉE",
                 new Vector2(
                     0f,
-                    -50f
+                    30f
                 )
             );
 
@@ -1266,7 +1255,7 @@ public sealed class HUDController : MonoBehaviour
                 "PIÈCES REMPORTÉES",
                 new Vector2(
                     0f,
-                    -130f
+                    -50f
                 )
             );
 
@@ -1276,7 +1265,7 @@ public sealed class HUDController : MonoBehaviour
                 "FRAGMENTS OBTENUS",
                 new Vector2(
                     0f,
-                    -210f
+                    -130f
                 )
             );
 
@@ -1289,7 +1278,7 @@ public sealed class HUDController : MonoBehaviour
         fragmentIconRect.anchorMin =
             fragmentIconRect.anchorMax = new Vector2(0.5f, 0.5f);
         fragmentIconRect.sizeDelta = new Vector2(72f, 72f);
-        fragmentIconRect.anchoredPosition = new Vector2(-335f, -210f);
+        fragmentIconRect.anchoredPosition = new Vector2(-335f, -130f);
 
         Vector2 gameOverButtonSize =
             new Vector2(
@@ -1809,10 +1798,6 @@ public sealed class HUDController : MonoBehaviour
             gameOverScoreValue.text =
                 gameplay.HudScore
                     .ToString();
-
-            gameOverComboValue.text =
-                gameplay.HudBestComboThisRun
-                    .ToString("N0");
 
             gameOverEarnedXpValue.text =
                 "+" +

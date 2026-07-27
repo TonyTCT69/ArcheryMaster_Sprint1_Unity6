@@ -185,6 +185,19 @@ public static class VictimHitRules
     }
 }
 
+public static class ComboRunRules
+{
+    public static int ResetCurrentCombo()
+    {
+        return 0;
+    }
+
+    public static bool IsNewHistoricalRecord(int runCombo, int savedCombo)
+    {
+        return runCombo > savedCombo;
+    }
+}
+
 public static class SpecialTargetLocalization
 {
     public const string HealingPotionNameKey = "target_healing_potion_name";

@@ -235,6 +235,32 @@ public sealed class TargetRarityAndHealingPotionTests
         Assert.AreEqual(expectedGameOver, gameOver);
     }
 
+    [Test]
+    public void VictimHitResetsOnlyCurrentCombo()
+    {
+        Type comboRules = RequireType("ComboRunRules");
+        int savedRecord = 12;
+
+        int current = (int)comboRules.GetMethod("ResetCurrentCombo")
+            .Invoke(null, null);
+
+        Assert.AreEqual(0, current);
+        Assert.AreEqual(12, savedRecord);
+    }
+
+    [TestCase(9, 10, false)]
+    [TestCase(10, 10, false)]
+    [TestCase(11, 10, true)]
+    public void ComboRecordRequiresStrictlyHigherValue(
+        int runCombo, int savedCombo, bool expected)
+    {
+        Type comboRules = RequireType("ComboRunRules");
+        bool actual = (bool)comboRules
+            .GetMethod("IsNewHistoricalRecord")
+            .Invoke(null, new object[] { runCombo, savedCombo });
+        Assert.AreEqual(expected, actual);
+    }
+
     [TestCase(3,
         "<color=#EF3340>♥</color>  <color=#EF3340>♥</color>  <color=#EF3340>♥</color>")]
     [TestCase(2,

@@ -91,6 +91,33 @@ public sealed class EquipmentFragmentProgressionTests
     }
 
     [Test]
+    public void DistributionReachesEveryRewardableCrossbowAndBolt()
+    {
+        object save = NewSave();
+        Set(save, "playerRank", 1);
+        Static(customizationType, "Migrate", save);
+
+        var expected = new HashSet<string>();
+        AddRewardableIds(expected, "Bow");
+        AddRewardableIds(expected, "Arrow");
+        var received = new HashSet<string>();
+        var random = new System.Random(1729);
+
+        for (int run = 1; run <= 2000; run++)
+        {
+            Set(save, "fragmentGamesWithoutReward", 5);
+            object reward = Grant(
+                save, 40, run, () => (float)random.NextDouble());
+            Assert.IsTrue(RewardValid(reward), "Run " + run);
+            received.Add((string)Field(reward, "equipmentId"));
+        }
+
+        CollectionAssert.AreEquivalent(expected, received);
+        Assert.IsTrue(received.Contains(LastRewardableId("Bow")));
+        Assert.IsTrue(received.Contains(LastRewardableId("Arrow")));
+    }
+
+    [Test]
     public void UnlockRequiresRankFragmentsAndGoldAndConsumesExactlyOnce()
     {
         object save = EligibleSave();
@@ -180,6 +207,32 @@ public sealed class EquipmentFragmentProgressionTests
             if (!unlocked.Contains(id))
                 unlocked.Add(id);
         }
+    }
+
+    private void AddRewardableIds(HashSet<string> ids, string categoryName)
+    {
+        object category = Enum.Parse(categoryType, categoryName);
+        IList skins = (IList)Static(
+            customizationType, "GetSortedSkins", category);
+        foreach (object skin in skins)
+            if (!(bool)Field(skin, "UnlockedByDefault") &&
+                (int)Field(skin, "RequiredFragments") > 0)
+                Assert.IsTrue(ids.Add((string)Field(skin, "FragmentEquipmentId")),
+                    "Duplicate fragment identifier");
+    }
+
+    private string LastRewardableId(string categoryName)
+    {
+        object category = Enum.Parse(categoryType, categoryName);
+        IList skins = (IList)Static(
+            customizationType, "GetSortedSkins", category);
+        string result = "";
+        foreach (object skin in skins)
+            if (!(bool)Field(skin, "UnlockedByDefault") &&
+                (int)Field(skin, "RequiredFragments") > 0)
+                result = (string)Field(skin, "FragmentEquipmentId");
+        Assert.IsNotEmpty(result);
+        return result;
     }
 
     private static object Entry(Type entryType, string id, int amount)

@@ -191,8 +191,7 @@ public static class EquipmentFragmentRewardService
         {
             EquipmentSkinDefinition skin = skins[i];
             if (!skin.UnlockedByDefault && skin.RequiredFragments > 0 &&
-                !unlocked.Contains(skin.Id) &&
-                skin.RequiredRank <= save.playerRank + 20)
+                !unlocked.Contains(skin.Id))
                 result.Add(skin);
         }
         return result;

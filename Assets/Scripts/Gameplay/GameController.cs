@@ -406,6 +406,7 @@ public sealed class GameController : MonoBehaviour
     private bool runRewardGranted;
     private bool runWasNewScoreRecord;
     private bool runWasNewLevelRecord;
+    private bool runWasNewComboRecord;
 
     private bool charging;
     private bool canShoot = true;
@@ -3875,8 +3876,11 @@ public sealed class GameController : MonoBehaviour
             combo
         );
 
-        if (combo > save.bestCombo)
+        if (ComboRunRules.IsNewHistoricalRecord(combo, save.bestCombo))
+        {
+            runWasNewComboRecord = true;
             save.bestCombo = combo;
+        }
 
         if (combo > save.dailyBestCombo)
             save.dailyBestCombo = combo;
@@ -4007,6 +4011,7 @@ public sealed class GameController : MonoBehaviour
         victimHitCount++;
         save.totalVictimHits++;
         save.totalMisses++;
+        ResetCurrentCombo();
         victimReactionUntil = Time.unscaledTime + 0.65f;
 
         AudioManager.Instance.PlayMiss();
@@ -4050,10 +4055,7 @@ public sealed class GameController : MonoBehaviour
 
         save.totalMisses++;
 
-        int lostCombo =
-            combo;
-
-        combo = 0;
+        int lostCombo = ResetCurrentCombo();
         victimReactionUntil = Time.unscaledTime + 0.65f;
         AudioManager.Instance.PlayMiss();
         AudioManager.Instance.Vibrate();
@@ -4114,6 +4116,13 @@ public sealed class GameController : MonoBehaviour
         return false;
     }
 
+    private int ResetCurrentCombo()
+    {
+        int lostCombo = combo;
+        combo = ComboRunRules.ResetCurrentCombo();
+        return lostCombo;
+    }
+
     private bool TryEndGame()
     {
         if (state == GameFlowState.GameOver)
@@ -4125,6 +4134,13 @@ public sealed class GameController : MonoBehaviour
 
         if (UIManager.Instance != null)
             UIManager.Instance.ShowGameOver();
+
+        if (runWasNewComboRecord)
+        {
+            ShowNotification(
+                "NOUVEAU RECORD\nCOMBO",
+                new Color(1f, 0.82f, 0.20f));
+        }
 
         FinalizeRunReward();
         EquipmentFragmentRewardService.TryGrantForRun(
@@ -5286,6 +5302,7 @@ public sealed class GameController : MonoBehaviour
         runRewardGranted = false;
         runWasNewScoreRecord = false;
         runWasNewLevelRecord = false;
+        runWasNewComboRecord = false;
         state = GameFlowState.Playing;
         canShoot = true;
 
