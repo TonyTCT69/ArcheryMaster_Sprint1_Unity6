@@ -103,7 +103,7 @@ public sealed class GameplayLayoutSettings
         aimingWeaponRotation = -7.5f,
         // The bolt centre lies on Evora's rail. All bolt sprites point along
         // local +X; the spawn offset reaches the centre of their visible tip.
-        loadedBoltOffset = new Vector2(0.0145f, 0.0509f),
+        loadedBoltOffset = new Vector2(0.0245f, 0.0509f),
         muzzleOffset = new Vector2(0.6755f, -0.0059f),
         aimBodyOffset = new Vector2(0.025f, -0.01f),
         aimBodyRotation = -0.8f,

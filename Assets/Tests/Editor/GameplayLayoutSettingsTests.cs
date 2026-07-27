@@ -102,9 +102,9 @@ public sealed class GameplayLayoutSettingsTests
             .GetField("muzzleOffset")
             .GetValue(profile);
 
-        Assert.That(mount, Is.EqualTo(new Vector2(0.0145f, 0.0509f)));
+        Assert.That(mount, Is.EqualTo(new Vector2(0.0245f, 0.0509f)));
         Assert.That(spawn, Is.EqualTo(new Vector2(0.6755f, -0.0059f)));
-        Assert.That(mount + spawn, Is.EqualTo(new Vector2(0.69f, 0.045f)));
+        Assert.That(mount + spawn, Is.EqualTo(new Vector2(0.70f, 0.045f)));
         Assert.IsNull(profileType.GetField("loadedBoltRotation"));
     }
 
