@@ -209,7 +209,13 @@ public sealed class ItemInformationPopup : MonoBehaviour
         EquipmentSkinDefinition skin =
             displayedSkins[Mathf.Clamp(skinIndex,0,displayedSkins.Count-1)];
         SkinActionState actionState = EquipmentCustomization.GetState(save, category, skin);
-        if (actionState == SkinActionState.Available)
+        if (actionState == SkinActionState.Selected)
+        {
+            transactionBusy = true;
+            EquipmentUpgradeSystem.TryUpgrade(save, category, skin);
+            transactionBusy = false;
+        }
+        else if (actionState == SkinActionState.Available)
             EquipmentCustomization.Select(save, category, skin.Id);
         else if (actionState == SkinActionState.Unlockable)
         {
@@ -248,23 +254,79 @@ public sealed class ItemInformationPopup : MonoBehaviour
         rarity.text = "★ " + CollectionManager.GetRarityLabel(skin.Rarity);
         rarity.color = CollectionManager.GetRarityColor(skin.Rarity);
         int fragments = EquipmentFragmentInventory.GetFragments(save, skin.FragmentEquipmentId);
+        int upgradeLevel = EquipmentUpgradeSystem.GetLevel(save, skin.Id);
+        bool maximum = upgradeLevel >= EquipmentUpgradeSystem.MaximumLevel;
+        UpgradeCost upgradeCost = maximum
+            ? default(UpgradeCost)
+            : EquipmentUpgradeSystem.GetCostForTargetLevel(upgradeLevel + 1);
         bool rankOk = save.playerRank >= skin.RequiredRank;
-        bool fragmentsOk = fragments >= skin.RequiredFragments;
-        bool goldOk = save.coins >= skin.CoinCost;
-        description.text = GetSkinBonuses(category, skin.Rarity) +
-            "\n\n" + (rankOk ? "✓ " : "✗ ") + "Rang : " + save.playerRank + " / " + skin.RequiredRank +
-            "\n" + (fragmentsOk ? "✓ " : "✗ ") + "Fragments : " + fragments + " / " + skin.RequiredFragments +
-            "\n" + (goldOk ? "✓ " : "✗ ") + "Or : " + save.coins.ToString("N0") + " / " + skin.CoinCost.ToString("N0") +
-            "\nProgression fragments : " + Mathf.Min(100, skin.RequiredFragments <= 0 ? 100 :
-                Mathf.RoundToInt(fragments * 100f / skin.RequiredFragments)) + " %";
-        state.text = actionState == SkinActionState.Selected ? "SELECTIONNE" : actionState == SkinActionState.Available ? "DISPONIBLE" : "A DEBLOQUER";
-        unlockCondition.text = rankOk && fragmentsOk && goldOk
-            ? "✓ Toutes les conditions sont remplies"
-            : "✗ Conditions de déblocage incomplètes";
-        equipLabel.text = actionState == SkinActionState.Selected ? "SELECTIONNE" :
+        int requiredFragments = actionState == SkinActionState.Selected
+            ? upgradeCost.fragmentCost : skin.RequiredFragments;
+        int requiredGold = actionState == SkinActionState.Selected
+            ? upgradeCost.goldCost : skin.CoinCost;
+        bool fragmentsOk = maximum || fragments >= requiredFragments;
+        bool goldOk = maximum || save.coins >= requiredGold;
+        description.text = FormatUpgradeBonuses(
+                category, skin.Rarity, upgradeLevel,
+                Mathf.Min(EquipmentUpgradeSystem.MaximumLevel, upgradeLevel + 1)) +
+            "\n\nFragments : " + fragments + " / " + requiredFragments +
+            "\nPièces d'or : " + save.coins.ToString("N0") + " / " +
+                requiredGold.ToString("N0");
+        state.text = "NIVEAU " + upgradeLevel + " / " +
+            EquipmentUpgradeSystem.MaximumLevel;
+        unlockCondition.text = maximum ? "Niveau maximum" :
+            rankOk && fragmentsOk && goldOk
+                ? "Toutes les conditions sont remplies"
+                : "Ressources insuffisantes";
+        equipLabel.text = actionState == SkinActionState.Selected
+            ? maximum ? "NIVEAU MAXIMUM" : "AMELIORER"
+            :
             actionState == SkinActionState.Available ? "SELECTIONNER" :
             "DEBLOQUER";
-        equipButton.interactable = actionState == SkinActionState.Available || actionState == SkinActionState.Unlockable;
+        equipButton.interactable =
+            actionState == SkinActionState.Available ||
+            actionState == SkinActionState.Unlockable ||
+            (actionState == SkinActionState.Selected &&
+             EquipmentUpgradeSystem.CanUpgrade(save, category, skin));
+    }
+
+    private static string FormatUpgradeBonuses(
+        CollectionCategory selectedCategory, CollectionRarity selectedRarity,
+        int currentLevel, int nextLevel)
+    {
+        if (selectedCategory == CollectionCategory.Bow)
+        {
+            int currentScore = Mathf.RoundToInt(
+                EquipmentUpgradeSystem.GetCrossbowScoreBonus(currentLevel) * 100f);
+            int nextScore = Mathf.RoundToInt(
+                EquipmentUpgradeSystem.GetCrossbowScoreBonus(nextLevel) * 100f);
+            int currentGold = Mathf.RoundToInt(
+                EquipmentUpgradeSystem.GetCrossbowGoldBonus(currentLevel) * 100f);
+            int nextGold = Mathf.RoundToInt(
+                EquipmentUpgradeSystem.GetCrossbowGoldBonus(nextLevel) * 100f);
+            int power = Mathf.RoundToInt(
+                EquipmentRarityBonusTable.GetWeaponShotPowerBonus(
+                    (int)selectedRarity) * 100f);
+            return "Bonus de score : +" + currentScore + " % -> +" + nextScore +
+                " %\nBonus de pièces : +" + currentGold + " % -> +" + nextGold +
+                " %\nPuissance de tir : +" + power + " % -> +" + power + " %";
+        }
+
+        ProjectileRarityBonuses baseBonuses =
+            EquipmentRarityBonusTable.GetProjectileBonuses((int)selectedRarity);
+        int currentExperience = Mathf.RoundToInt((baseBonuses.experienceBonus +
+            EquipmentUpgradeSystem.GetBoltExperienceBonus(currentLevel)) * 100f);
+        int nextExperience = Mathf.RoundToInt((baseBonuses.experienceBonus +
+            EquipmentUpgradeSystem.GetBoltExperienceBonus(nextLevel)) * 100f);
+        int currentGoldBonus = Mathf.RoundToInt((baseBonuses.goldBonus +
+            EquipmentUpgradeSystem.GetBoltGoldBonus(currentLevel)) * 100f);
+        int nextGoldBonus = Mathf.RoundToInt((baseBonuses.goldBonus +
+            EquipmentUpgradeSystem.GetBoltGoldBonus(nextLevel)) * 100f);
+        int boltPower = Mathf.RoundToInt(baseBonuses.shotPowerBonus * 100f);
+        return "Bonus d'EXP : +" + currentExperience + " % -> +" +
+            nextExperience + " %\nBonus de pièces : +" + currentGoldBonus +
+            " % -> +" + nextGoldBonus + " %\nPuissance de tir : +" +
+            boltPower + " % -> +" + boltPower + " %";
     }
 
     private static SaveData CurrentSave()

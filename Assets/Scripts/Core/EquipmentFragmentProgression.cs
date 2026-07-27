@@ -10,6 +10,202 @@ public sealed class EquipmentFragmentEntry
 }
 
 [Serializable]
+public sealed class EquipmentUpgradeEntry
+{
+    public string objectId;
+    public int upgradeLevel = 1;
+}
+
+[Serializable]
+public struct UpgradeCost
+{
+    public int targetLevel;
+    public int fragmentCost;
+    public int goldCost;
+
+    public UpgradeCost(int level, int fragments, int gold)
+    {
+        targetLevel = level;
+        fragmentCost = fragments;
+        goldCost = gold;
+    }
+}
+
+public static class EquipmentUpgradeSystem
+{
+    public const int MinimumLevel = 1;
+    public const int MaximumLevel = 10;
+
+    private static readonly UpgradeCost[] costs =
+    {
+        new UpgradeCost(2, 5, 100),
+        new UpgradeCost(3, 8, 200),
+        new UpgradeCost(4, 12, 350),
+        new UpgradeCost(5, 18, 550),
+        new UpgradeCost(6, 25, 800),
+        new UpgradeCost(7, 35, 1200),
+        new UpgradeCost(8, 48, 1700),
+        new UpgradeCost(9, 65, 2400),
+        new UpgradeCost(10, 85, 3300)
+    };
+
+    public static IReadOnlyList<UpgradeCost> Costs { get { return costs; } }
+
+    public static int GetLevel(SaveData save, string objectId)
+    {
+        EquipmentUpgradeEntry entry = Find(save, objectId, false);
+        return entry == null ? MinimumLevel :
+            Mathf.Clamp(entry.upgradeLevel, MinimumLevel, MaximumLevel);
+    }
+
+    public static UpgradeCost GetCostForTargetLevel(int targetLevel)
+    {
+        int index = Mathf.Clamp(targetLevel, 2, MaximumLevel) - 2;
+        return costs[index];
+    }
+
+    public static bool CanUpgrade(
+        SaveData save, CollectionCategory category, EquipmentSkinDefinition skin)
+    {
+        if (save == null || skin == null ||
+            (category != CollectionCategory.Bow && category != CollectionCategory.Arrow) ||
+            !EquipmentCustomization.GetUnlockedSkinIds(save, category).Contains(skin.Id))
+            return false;
+        int level = GetLevel(save, skin.Id);
+        if (level >= MaximumLevel)
+            return false;
+        UpgradeCost cost = GetCostForTargetLevel(level + 1);
+        return save.coins >= cost.goldCost &&
+            EquipmentFragmentInventory.HasEnoughFragments(
+                save, skin.FragmentEquipmentId, cost.fragmentCost);
+    }
+
+    public static bool TryUpgrade(
+        SaveData save, CollectionCategory category, EquipmentSkinDefinition skin)
+    {
+        if (!CanUpgrade(save, category, skin))
+            return false;
+
+        EquipmentUpgradeEntry entry = Find(save, skin.Id, true);
+        int oldLevel = entry.upgradeLevel;
+        int oldCoins = save.coins;
+        int oldFragments =
+            EquipmentFragmentInventory.GetFragments(save, skin.FragmentEquipmentId);
+        UpgradeCost cost = GetCostForTargetLevel(oldLevel + 1);
+
+        if (!EquipmentFragmentInventory.SpendFragments(
+                save, skin.FragmentEquipmentId, cost.fragmentCost))
+            return false;
+
+        save.coins -= cost.goldCost;
+        entry.upgradeLevel = oldLevel + 1;
+        if (entry.upgradeLevel < MinimumLevel || entry.upgradeLevel > MaximumLevel)
+        {
+            entry.upgradeLevel = oldLevel;
+            save.coins = oldCoins;
+            RestoreFragments(save, skin.FragmentEquipmentId, oldFragments);
+            return false;
+        }
+
+        Persist(save);
+        return true;
+    }
+
+    public static float GetCrossbowScoreBonus(int upgradeLevel)
+    {
+        return (Mathf.Clamp(upgradeLevel, MinimumLevel, MaximumLevel) - 1) * 0.02f;
+    }
+
+    public static float GetCrossbowGoldBonus(int upgradeLevel)
+    {
+        return (Mathf.Clamp(upgradeLevel, MinimumLevel, MaximumLevel) - 1) * 0.02f;
+    }
+
+    public static float GetBoltExperienceBonus(int upgradeLevel)
+    {
+        return (Mathf.Clamp(upgradeLevel, MinimumLevel, MaximumLevel) - 1) * 0.02f;
+    }
+
+    public static float GetBoltGoldBonus(int upgradeLevel)
+    {
+        return (Mathf.Clamp(upgradeLevel, MinimumLevel, MaximumLevel) - 1) * 0.02f;
+    }
+
+    public static void Sanitize(SaveData save)
+    {
+        if (save == null)
+            return;
+        if (save.equipmentUpgrades == null)
+            save.equipmentUpgrades = new List<EquipmentUpgradeEntry>();
+        Dictionary<string, EquipmentUpgradeEntry> unique =
+            new Dictionary<string, EquipmentUpgradeEntry>(StringComparer.Ordinal);
+        for (int i = 0; i < save.equipmentUpgrades.Count; i++)
+        {
+            EquipmentUpgradeEntry entry = save.equipmentUpgrades[i];
+            if (entry == null || string.IsNullOrWhiteSpace(entry.objectId))
+                continue;
+            entry.upgradeLevel = Mathf.Clamp(
+                entry.upgradeLevel, MinimumLevel, MaximumLevel);
+            EquipmentUpgradeEntry existing;
+            if (!unique.TryGetValue(entry.objectId, out existing) ||
+                entry.upgradeLevel > existing.upgradeLevel)
+                unique[entry.objectId] = entry;
+        }
+        save.equipmentUpgrades = new List<EquipmentUpgradeEntry>(unique.Values);
+    }
+
+    public static void ResetUpgrades(SaveData save)
+    {
+        if (save != null)
+            save.equipmentUpgrades = new List<EquipmentUpgradeEntry>();
+    }
+
+    private static EquipmentUpgradeEntry Find(
+        SaveData save, string objectId, bool create)
+    {
+        if (save == null || string.IsNullOrWhiteSpace(objectId))
+            return null;
+        if (save.equipmentUpgrades == null)
+            save.equipmentUpgrades = new List<EquipmentUpgradeEntry>();
+        for (int i = 0; i < save.equipmentUpgrades.Count; i++)
+        {
+            EquipmentUpgradeEntry entry = save.equipmentUpgrades[i];
+            if (entry != null && entry.objectId == objectId)
+                return entry;
+        }
+        if (!create)
+            return null;
+        EquipmentUpgradeEntry added =
+            new EquipmentUpgradeEntry { objectId = objectId, upgradeLevel = MinimumLevel };
+        save.equipmentUpgrades.Add(added);
+        return added;
+    }
+
+    private static void RestoreFragments(SaveData save, string objectId, int amount)
+    {
+        for (int i = 0; i < save.equipmentFragments.Count; i++)
+        {
+            if (save.equipmentFragments[i].equipmentId == objectId)
+            {
+                save.equipmentFragments[i].amount = amount;
+                return;
+            }
+        }
+        save.equipmentFragments.Add(
+            new EquipmentFragmentEntry { equipmentId = objectId, amount = amount });
+    }
+
+    private static void Persist(SaveData save)
+    {
+        if (GameManager.Instance != null &&
+            GameManager.Instance.GetSharedSave() == save)
+            GameManager.Instance.SaveGame();
+        else
+            SaveSystem.Save(save);
+    }
+}
+
+[Serializable]
 public sealed class EquipmentFragmentReward
 {
     public string equipmentId = "";
@@ -163,7 +359,15 @@ public static class EquipmentFragmentRewardService
         save.lastFragmentAmount = amount;
         save.lastFragmentResultingAmount =
             EquipmentFragmentInventory.GetFragments(save, selected.FragmentEquipmentId);
-        save.lastFragmentRequiredAmount = selected.RequiredFragments;
+        bool selectedUnlocked = EquipmentCustomization.GetUnlockedSkinIds(
+            save, selected.FamilyKind == EquipmentFamilyKind.Weapon
+                ? CollectionCategory.Bow : CollectionCategory.Arrow).Contains(selected.Id);
+        int selectedLevel = EquipmentUpgradeSystem.GetLevel(save, selected.Id);
+        save.lastFragmentRequiredAmount = selectedUnlocked &&
+            selectedLevel < EquipmentUpgradeSystem.MaximumLevel
+                ? EquipmentUpgradeSystem.GetCostForTargetLevel(
+                    selectedLevel + 1).fragmentCost
+                : selected.RequiredFragments;
         return GetSavedReward(save);
     }
 
@@ -190,8 +394,12 @@ public static class EquipmentFragmentRewardService
         for (int i = 0; i < skins.Count; i++)
         {
             EquipmentSkinDefinition skin = skins[i];
-            if (!skin.UnlockedByDefault && skin.RequiredFragments > 0 &&
-                !unlocked.Contains(skin.Id))
+            bool isUnlocked = unlocked.Contains(skin.Id);
+            if ((isUnlocked &&
+                 EquipmentUpgradeSystem.GetLevel(save, skin.Id) <
+                    EquipmentUpgradeSystem.MaximumLevel) ||
+                (!isUnlocked && !skin.UnlockedByDefault &&
+                 skin.RequiredFragments > 0))
                 result.Add(skin);
         }
         return result;

@@ -243,6 +243,7 @@ public static class SaveSystem
         public long goldTargetsHit;
         public long goldHealingVialsHit;
         public List<EquipmentFragmentEntry> equipmentFragments = new List<EquipmentFragmentEntry>();
+        public List<EquipmentUpgradeEntry> equipmentUpgrades = new List<EquipmentUpgradeEntry>();
         public int fragmentGamesWithoutReward;
         public int lastFragmentRewardRunNumber = -1;
         public string lastFragmentEquipmentId = "";
@@ -796,6 +797,7 @@ public static class SaveSystem
             data.goldTargetsHit=Math.Max(data.goldTargetsHit,state.goldTargetsHit);
             data.goldHealingVialsCollected=Math.Max(data.goldHealingVialsCollected,state.goldHealingVialsHit);
             data.equipmentFragments=state.equipmentFragments??new List<EquipmentFragmentEntry>();
+            data.equipmentUpgrades=state.equipmentUpgrades??new List<EquipmentUpgradeEntry>();
             data.fragmentGamesWithoutReward=Math.Max(0,state.fragmentGamesWithoutReward);
             data.lastFragmentRewardRunNumber=state.lastFragmentRewardRunNumber;
             data.lastFragmentEquipmentId=state.lastFragmentEquipmentId??"";
@@ -836,6 +838,7 @@ public static class SaveSystem
             goldTargetsHit=data.goldTargetsHit,
             goldHealingVialsHit=data.goldHealingVialsCollected,
             equipmentFragments=data.equipmentFragments,
+            equipmentUpgrades=data.equipmentUpgrades,
             fragmentGamesWithoutReward=data.fragmentGamesWithoutReward,
             lastFragmentRewardRunNumber=data.lastFragmentRewardRunNumber,
             lastFragmentEquipmentId=data.lastFragmentEquipmentId,

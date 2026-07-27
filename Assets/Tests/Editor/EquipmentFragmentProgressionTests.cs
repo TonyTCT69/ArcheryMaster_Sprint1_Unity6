@@ -10,6 +10,7 @@ public sealed class EquipmentFragmentProgressionTests
     private Type inventoryType;
     private Type rewardServiceType;
     private Type unlockServiceType;
+    private Type upgradeSystemType;
     private Type customizationType;
     private Type categoryType;
 
@@ -20,6 +21,7 @@ public sealed class EquipmentFragmentProgressionTests
         inventoryType = Require("EquipmentFragmentInventory");
         rewardServiceType = Require("EquipmentFragmentRewardService");
         unlockServiceType = Require("EquipmentUnlockService");
+        upgradeSystemType = Require("EquipmentUpgradeSystem");
         customizationType = Require("EquipmentCustomization");
         categoryType = Require("CollectionCategory");
     }
@@ -81,11 +83,15 @@ public sealed class EquipmentFragmentProgressionTests
     }
 
     [Test]
-    public void UnlockedSkinsAreExcludedAndAllUnlockedReturnsNoReward()
+    public void FullyUpgradedUnlockedSkinsReturnNoReward()
     {
         object save = EligibleSave();
         UnlockEveryCatalogSkin(save, "Bow", "unlockedWeaponSkinIds");
         UnlockEveryCatalogSkin(save, "Arrow", "unlockedProjectileSkinIds");
+        IList upgrades = (IList)Field(save, "equipmentUpgrades");
+        Type upgradeType = Require("EquipmentUpgradeEntry");
+        AddMaximumUpgrades(upgrades, upgradeType, "Bow");
+        AddMaximumUpgrades(upgrades, upgradeType, "Arrow");
         object reward = Grant(save, 40, 8, Sequence(0f, 0f));
         Assert.IsFalse(RewardValid(reward));
     }
@@ -167,6 +173,58 @@ public sealed class EquipmentFragmentProgressionTests
         Assert.AreEqual(requiredFragments, Fragments(save, fragmentId));
     }
 
+    [TestCase("Bow", "weapon_skin_crossbow_base")]
+    [TestCase("Arrow", "projectile_skin_bolt_base")]
+    public void UpgradeToLevelTenConsumesEachCostExactlyOnce(
+        string categoryName, string objectId)
+    {
+        object save = EligibleSave();
+        object category = Enum.Parse(categoryType, categoryName);
+        object skin = Static(
+            customizationType, "GetSkin", category, objectId);
+        Set(save, "coins", 20000);
+        Static(inventoryType, "AddFragments",
+            save, objectId, 500);
+
+        for (int expected = 2; expected <= 10; expected++)
+        {
+            Assert.IsTrue((bool)Static(
+                upgradeSystemType, "TryUpgrade", save, category, skin));
+            Assert.AreEqual(expected, Static(
+                upgradeSystemType, "GetLevel", save, objectId));
+        }
+        int coins = (int)Field(save, "coins");
+        int fragments = Fragments(save, objectId);
+        Assert.IsFalse((bool)Static(
+            upgradeSystemType, "TryUpgrade", save, category, skin));
+        Assert.AreEqual(coins, Field(save, "coins"));
+        Assert.AreEqual(fragments, Fragments(save, objectId));
+    }
+
+    [TestCase(99, 5)]
+    [TestCase(100, 4)]
+    public void FailedUpgradeIsAtomicForMissingFragmentsOrGold(
+        int availableGold, int availableFragments)
+    {
+        object save = EligibleSave();
+        object category = Enum.Parse(categoryType, "Arrow");
+        object skin = Static(
+            customizationType, "GetSkin", category,
+            "projectile_skin_bolt_base");
+        Set(save, "coins", availableGold);
+        Static(inventoryType, "AddFragments",
+            save, "projectile_skin_bolt_base", availableFragments);
+
+        Assert.IsFalse((bool)Static(
+            upgradeSystemType, "TryUpgrade", save, category, skin));
+        Assert.AreEqual(availableGold, Field(save, "coins"));
+        Assert.AreEqual(availableFragments,
+            Fragments(save, "projectile_skin_bolt_base"));
+        Assert.AreEqual(1, Static(
+            upgradeSystemType, "GetLevel", save,
+            "projectile_skin_bolt_base"));
+    }
+
     private object NewSave()
     {
         return Activator.CreateInstance(saveType);
@@ -215,7 +273,7 @@ public sealed class EquipmentFragmentProgressionTests
         IList skins = (IList)Static(
             customizationType, "GetSortedSkins", category);
         foreach (object skin in skins)
-            if (!(bool)Field(skin, "UnlockedByDefault") &&
+            if ((bool)Field(skin, "UnlockedByDefault") ||
                 (int)Field(skin, "RequiredFragments") > 0)
                 Assert.IsTrue(ids.Add((string)Field(skin, "FragmentEquipmentId")),
                     "Duplicate fragment identifier");
@@ -228,11 +286,26 @@ public sealed class EquipmentFragmentProgressionTests
             customizationType, "GetSortedSkins", category);
         string result = "";
         foreach (object skin in skins)
-            if (!(bool)Field(skin, "UnlockedByDefault") &&
+            if ((bool)Field(skin, "UnlockedByDefault") ||
                 (int)Field(skin, "RequiredFragments") > 0)
                 result = (string)Field(skin, "FragmentEquipmentId");
         Assert.IsNotEmpty(result);
         return result;
+    }
+
+    private void AddMaximumUpgrades(
+        IList upgrades, Type upgradeType, string categoryName)
+    {
+        object category = Enum.Parse(categoryType, categoryName);
+        IList skins = (IList)Static(
+            customizationType, "GetSortedSkins", category);
+        foreach (object skin in skins)
+        {
+            object entry = Activator.CreateInstance(upgradeType);
+            Set(entry, "objectId", Field(skin, "Id"));
+            Set(entry, "upgradeLevel", 10);
+            upgrades.Add(entry);
+        }
     }
 
     private static object Entry(Type entryType, string id, int amount)

@@ -3145,11 +3145,6 @@ public sealed class GameController : MonoBehaviour
         }
 
         save.totalShots++;
-        EquipmentCustomization.AddShotMastery(
-            save,
-            string.IsNullOrEmpty(save.selectedWeaponId) ? EquipmentCustomization.CrossbowId : save.selectedWeaponId,
-            string.IsNullOrEmpty(save.selectedProjectileId) ? EquipmentCustomization.BoltId : save.selectedProjectileId);
-
         charging = false;
         targetCameraSize = normalCameraSize;
         canShoot = false;
@@ -3762,7 +3757,10 @@ public sealed class GameController : MonoBehaviour
                     ? RarityExperienceBonusResolver.GetFruitBonus((int)target.Rarity) * 2
                     : 0,
                 BoltExperiencePercentBonus = bolt != null
-                    ? bolt.ExperiencePercentBonus
+                    ? bolt.ExperiencePercentBonus +
+                        EquipmentUpgradeSystem.GetBoltExperienceBonus(
+                            EquipmentUpgradeSystem.GetLevel(
+                                save, save.selectedProjectileSkinId))
                     : 0f
             };
 
@@ -3853,11 +3851,6 @@ public sealed class GameController : MonoBehaviour
             save.totalVegetablesHit++;
         else
             save.totalFruitsHit++;
-        EquipmentCustomization.AddTargetHitMastery(
-            save,
-            string.IsNullOrEmpty(save.selectedWeaponId) ? EquipmentCustomization.CrossbowId : save.selectedWeaponId,
-            string.IsNullOrEmpty(save.selectedProjectileId) ? EquipmentCustomization.BoltId : save.selectedProjectileId,
-            currentTargetIsGold);
         if (currentTargetIsGold)
             SpecialGoldTargetSystem.RegisterGoldFruitHit(
                 save,EquipmentCustomization.TargetStableId(currentFruit));
@@ -3896,13 +3889,18 @@ public sealed class GameController : MonoBehaviour
             ? 50
             : 0;
 
+        float crossbowScoreBonus =
+            EquipmentUpgradeSystem.GetCrossbowScoreBonus(
+                EquipmentUpgradeSystem.GetLevel(
+                    save, save.selectedWeaponSkinId));
         int earned =
             Mathf.RoundToInt(
                 (
                     basePoints +
                     perfectBonus
                 ) *
-                multiplier
+                multiplier *
+                (1f + crossbowScoreBonus)
             );
 
         score += earned;
@@ -5056,7 +5054,10 @@ public sealed class GameController : MonoBehaviour
         yield return new WaitForSeconds(0.85f);
 
         AddCompletedLevelExperience(level);
-        score += 250;
+        score += Mathf.RoundToInt(
+            250f * (1f + EquipmentUpgradeSystem.GetCrossbowScoreBonus(
+                EquipmentUpgradeSystem.GetLevel(
+                    save, save.selectedWeaponSkinId))));
         level++;
         save.highestLevel = Mathf.Max(save.highestLevel,level);
         AchievementSystem.Synchronize(save);
@@ -5172,10 +5173,19 @@ public sealed class GameController : MonoBehaviour
         CollectionItemData equippedBolt = CollectionManager.Instance != null
             ? CollectionManager.Instance.GetItem(CollectionCategory.Arrow, activeBoltId)
             : null;
+        float crossbowGoldBonus =
+            EquipmentUpgradeSystem.GetCrossbowGoldBonus(
+                EquipmentUpgradeSystem.GetLevel(
+                    save, save.selectedWeaponSkinId));
+        float boltGoldBonus =
+            EquipmentUpgradeSystem.GetBoltGoldBonus(
+                EquipmentUpgradeSystem.GetLevel(
+                    save, save.selectedProjectileSkinId));
         finalRunCoins = RunRewardCalculator.CalculateGold(
             baseRunCoins,
             0,
-            equippedBolt != null ? equippedBolt.GoldPercentBonus : 0f);
+            (equippedBolt != null ? equippedBolt.GoldPercentBonus : 0f) +
+                crossbowGoldBonus + boltGoldBonus);
 
         save.coins +=
             finalRunCoins;

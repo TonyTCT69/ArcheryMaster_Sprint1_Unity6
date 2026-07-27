@@ -18,8 +18,8 @@ public sealed class SaveData
     public System.Collections.Generic.List<string> unlockedWeaponSkinIds = new System.Collections.Generic.List<string>();
     public System.Collections.Generic.List<string> unlockedProjectileSkinIds = new System.Collections.Generic.List<string>();
     public System.Collections.Generic.List<TargetHitCountData> targetHitCountsById = new System.Collections.Generic.List<TargetHitCountData>();
-    public System.Collections.Generic.List<EquipmentMasteryEntry> equipmentMasteryEntries = new System.Collections.Generic.List<EquipmentMasteryEntry>();
     public System.Collections.Generic.List<EquipmentFragmentEntry> equipmentFragments = new System.Collections.Generic.List<EquipmentFragmentEntry>();
+    public System.Collections.Generic.List<EquipmentUpgradeEntry> equipmentUpgrades = new System.Collections.Generic.List<EquipmentUpgradeEntry>();
     public int fragmentGamesWithoutReward = 0;
     public int lastFragmentRewardRunNumber = -1;
     public string lastFragmentEquipmentId = "";
@@ -200,8 +200,8 @@ public sealed class SaveData
         if (unlockedAchievementAvatarIds == null) unlockedAchievementAvatarIds = new System.Collections.Generic.List<string>();
         if (unlockedCrossbowSkinIds == null) unlockedCrossbowSkinIds = new System.Collections.Generic.List<string>();
         if (unlockedBoltSkinIds == null) unlockedBoltSkinIds = new System.Collections.Generic.List<string>();
-        if (equipmentMasteryEntries == null) equipmentMasteryEntries = new System.Collections.Generic.List<EquipmentMasteryEntry>();
         EquipmentFragmentInventory.Sanitize(this);
+        EquipmentUpgradeSystem.Sanitize(this);
         if (unlockedSpecialGoldTargetIds == null) unlockedSpecialGoldTargetIds = new System.Collections.Generic.List<string>();
         if (goldFruitHitCountsById == null) goldFruitHitCountsById = new System.Collections.Generic.List<TargetHitCountData>();
         if (selectedProfileTitleId == null) selectedProfileTitleId = "";

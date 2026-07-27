@@ -2,8 +2,9 @@ using System;
 using System.Collections;
 using System.Reflection;
 using NUnit.Framework;
+using UnityEngine;
 
-public sealed class EquipmentMasteryAndStatisticsTests
+public sealed class EquipmentUpgradeAndStatisticsTests
 {
     private static Type Require(string name)
     {
@@ -24,23 +25,38 @@ public sealed class EquipmentMasteryAndStatisticsTests
     private static void Set(object instance, string field, object value) => instance.GetType().GetField(field).SetValue(instance, value);
 
     [Test]
-    public void MasteryExperience_IsIndependentPerFamily()
+    public void UpgradeDefaultsToLevelOneAndIsIndependentPerObject()
     {
         object save = New("SaveData");
-        Call("EquipmentCustomization", "AddMasteryExperience", save, "weapon_test_a", EnumValue("EquipmentFamilyKind", "Weapon"), 100L);
-        object first = Call("EquipmentCustomization", "GetMasteryEntry", save, "weapon_test_a", EnumValue("EquipmentFamilyKind", "Weapon"), false);
-        object second = Call("EquipmentCustomization", "GetMasteryEntry", save, "weapon_test_b", EnumValue("EquipmentFamilyKind", "Weapon"), false);
-        Assert.AreEqual(2, Get(first, "level"));
-        Assert.IsNull(second);
+        Assert.AreEqual(1, Call(
+            "EquipmentUpgradeSystem", "GetLevel", save, "weapon_test_a"));
+        Assert.AreEqual(1, Call(
+            "EquipmentUpgradeSystem", "GetLevel", save, "weapon_test_b"));
     }
 
-    [TestCase(0L, 1)]
-    [TestCase(100L, 2)]
-    [TestCase(250L, 3)]
-    [TestCase(6500L, 10)]
-    public void MasteryCurve_UsesCumulativeThresholds(long experience, int expectedLevel)
+    [TestCase(1, 0f, 0f)]
+    [TestCase(2, 0.02f, 0.02f)]
+    [TestCase(10, 0.18f, 0.18f)]
+    public void UpgradeBonusesUseLevelOnly(
+        int level, float expectedCrossbow, float expectedBolt)
     {
-        Assert.AreEqual(expectedLevel, Call("EquipmentCustomization", "GetLevelForExperience", experience));
+        Assert.AreEqual(expectedCrossbow,
+            (float)Call(
+                "EquipmentUpgradeSystem", "GetCrossbowScoreBonus", level),
+            0.0001f);
+        Assert.AreEqual(expectedBolt,
+            (float)Call(
+                "EquipmentUpgradeSystem", "GetBoltExperienceBonus", level),
+            0.0001f);
+    }
+
+    [Test]
+    public void OldSaveWithoutUpgradeDataLoadsAtLevelOne()
+    {
+        object save = JsonUtility.FromJson("{}", Require("SaveData"));
+        Assert.AreEqual(1, Call(
+            "EquipmentUpgradeSystem", "GetLevel", save,
+            "weapon_skin_crossbow_base"));
     }
 
     [Test]
