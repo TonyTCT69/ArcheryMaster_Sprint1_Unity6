@@ -17,7 +17,6 @@ public sealed class HUDController : MonoBehaviour
 
     private Text scoreValue;
     private Text levelValue;
-    private Text livesValue;
     private Text powerValue;
     private Text windValue;
     private Text notificationText;
@@ -26,6 +25,9 @@ public sealed class HUDController : MonoBehaviour
 
     private Image powerFill;
     private Image pauseImage;
+    private readonly Image[] heartImages = new Image[3];
+    private Sprite heartFullSprite;
+    private Sprite heartEmptySprite;
     private Button pauseButton;
 
     private CanvasGroup notificationGroup;
@@ -306,11 +308,84 @@ public sealed class HUDController : MonoBehaviour
 
         livesPanelRect = lives;
 
-        livesValue =
-            CreatePanelValue(
-                lives,
-                "VIES"
+        CreateLivesDisplay(lives);
+    }
+
+    private void CreateLivesDisplay(RectTransform parent)
+    {
+        Text title =
+            CreateText(
+                parent,
+                "Title",
+                "VIES",
+                21,
+                FontStyle.Bold,
+                TextAnchor.MiddleCenter,
+                new Color(1f, 0.82f, 0.28f, 1f)
             );
+
+        title.rectTransform.anchorMin = new Vector2(0f, 0.58f);
+        title.rectTransform.anchorMax = Vector2.one;
+        title.rectTransform.offsetMin = Vector2.zero;
+        title.rectTransform.offsetMax = Vector2.zero;
+
+        heartFullSprite =
+            Resources.Load<Sprite>(
+                "Textures/UI/Hearts/Heart_Full");
+        heartEmptySprite =
+            Resources.Load<Sprite>(
+                "Textures/UI/Hearts/Heart_Empty");
+
+        GameObject containerObject =
+            new GameObject(
+                "HeartContainer",
+                typeof(RectTransform),
+                typeof(HorizontalLayoutGroup)
+            );
+
+        containerObject.transform.SetParent(parent, false);
+
+        RectTransform container =
+            containerObject.GetComponent<RectTransform>();
+        container.anchorMin = new Vector2(0f, 0f);
+        container.anchorMax = new Vector2(1f, 0.62f);
+        container.offsetMin = new Vector2(24f, 4f);
+        container.offsetMax = new Vector2(-24f, -2f);
+
+        HorizontalLayoutGroup layout =
+            containerObject.GetComponent<HorizontalLayoutGroup>();
+        layout.spacing = 12f;
+        layout.childAlignment = TextAnchor.MiddleCenter;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+
+        for (int index = 0; index < heartImages.Length; index++)
+        {
+            GameObject heartObject =
+                new GameObject(
+                    "HeartUI_" + (index + 1),
+                    typeof(RectTransform),
+                    typeof(Image),
+                    typeof(LayoutElement)
+                );
+
+            heartObject.transform.SetParent(container, false);
+
+            Image heart = heartObject.GetComponent<Image>();
+            heart.sprite = heartFullSprite;
+            heart.color = Color.white;
+            heart.preserveAspect = true;
+            heart.raycastTarget = false;
+
+            LayoutElement element =
+                heartObject.GetComponent<LayoutElement>();
+            element.preferredWidth = 58f;
+            element.preferredHeight = 58f;
+
+            heartImages[index] = heart;
+        }
     }
 
     private void CreateLevelPanel()
@@ -1931,10 +2006,7 @@ public sealed class HUDController : MonoBehaviour
         if (levelValue != null)
             levelValue.text = gameplay.HudLevel.ToString();
 
-        livesValue.text =
-            BuildLivesDisplay(
-                gameplay.HudLives,
-                gameplay.HudMaximumLives);
+        RefreshHeartSprites(currentLives);
 
         float power =
             gameplay.HudPower;
@@ -2021,6 +2093,26 @@ public sealed class HUDController : MonoBehaviour
         }
 
         return display.ToString();
+    }
+
+    private void RefreshHeartSprites(int currentLives)
+    {
+        int filled = Mathf.Clamp(currentLives, 0, heartImages.Length);
+
+        for (int index = 0; index < heartImages.Length; index++)
+        {
+            Image heart = heartImages[index];
+            if (heart == null)
+                continue;
+
+            Sprite expected =
+                index < filled
+                    ? heartFullSprite
+                    : heartEmptySprite;
+
+            if (heart.sprite != expected)
+                heart.sprite = expected;
+        }
     }
 
     private void RefreshFeedback(
