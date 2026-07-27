@@ -137,9 +137,9 @@ public static class SpecialGoldTargetSystem
         save.goldHealingVialsCollected++;
     }
 
-    public static int RestoreOneLife(int lives, int maximum)
+    public static int RestoreGoldLives(int lives, int maximum)
     {
-        return Math.Min(Math.Max(0, maximum), Math.Max(0, lives) + 1);
+        return Math.Min(Math.Max(0, maximum), Math.Max(0, lives) + 2);
     }
 
     private static bool AddUnique(List<string> values, string value)

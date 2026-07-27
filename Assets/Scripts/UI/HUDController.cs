@@ -1932,8 +1932,9 @@ public sealed class HUDController : MonoBehaviour
             levelValue.text = gameplay.HudLevel.ToString();
 
         livesValue.text =
-            "♥  x" +
-            gameplay.HudLives;
+            BuildLivesDisplay(
+                gameplay.HudLives,
+                gameplay.HudMaximumLives);
 
         float power =
             gameplay.HudPower;
@@ -1999,6 +2000,27 @@ public sealed class HUDController : MonoBehaviour
                 1f
             )
             : Color.white;
+    }
+
+    public static string BuildLivesDisplay(int currentLives, int maximumLives)
+    {
+        int slots = Mathf.Max(0, maximumLives);
+        int filled = Mathf.Clamp(currentLives, 0, slots);
+        System.Text.StringBuilder display =
+            new System.Text.StringBuilder(slots * 32);
+
+        for (int index = 0; index < slots; index++)
+        {
+            if (index > 0)
+                display.Append("  ");
+
+            display.Append(
+                index < filled
+                    ? "<color=#EF3340>♥</color>"
+                    : "<color=#FFFFFF>♥</color>");
+        }
+
+        return display.ToString();
     }
 
     private void RefreshFeedback(

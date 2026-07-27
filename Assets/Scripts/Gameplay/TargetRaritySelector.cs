@@ -174,18 +174,14 @@ public static class HealingPotionRules
 
 public static class VictimHitRules
 {
-    public const int GameOverHitCount = 2;
-
-    public static bool IsImmediateGameOver(int victimHitCount)
+    public static int GetLivesAfterHit(int currentLives)
     {
-        return victimHitCount >= GameOverHitCount;
+        return Math.Max(0, currentLives - 1);
     }
 
-    public static int GetLivesAfterHit(int currentLives, int victimHitCount)
+    public static bool IsGameOver(int currentLives)
     {
-        return IsImmediateGameOver(victimHitCount)
-            ? Math.Max(0, currentLives)
-            : Math.Max(0, currentLives - 1);
+        return currentLives <= 0;
     }
 }
 

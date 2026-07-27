@@ -11,6 +11,7 @@ public sealed class TargetRarityAndHealingPotionTests
     private Type selectorType;
     private Type potionType;
     private Type victimHitType;
+    private Type hudType;
 
     [SetUp]
     public void SetUp()
@@ -20,6 +21,7 @@ public sealed class TargetRarityAndHealingPotionTests
         selectorType = RequireType("TargetRaritySelector");
         potionType = RequireType("HealingPotionRules");
         victimHitType = RequireType("VictimHitRules");
+        hudType = RequireType("HUDController");
     }
 
     [TestCase(0, "Common")]
@@ -219,18 +221,33 @@ public sealed class TargetRarityAndHealingPotionTests
         }
     }
 
-    [TestCase(3, 1, 2, false)]
-    [TestCase(1, 1, 0, false)]
-    [TestCase(2, 2, 2, true)]
-    public void VictimHitRulesLoseOneLifeThenEndImmediately(
-        int lives, int hitCount, int expectedLives, bool expectedImmediateGameOver)
+    [TestCase(3, 2, false)]
+    [TestCase(2, 1, false)]
+    [TestCase(1, 0, true)]
+    public void VictimHitRulesLoseOneLifeAndEndOnlyAtZero(
+        int lives, int expectedLives, bool expectedGameOver)
     {
         int result = (int)victimHitType.GetMethod("GetLivesAfterHit")
-            .Invoke(null, new object[] { lives, hitCount });
-        bool gameOver = (bool)victimHitType.GetMethod("IsImmediateGameOver")
-            .Invoke(null, new object[] { hitCount });
+            .Invoke(null, new object[] { lives });
+        bool gameOver = (bool)victimHitType.GetMethod("IsGameOver")
+            .Invoke(null, new object[] { result });
         Assert.AreEqual(expectedLives, result);
-        Assert.AreEqual(expectedImmediateGameOver, gameOver);
+        Assert.AreEqual(expectedGameOver, gameOver);
+    }
+
+    [TestCase(3,
+        "<color=#EF3340>♥</color>  <color=#EF3340>♥</color>  <color=#EF3340>♥</color>")]
+    [TestCase(2,
+        "<color=#EF3340>♥</color>  <color=#EF3340>♥</color>  <color=#FFFFFF>♥</color>")]
+    [TestCase(1,
+        "<color=#EF3340>♥</color>  <color=#FFFFFF>♥</color>  <color=#FFFFFF>♥</color>")]
+    [TestCase(0,
+        "<color=#FFFFFF>♥</color>  <color=#FFFFFF>♥</color>  <color=#FFFFFF>♥</color>")]
+    public void HudAlwaysDisplaysThreeLifeSlots(int lives, string expected)
+    {
+        string display = (string)hudType.GetMethod("BuildLivesDisplay")
+            .Invoke(null, new object[] { lives, 3 });
+        Assert.AreEqual(expected, display);
     }
 
     private bool CanSpawn(int lives, int maximum, bool previous, bool active)

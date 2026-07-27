@@ -119,7 +119,10 @@ public sealed class AchievementAndGoldRewardTests
         Assert.AreEqual(1L,saveType.GetField("goldTargetsHit").GetValue(save));Assert.AreEqual(4L,saveType.GetField("totalFruitsHit").GetValue(save));
         special.GetMethod("RegisterGoldHealingPotionHit").Invoke(null,new[]{save});
         Assert.AreEqual(11,saveType.GetField("totalHits").GetValue(save));Assert.AreEqual(4L,saveType.GetField("totalFruitsHit").GetValue(save));Assert.AreEqual(2L,saveType.GetField("goldTargetsHit").GetValue(save));Assert.AreEqual(1L,saveType.GetField("goldHealingVialsCollected").GetValue(save));
-        Assert.AreEqual(2,special.GetMethod("RestoreOneLife").Invoke(null,new object[]{1,5}));Assert.AreEqual(5,special.GetMethod("RestoreOneLife").Invoke(null,new object[]{5,5}));
+        MethodInfo restoreGold = special.GetMethod("RestoreGoldLives");
+        Assert.AreEqual(3,restoreGold.Invoke(null,new object[]{1,3}));
+        Assert.AreEqual(3,restoreGold.Invoke(null,new object[]{2,3}));
+        Assert.AreEqual(3,restoreGold.Invoke(null,new object[]{3,3}));
     }
 
     private void Sync(object save)=>achievementType.GetMethod("Synchronize").Invoke(null,new[]{save});

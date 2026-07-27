@@ -530,7 +530,6 @@ public sealed class GameController : MonoBehaviour
     private float targetCameraSize = 5f;
     private float victimReactionUntil;
     private int victimHitCount;
-    private const int MaxVictimHits = VictimHitRules.GameOverHitCount;
     private float heartBreakUntil;
     private int displayedLives = 3;
     private GUIStyle hudStyle;
@@ -2486,7 +2485,7 @@ public sealed class GameController : MonoBehaviour
                 lives,MaxLives,level,save.lastGoldVialSpawnLevel,false) &&
             level - save.lastGoldVialSpawnLevel >= minimumLevelsBetweenGoldVials;
         SpecialGoldTargetType special =
-            healingVialAttemptArmed
+            spawnHealingVial
                 ? SpecialGoldTargetType.None
                 : SpecialGoldTargetSystem.Roll(
                     fruitEligible && SpecialGoldTargetSystem.IsUnlocked(
@@ -2505,7 +2504,7 @@ public sealed class GameController : MonoBehaviour
             special == SpecialGoldTargetType.GoldHealingPotion;
         currentTargetIsGold =
             special == SpecialGoldTargetType.GoldFruit;
-        previousSpawnWasHealingPotion = currentTargetIsHealingPotion;
+        previousSpawnWasHealingPotion = spawnHealingVial;
 
         if (currentTargetIsHealingPotion)
         {
@@ -3950,7 +3949,7 @@ public sealed class GameController : MonoBehaviour
         }
 
         int restoredLives = currentTargetIsGoldHealingPotion
-            ? SpecialGoldTargetSystem.RestoreOneLife(lives, MaxLives)
+            ? SpecialGoldTargetSystem.RestoreGoldLives(lives, MaxLives)
             : HealingPotionRules.RestoreOneLife(lives, MaxLives);
         if (restoredLives == lives)
             return false;
@@ -3986,7 +3985,6 @@ public sealed class GameController : MonoBehaviour
         victimHitCount++;
         save.totalVictimHits++;
         save.totalMisses++;
-        combo = 0;
         victimReactionUntil = Time.unscaledTime + 0.65f;
 
         AudioManager.Instance.PlayMiss();
@@ -3996,9 +3994,7 @@ public sealed class GameController : MonoBehaviour
 
         ShowNotification(
             "VICTIME TOUCHÉE " +
-            victimHitCount +
-            "/" +
-            MaxVictimHits,
+            victimHitCount,
             new Color(
                 1f,
                 0.30f,
@@ -4006,30 +4002,8 @@ public sealed class GameController : MonoBehaviour
             )
         );
 
-        if (victimHitCount >= MaxVictimHits)
-        {
-            TryEndGame();
+        if (!LoseLife())
             return;
-        }
-
-        displayedLives = lives;
-        int livesBeforeVictimHit = lives;
-        lives = VictimHitRules.GetLivesAfterHit(lives, victimHitCount);
-        pendingHealingVialAttempts =
-            HealingPotionRules.ArmAttemptAfterLifeLost(
-                pendingHealingVialAttempts,
-                livesBeforeVictimHit,
-                lives,
-                MaxLives);
-        heartBreakUntil = Time.unscaledTime + 1.10f;
-        AudioManager.Instance.PlayHeartBreak();
-        StartScreenShake(0.18f,0.075f);
-
-        if (lives <= 0)
-        {
-            TryEndGame();
-            return;
-        }
 
         StartCoroutine(RetryRound());
     }
@@ -4058,21 +4032,9 @@ public sealed class GameController : MonoBehaviour
             combo;
 
         combo = 0;
-        displayedLives = lives;
-        int livesBeforeMiss = lives;
-        lives--;
-        pendingHealingVialAttempts =
-            HealingPotionRules.ArmAttemptAfterLifeLost(
-                pendingHealingVialAttempts,
-                livesBeforeMiss,
-                lives,
-                MaxLives);
-        heartBreakUntil = Time.unscaledTime + 1.10f;
         victimReactionUntil = Time.unscaledTime + 0.65f;
         AudioManager.Instance.PlayMiss();
-        AudioManager.Instance.PlayHeartBreak();
         AudioManager.Instance.Vibrate();
-        StartScreenShake(0.18f,0.075f);
 
         ClearResolvedArrows();
 
@@ -4101,13 +4063,33 @@ public sealed class GameController : MonoBehaviour
             );
         }
 
-        if (lives <= 0)
-        {
-            TryEndGame();
+        if (!LoseLife())
             return;
-        }
 
         StartCoroutine(RetryRound());
+    }
+
+    private bool LoseLife()
+    {
+        displayedLives = lives;
+        int livesBeforeLoss = lives;
+        lives = VictimHitRules.GetLivesAfterHit(lives);
+        pendingHealingVialAttempts =
+            HealingPotionRules.ArmAttemptAfterLifeLost(
+                pendingHealingVialAttempts,
+                livesBeforeLoss,
+                lives,
+                MaxLives);
+
+        heartBreakUntil = Time.unscaledTime + 1.10f;
+        AudioManager.Instance.PlayHeartBreak();
+        StartScreenShake(0.18f,0.075f);
+
+        if (!VictimHitRules.IsGameOver(lives))
+            return true;
+
+        TryEndGame();
+        return false;
     }
 
     private bool TryEndGame()
