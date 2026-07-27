@@ -31,10 +31,85 @@ public struct UpgradeCost
     }
 }
 
+[Serializable]
+public sealed class BoltEvolutionTier
+{
+    public int minimumLevel;
+    public int maximumLevel;
+    public CollectionRarity rarity;
+    public string visualBoltId;
+
+    public BoltEvolutionTier(
+        int minimum, int maximum, CollectionRarity tierRarity, string skinId)
+    {
+        minimumLevel = minimum;
+        maximumLevel = maximum;
+        rarity = tierRarity;
+        visualBoltId = skinId;
+    }
+}
+
+public static class BoltEvolutionSystem
+{
+    private static readonly BoltEvolutionTier[] tiers =
+    {
+        new BoltEvolutionTier(1, 3, CollectionRarity.Common,
+            EquipmentCustomization.BoltBaseSkinId),
+        new BoltEvolutionTier(4, 7, CollectionRarity.Rare,
+            "projectile_skin_bolt_hunting"),
+        new BoltEvolutionTier(8, 11, CollectionRarity.Epic,
+            "projectile_skin_bolt_royal"),
+        new BoltEvolutionTier(12, 15, CollectionRarity.Legendary,
+            "projectile_skin_bolt_dragon_scale"),
+        new BoltEvolutionTier(16, 19, CollectionRarity.Mythic,
+            "projectile_skin_bolt_phoenix"),
+        new BoltEvolutionTier(20, 20, CollectionRarity.Ancestral,
+            "projectile_skin_bolt_divine")
+    };
+
+    public static IReadOnlyList<BoltEvolutionTier> Tiers { get { return tiers; } }
+
+    public static bool IsEvolutionProgression(string progressionBoltId)
+    {
+        return progressionBoltId == EquipmentCustomization.BoltBaseSkinId;
+    }
+
+    public static BoltEvolutionTier GetTier(int level)
+    {
+        int sanitized = Mathf.Clamp(
+            level, EquipmentUpgradeSystem.MinimumLevel,
+            EquipmentUpgradeSystem.MaxUpgradeLevel);
+        for (int i = 0; i < tiers.Length; i++)
+            if (sanitized >= tiers[i].minimumLevel &&
+                sanitized <= tiers[i].maximumLevel)
+                return tiers[i];
+        return tiers[0];
+    }
+
+    public static EquipmentSkinDefinition GetVisualSkin(
+        string progressionBoltId, int level)
+    {
+        string visualId = IsEvolutionProgression(progressionBoltId)
+            ? GetTier(level).visualBoltId : progressionBoltId;
+        return EquipmentCustomization.GetSkin(CollectionCategory.Arrow, visualId) ??
+            EquipmentCustomization.GetSkin(
+                CollectionCategory.Arrow, EquipmentCustomization.BoltBaseSkinId);
+    }
+
+    public static EquipmentSkinDefinition GetVisualSkin(
+        SaveData save, string progressionBoltId)
+    {
+        return GetVisualSkin(
+            progressionBoltId,
+            EquipmentUpgradeSystem.GetLevel(save, progressionBoltId));
+    }
+}
+
 public static class EquipmentUpgradeSystem
 {
     public const int MinimumLevel = 1;
-    public const int MaximumLevel = 10;
+    public const int MaxUpgradeLevel = 20;
+    public const int MaximumLevel = MaxUpgradeLevel;
 
     private static readonly UpgradeCost[] costs =
     {
@@ -46,7 +121,17 @@ public static class EquipmentUpgradeSystem
         new UpgradeCost(7, 35, 1200),
         new UpgradeCost(8, 48, 1700),
         new UpgradeCost(9, 65, 2400),
-        new UpgradeCost(10, 85, 3300)
+        new UpgradeCost(10, 85, 3300),
+        new UpgradeCost(11, 105, 4300),
+        new UpgradeCost(12, 128, 5500),
+        new UpgradeCost(13, 154, 6900),
+        new UpgradeCost(14, 183, 8500),
+        new UpgradeCost(15, 215, 10300),
+        new UpgradeCost(16, 250, 12300),
+        new UpgradeCost(17, 288, 14500),
+        new UpgradeCost(18, 329, 16900),
+        new UpgradeCost(19, 373, 19500),
+        new UpgradeCost(20, 420, 22300)
     };
 
     public static IReadOnlyList<UpgradeCost> Costs { get { return costs; } }
@@ -113,22 +198,30 @@ public static class EquipmentUpgradeSystem
 
     public static float GetCrossbowScoreBonus(int upgradeLevel)
     {
-        return (Mathf.Clamp(upgradeLevel, MinimumLevel, MaximumLevel) - 1) * 0.02f;
+        return GetUpgradeBonus(upgradeLevel);
     }
 
     public static float GetCrossbowGoldBonus(int upgradeLevel)
     {
-        return (Mathf.Clamp(upgradeLevel, MinimumLevel, MaximumLevel) - 1) * 0.02f;
+        return GetUpgradeBonus(upgradeLevel);
     }
 
     public static float GetBoltExperienceBonus(int upgradeLevel)
     {
-        return (Mathf.Clamp(upgradeLevel, MinimumLevel, MaximumLevel) - 1) * 0.02f;
+        return GetUpgradeBonus(upgradeLevel);
     }
 
     public static float GetBoltGoldBonus(int upgradeLevel)
     {
-        return (Mathf.Clamp(upgradeLevel, MinimumLevel, MaximumLevel) - 1) * 0.02f;
+        return GetUpgradeBonus(upgradeLevel);
+    }
+
+    private static float GetUpgradeBonus(int upgradeLevel)
+    {
+        int level = Mathf.Clamp(upgradeLevel, MinimumLevel, MaximumLevel);
+        int earlySteps = Mathf.Min(level, 10) - 1;
+        int advancedSteps = Mathf.Max(0, level - 10);
+        return earlySteps * 0.02f + advancedSteps * 0.01f;
     }
 
     public static void Sanitize(SaveData save)

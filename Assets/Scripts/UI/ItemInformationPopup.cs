@@ -248,11 +248,13 @@ public sealed class ItemInformationPopup : MonoBehaviour
         if (displayedSkins.Count == 0) return;
         skinIndex=Mathf.Clamp(skinIndex,0,displayedSkins.Count-1);
         EquipmentSkinDefinition skin = displayedSkins[skinIndex];
+        EquipmentSkinDefinition visualSkin = category == CollectionCategory.Arrow
+            ? BoltEvolutionSystem.GetVisualSkin(save, skin.Id) : skin;
         SkinActionState actionState = EquipmentCustomization.GetState(save, category, skin);
-        itemName.text = family.DisplayName + " - " + skin.DisplayName;
-        icon.texture = Resources.Load<Texture2D>(skin.ResourcePath);
-        rarity.text = "★ " + CollectionManager.GetRarityLabel(skin.Rarity);
-        rarity.color = CollectionManager.GetRarityColor(skin.Rarity);
+        itemName.text = family.DisplayName + " - " + visualSkin.DisplayName;
+        icon.texture = Resources.Load<Texture2D>(visualSkin.ResourcePath);
+        rarity.text = "★ " + CollectionManager.GetRarityLabel(visualSkin.Rarity);
+        rarity.color = CollectionManager.GetRarityColor(visualSkin.Rarity);
         int fragments = EquipmentFragmentInventory.GetFragments(save, skin.FragmentEquipmentId);
         int upgradeLevel = EquipmentUpgradeSystem.GetLevel(save, skin.Id);
         bool maximum = upgradeLevel >= EquipmentUpgradeSystem.MaximumLevel;
@@ -268,10 +270,27 @@ public sealed class ItemInformationPopup : MonoBehaviour
         bool goldOk = maximum || save.coins >= requiredGold;
         description.text = FormatUpgradeBonuses(
                 category, skin.Rarity, upgradeLevel,
-                Mathf.Min(EquipmentUpgradeSystem.MaximumLevel, upgradeLevel + 1)) +
-            "\n\nFragments : " + fragments + " / " + requiredFragments +
-            "\nPièces d'or : " + save.coins.ToString("N0") + " / " +
-                requiredGold.ToString("N0");
+                Mathf.Min(EquipmentUpgradeSystem.MaximumLevel, upgradeLevel + 1));
+        if (category == CollectionCategory.Arrow &&
+            BoltEvolutionSystem.IsEvolutionProgression(skin.Id) && !maximum)
+        {
+            BoltEvolutionTier currentTier = BoltEvolutionSystem.GetTier(upgradeLevel);
+            BoltEvolutionTier nextTier = BoltEvolutionSystem.GetTier(upgradeLevel + 1);
+            if (currentTier.visualBoltId != nextTier.visualBoltId)
+            {
+                EquipmentSkinDefinition nextVisual =
+                    BoltEvolutionSystem.GetVisualSkin(skin.Id, upgradeLevel + 1);
+                description.text += "\n\nProchaine amélioration :\nNiveau " +
+                    (upgradeLevel + 1) + "\n" +
+                    CollectionManager.GetRarityLabel(nextVisual.Rarity) + "\n" +
+                    nextVisual.DisplayName;
+            }
+        }
+        if (!maximum)
+            description.text +=
+                "\n\nFragments : " + fragments + " / " + requiredFragments +
+                "\nPièces d'or : " + save.coins.ToString("N0") + " / " +
+                    requiredGold.ToString("N0");
         state.text = "NIVEAU " + upgradeLevel + " / " +
             EquipmentUpgradeSystem.MaximumLevel;
         unlockCondition.text = maximum ? "Niveau maximum" :

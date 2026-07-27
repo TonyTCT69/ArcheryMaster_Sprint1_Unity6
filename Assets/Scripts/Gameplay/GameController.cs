@@ -1363,7 +1363,10 @@ public sealed class GameController : MonoBehaviour
 
         int bowIndex = Mathf.Clamp(activeCrossbowId,0,bowSprites.Length - 1);
         bowSprite = bowSprites[bowIndex];
-        int arrowIndex = activeBoltId;
+        EquipmentSkinDefinition evolvedBolt =
+            BoltEvolutionSystem.GetVisualSkin(save, save.selectedProjectileSkinId);
+        int arrowIndex = evolvedBolt != null
+            ? evolvedBolt.LegacyId : activeBoltId;
 
         int arrowSpriteIndex = arrowIndex >= 4 ? arrowIndex + 1 : arrowIndex;
         arrowSprite = LoadSprite(

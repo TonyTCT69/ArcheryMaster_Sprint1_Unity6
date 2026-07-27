@@ -37,6 +37,8 @@ public sealed class EquipmentUpgradeAndStatisticsTests
     [TestCase(1, 0f, 0f)]
     [TestCase(2, 0.02f, 0.02f)]
     [TestCase(10, 0.18f, 0.18f)]
+    [TestCase(11, 0.19f, 0.19f)]
+    [TestCase(20, 0.28f, 0.28f)]
     public void UpgradeBonusesUseLevelOnly(
         int level, float expectedCrossbow, float expectedBolt)
     {
@@ -48,6 +50,66 @@ public sealed class EquipmentUpgradeAndStatisticsTests
             (float)Call(
                 "EquipmentUpgradeSystem", "GetBoltExperienceBonus", level),
             0.0001f);
+    }
+
+    [Test]
+    public void UpgradeCostsCoverEveryTargetLevelThroughTwenty()
+    {
+        IList costs = (IList)Require("EquipmentUpgradeSystem")
+            .GetProperty("Costs").GetValue(null);
+        Assert.AreEqual(19, costs.Count);
+        int previousFragments = 0;
+        int previousGold = 0;
+        for (int i = 0; i < costs.Count; i++)
+        {
+            object cost = costs[i];
+            Assert.AreEqual(i + 2, Get(cost, "targetLevel"));
+            int fragments = (int)Get(cost, "fragmentCost");
+            int gold = (int)Get(cost, "goldCost");
+            Assert.Greater(fragments, previousFragments);
+            Assert.Greater(gold, previousGold);
+            previousFragments = fragments;
+            previousGold = gold;
+        }
+    }
+
+    [TestCase(1, "Common", "projectile_skin_bolt_base")]
+    [TestCase(3, "Common", "projectile_skin_bolt_base")]
+    [TestCase(4, "Rare", "projectile_skin_bolt_hunting")]
+    [TestCase(7, "Rare", "projectile_skin_bolt_hunting")]
+    [TestCase(8, "Epic", "projectile_skin_bolt_royal")]
+    [TestCase(11, "Epic", "projectile_skin_bolt_royal")]
+    [TestCase(12, "Legendary", "projectile_skin_bolt_dragon_scale")]
+    [TestCase(15, "Legendary", "projectile_skin_bolt_dragon_scale")]
+    [TestCase(16, "Mythic", "projectile_skin_bolt_phoenix")]
+    [TestCase(19, "Mythic", "projectile_skin_bolt_phoenix")]
+    [TestCase(20, "Ancestral", "projectile_skin_bolt_divine")]
+    public void BaseBoltEvolutionUsesCentralLevelTable(
+        int level, string rarity, string visualId)
+    {
+        object tier = Call("BoltEvolutionSystem", "GetTier", level);
+        Assert.AreEqual(rarity, Get(tier, "rarity").ToString());
+        Assert.AreEqual(visualId, Get(tier, "visualBoltId"));
+    }
+
+    [Test]
+    public void OldLevelTenSaveIsPreservedAndInvalidValuesAreClamped()
+    {
+        object save = New("SaveData");
+        IList upgrades = (IList)Get(save, "equipmentUpgrades");
+        object oldEntry = New("EquipmentUpgradeEntry");
+        Set(oldEntry, "objectId", "projectile_skin_bolt_base");
+        Set(oldEntry, "upgradeLevel", 10);
+        upgrades.Add(oldEntry);
+        Call("EquipmentUpgradeSystem", "Sanitize", save);
+        Assert.AreEqual(10, Call(
+            "EquipmentUpgradeSystem", "GetLevel", save,
+            "projectile_skin_bolt_base"));
+        Set(oldEntry, "upgradeLevel", 99);
+        Call("EquipmentUpgradeSystem", "Sanitize", save);
+        Assert.AreEqual(20, Call(
+            "EquipmentUpgradeSystem", "GetLevel", save,
+            "projectile_skin_bolt_base"));
     }
 
     [Test]

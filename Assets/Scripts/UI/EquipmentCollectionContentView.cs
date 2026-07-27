@@ -126,6 +126,8 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         if (save == null || family == null) return;
         string selectedId = EquipmentCustomization.GetSelectedSkinId(save, category);
         EquipmentSkinDefinition skin = EquipmentCustomization.GetSkin(category, selectedId) ?? family.Skins[0];
+        EquipmentSkinDefinition visualSkin = category == CollectionCategory.Arrow
+            ? BoltEvolutionSystem.GetVisualSkin(save, skin.Id) : skin;
         GameObject card = CreateImage("Family_" + family.Id, content, FruitGardenUITheme.GetPanelSprite(), new Color(0.72f, 0.57f, 0.34f, 1f));
         card.AddComponent<Outline>().effectColor = new Color(0.31f, 0.14f, 0.04f, 1f);
         GameObject ribbon = CreateImage("NameRibbon", card.transform, FruitGardenUITheme.GetButtonSprite(), new Color(0.35f, 0.16f, 0.05f, 1f));
@@ -133,9 +135,9 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         CreateText("Name", ribbon.transform, family.DisplayName, 23, FruitGardenUITheme.Cream);
         GameObject frame = CreateImage("PreviewFrame", card.transform, FruitGardenUITheme.GetPanelSprite(), new Color(0.16f, 0.075f, 0.025f, 1f));
         SetRect(frame.GetComponent<RectTransform>(), 0.15f, 0.34f, 0.85f, 0.80f);
-        Texture2D preview = Resources.Load<Texture2D>(skin.ResourcePath);
+        Texture2D preview = Resources.Load<Texture2D>(visualSkin.ResourcePath);
         CreatePreview(frame.transform, preview, true);
-        Text current = CreateText("CurrentSkin", card.transform, "APPARENCE ACTUELLE : " + skin.DisplayName, 15, new Color(0.30f, 0.20f, 0.12f, 1f));
+        Text current = CreateText("CurrentSkin", card.transform, "APPARENCE ACTUELLE : " + visualSkin.DisplayName, 15, new Color(0.30f, 0.20f, 0.12f, 1f));
         SetRect(current.rectTransform, 0.08f, 0.25f, 0.92f, 0.34f);
         int upgradeLevel = EquipmentUpgradeSystem.GetLevel(save, skin.Id);
         Text upgrade = CreateText(

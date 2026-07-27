@@ -21,10 +21,17 @@ public static class ArrowEffectSelection
                 ? GameManager.Instance.Save
                 : SaveSystem.Load();
 
-            int selected =
-                save != null
-                ? save.selectedEffect
-                : 0;
+            int selected = save != null ? save.selectedEffect : 0;
+            if (save != null &&
+                BoltEvolutionSystem.IsEvolutionProgression(
+                    save.selectedProjectileSkinId))
+            {
+                EquipmentSkinDefinition visual =
+                    BoltEvolutionSystem.GetVisualSkin(
+                        save, save.selectedProjectileSkinId);
+                if (visual != null && visual.LegacyId >= 0)
+                    selected = visual.LegacyId;
+            }
 
             return
                 (EquippedArrowEffect)
