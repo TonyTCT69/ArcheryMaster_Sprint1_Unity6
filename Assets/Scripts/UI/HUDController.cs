@@ -42,6 +42,8 @@ public sealed class HUDController : MonoBehaviour
     private Text gameOverComboValue;
     private Text gameOverEarnedXpValue;
     private Text gameOverEarnedCoinsValue;
+    private Text gameOverFragmentValue;
+    private RawImage gameOverFragmentIcon;
     private bool gameOverActionHandled;
 
     private Rect lastSafeArea;
@@ -1134,7 +1136,7 @@ public sealed class HUDController : MonoBehaviour
                 "GameOverPanel",
                 new Vector2(
                     920f,
-                    740f
+                    820f
                 )
             );
 
@@ -1193,6 +1195,27 @@ public sealed class HUDController : MonoBehaviour
                 )
             );
 
+        gameOverFragmentValue =
+            CreateStatLine(
+                panel,
+                "FRAGMENTS OBTENUS",
+                new Vector2(
+                    0f,
+                    -210f
+                )
+            );
+
+        GameObject fragmentIconObject = new GameObject("FragmentSkinIcon");
+        fragmentIconObject.transform.SetParent(panel, false);
+        gameOverFragmentIcon = fragmentIconObject.AddComponent<RawImage>();
+        gameOverFragmentIcon.raycastTarget = false;
+        RectTransform fragmentIconRect =
+            gameOverFragmentIcon.rectTransform;
+        fragmentIconRect.anchorMin =
+            fragmentIconRect.anchorMax = new Vector2(0.5f, 0.5f);
+        fragmentIconRect.sizeDelta = new Vector2(72f, 72f);
+        fragmentIconRect.anchoredPosition = new Vector2(-335f, -210f);
+
         Vector2 gameOverButtonSize =
             new Vector2(
                 300f,
@@ -1205,7 +1228,7 @@ public sealed class HUDController : MonoBehaviour
             "REJOUER",
             new Vector2(
                 -175f,
-                -265f
+                -325f
             ),
             new Color(
                 0.16f,
@@ -1223,7 +1246,7 @@ public sealed class HUDController : MonoBehaviour
             "QUITTER",
             new Vector2(
                 175f,
-                -265f
+                -325f
             ),
             new Color(
                 0.20f,
@@ -1725,6 +1748,39 @@ public sealed class HUDController : MonoBehaviour
                 "+" +
                 gameplay.HudEarnedCoinsThisRun
                     .ToString("N0");
+
+            EquipmentFragmentReward fragmentReward =
+                EquipmentFragmentRewardService.GetSavedReward(
+                    GameManager.Instance != null
+                        ? GameManager.Instance.GetSharedSave()
+                        : SaveSystem.Load());
+            if (fragmentReward.IsValid)
+            {
+                CollectionCategory rewardCategory =
+                    fragmentReward.equipmentType == EquipmentFamilyKind.Weapon
+                        ? CollectionCategory.Bow
+                        : CollectionCategory.Arrow;
+                EquipmentSkinDefinition rewardSkin =
+                    EquipmentCustomization.GetSkin(
+                        rewardCategory, fragmentReward.equipmentId);
+                string rewardName = rewardSkin != null
+                    ? rewardSkin.DisplayName
+                    : fragmentReward.equipmentId;
+                gameOverFragmentValue.text =
+                    rewardName + "  +" + fragmentReward.amount +
+                    "\n" + fragmentReward.resultingAmount +
+                    " / " + fragmentReward.requiredAmount;
+                gameOverFragmentIcon.texture = rewardSkin != null
+                    ? Resources.Load<Texture2D>(rewardSkin.ResourcePath)
+                    : null;
+                gameOverFragmentIcon.gameObject.SetActive(
+                    gameOverFragmentIcon.texture != null);
+            }
+            else
+            {
+                gameOverFragmentValue.text = "Aucun fragment obtenu";
+                gameOverFragmentIcon.gameObject.SetActive(false);
+            }
         }
 
         pauseButton.gameObject.SetActive(

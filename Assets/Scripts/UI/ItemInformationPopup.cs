@@ -81,6 +81,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
         returnButton = source;
         customizationMode = true;
         awaitingConfirmation = false;
+        SetCloseLabel("FERMER");
         displayedSkins = EquipmentCustomization.GetSortedSkins(category);
         if (displayedSkins.Count == 0)
             return;
@@ -127,6 +128,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
         if (displayedSkins.Count == 0) return;
         skinIndex = (skinIndex + direction + displayedSkins.Count) % displayedSkins.Count;
         awaitingConfirmation = false;
+        SetCloseLabel("FERMER");
         RefreshCustomization();
     }
 
@@ -146,14 +148,18 @@ public sealed class ItemInformationPopup : MonoBehaviour
             if (!awaitingConfirmation)
             {
                 awaitingConfirmation = true;
-                equipLabel.text = "CONFIRMER LE DEBLOCAGE";
-                description.text = "Debloquer " + skin.DisplayName + " pour " + skin.CoinCost + " pieces ?";
+                equipLabel.text = "CONFIRMER";
+                SetCloseLabel("ANNULER");
+                description.text = "Débloquer " + skin.DisplayName + " ?\n\nCoût :\n" +
+                    skin.RequiredFragments + " fragments\n" +
+                    skin.CoinCost.ToString("N0") + " pièces d'or\n\nAppuyez à nouveau pour confirmer.";
                 return;
             }
             transactionBusy = true;
             EquipmentCustomization.TryUnlock(save, category, skin.Id);
             transactionBusy = false;
             awaitingConfirmation = false;
+            SetCloseLabel("FERMER");
         }
         RefreshCustomization();
         refreshMenu?.Invoke();
@@ -173,23 +179,37 @@ public sealed class ItemInformationPopup : MonoBehaviour
         icon.texture = Resources.Load<Texture2D>(skin.ResourcePath);
         rarity.text = "★ " + CollectionManager.GetRarityLabel(skin.Rarity);
         rarity.color = CollectionManager.GetRarityColor(skin.Rarity);
-        int requiredMastery = EquipmentCustomization.GetRequiredMasteryLevel(skin.Rarity);
-        int currentMastery = EquipmentCustomization.GetMasteryLevel(save, family.Id);
-        description.text = "Maitrise " + family.DisplayName + " : niveau " + currentMastery + " / " + requiredMastery +
-            "\n" + SkinObjectiveEvaluator.Describe(save, skin.UnlockObjective) + "\nCout : " + skin.CoinCost + " pieces";
+        int fragments = EquipmentFragmentInventory.GetFragments(save, skin.FragmentEquipmentId);
+        bool rankOk = save.playerRank >= skin.RequiredRank;
+        bool fragmentsOk = fragments >= skin.RequiredFragments;
+        bool goldOk = save.coins >= skin.CoinCost;
+        description.text = (rankOk ? "✓ " : "✗ ") + "Rang : " + save.playerRank + " / " + skin.RequiredRank +
+            "\n" + (fragmentsOk ? "✓ " : "✗ ") + "Fragments : " + fragments + " / " + skin.RequiredFragments +
+            "\n" + (goldOk ? "✓ " : "✗ ") + "Or : " + save.coins.ToString("N0") + " / " + skin.CoinCost.ToString("N0") +
+            "\nProgression fragments : " + Mathf.Min(100, skin.RequiredFragments <= 0 ? 100 :
+                Mathf.RoundToInt(fragments * 100f / skin.RequiredFragments)) + " %";
         state.text = actionState == SkinActionState.Selected ? "SELECTIONNE" : actionState == SkinActionState.Available ? "DISPONIBLE" : "A DEBLOQUER";
-        unlockCondition.text = (currentMastery >= requiredMastery ? "OK " : "X ") + "Maitrise requise : " + requiredMastery;
+        unlockCondition.text = rankOk && fragmentsOk && goldOk
+            ? "✓ Toutes les conditions sont remplies"
+            : "✗ Conditions de déblocage incomplètes";
         equipLabel.text = actionState == SkinActionState.Selected ? "SELECTIONNE" :
             actionState == SkinActionState.Available ? "SELECTIONNER" :
-            actionState == SkinActionState.MasteryInsufficient ? "MAITRISE INSUFFISANTE" :
-            actionState == SkinActionState.ObjectiveIncomplete ? "OBJECTIF INCOMPLET" :
-            actionState == SkinActionState.CoinsInsufficient ? "PIECES INSUFFISANTES" : "DEBLOQUER";
+            "DEBLOQUER";
         equipButton.interactable = actionState == SkinActionState.Available || actionState == SkinActionState.Unlockable;
     }
 
     private static SaveData CurrentSave()
     {
         return GameManager.Instance != null ? GameManager.Instance.GetSharedSave() : SaveSystem.Load();
+    }
+
+    private void SetCloseLabel(string value)
+    {
+        if (closeButton == null)
+            return;
+        Text label = closeButton.GetComponentInChildren<Text>();
+        if (label != null)
+            label.text = value;
     }
 
     private void Build(Transform parent)

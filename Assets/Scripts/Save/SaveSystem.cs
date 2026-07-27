@@ -242,6 +242,14 @@ public static class SaveSystem
         public List<TargetHitCountData> goldFruitHits = new List<TargetHitCountData>();
         public long goldTargetsHit;
         public long goldHealingVialsHit;
+        public List<EquipmentFragmentEntry> equipmentFragments = new List<EquipmentFragmentEntry>();
+        public int fragmentGamesWithoutReward;
+        public int lastFragmentRewardRunNumber = -1;
+        public string lastFragmentEquipmentId = "";
+        public int lastFragmentEquipmentType;
+        public int lastFragmentAmount;
+        public int lastFragmentResultingAmount;
+        public int lastFragmentRequiredAmount;
     }
 
     private static SaveData LoadLegacyPlayerPrefs()
@@ -787,6 +795,14 @@ public static class SaveSystem
             data.goldFruitHitCountsById=state.goldFruitHits??new List<TargetHitCountData>();
             data.goldTargetsHit=Math.Max(data.goldTargetsHit,state.goldTargetsHit);
             data.goldHealingVialsCollected=Math.Max(data.goldHealingVialsCollected,state.goldHealingVialsHit);
+            data.equipmentFragments=state.equipmentFragments??new List<EquipmentFragmentEntry>();
+            data.fragmentGamesWithoutReward=Math.Max(0,state.fragmentGamesWithoutReward);
+            data.lastFragmentRewardRunNumber=state.lastFragmentRewardRunNumber;
+            data.lastFragmentEquipmentId=state.lastFragmentEquipmentId??"";
+            data.lastFragmentEquipmentType=state.lastFragmentEquipmentType;
+            data.lastFragmentAmount=Math.Max(0,state.lastFragmentAmount);
+            data.lastFragmentResultingAmount=Math.Max(0,state.lastFragmentResultingAmount);
+            data.lastFragmentRequiredAmount=Math.Max(0,state.lastFragmentRequiredAmount);
             SpecialGoldTargetSystem.RepairPermanentUnlocks(data);
         }
         catch(Exception exception)
@@ -818,7 +834,15 @@ public static class SaveSystem
             specialGoldTargets=data.unlockedSpecialGoldTargetIds,
             goldFruitHits=data.goldFruitHitCountsById,
             goldTargetsHit=data.goldTargetsHit,
-            goldHealingVialsHit=data.goldHealingVialsCollected
+            goldHealingVialsHit=data.goldHealingVialsCollected,
+            equipmentFragments=data.equipmentFragments,
+            fragmentGamesWithoutReward=data.fragmentGamesWithoutReward,
+            lastFragmentRewardRunNumber=data.lastFragmentRewardRunNumber,
+            lastFragmentEquipmentId=data.lastFragmentEquipmentId,
+            lastFragmentEquipmentType=data.lastFragmentEquipmentType,
+            lastFragmentAmount=data.lastFragmentAmount,
+            lastFragmentResultingAmount=data.lastFragmentResultingAmount,
+            lastFragmentRequiredAmount=data.lastFragmentRequiredAmount
         };
         PlayerPrefs.SetString(AchievementRewardStateKey,JsonUtility.ToJson(state));
     }

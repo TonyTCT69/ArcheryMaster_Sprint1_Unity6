@@ -4078,6 +4078,8 @@ public sealed class GameController : MonoBehaviour
             UIManager.Instance.ShowGameOver();
 
         FinalizeRunReward();
+        EquipmentFragmentRewardService.TryGrantForRun(
+            save, Mathf.Max(1, level), save.totalGames);
         SaveProgress();
         AchievementSystem.Synchronize(save);
         OnlineLeaderboardManager.NotifyValidatedGameOver(score);
