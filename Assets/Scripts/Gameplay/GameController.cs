@@ -420,8 +420,6 @@ public sealed class GameController : MonoBehaviour
     private Vector2 shotDragStart;
     private Vector2 shotPointerPosition;
     private float shotStartAngle;
-    private const float MinimumReleasePower = 0.04f;
-    private const float PowerDragScreenRatio = 0.42f;
 
     // Correctif 19 : le carreau suit le geste de mise en puissance.
     // Un glissement vers la gauche fait reculer le carreau dans le même sens.
@@ -472,8 +470,7 @@ public sealed class GameController : MonoBehaviour
         ReturnToIdle
     }
 
-    public bool HudUsesPowerGauge =>
-        GetActiveWeaponPowerMode() == WeaponPowerMode.Charged;
+    public bool HudUsesPowerGauge => false;
     private EvoraWeaponAnimationState evoraWeaponAnimationState;
     private float evoraWeaponAnimationStartedAt;
     private bool evoraReleaseEventPending;
@@ -549,8 +546,6 @@ public sealed class GameController : MonoBehaviour
     private int roundSummaryReward;
     private int roundSummaryLevel;
 
-    private const float MinPower = 9.5f;
-    private const float MaxPower = 24f;
     private const float ChargeDuration = 1.15f;
 
     // Correctif 14 : taille visuelle unique du Carreau de Base à toutes les étapes.
@@ -2907,10 +2902,7 @@ public sealed class GameController : MonoBehaviour
     {
         charging = true;
         chargeStart = Time.time;
-        charge01 =
-            GetActiveWeaponPowerMode() == WeaponPowerMode.Fixed
-                ? 1f
-                : 0f;
+        charge01 = 1f;
 
         shotDragStart =
             PointerPosition();
@@ -2942,45 +2934,8 @@ public sealed class GameController : MonoBehaviour
             shotPointerPosition
         );
 
-        if (GetActiveWeaponPowerMode() == WeaponPowerMode.Fixed)
-        {
-            UpdateTrajectory();
-            SetTrajectoryVisible(true);
-            if (activeWeaponVisualProfile != null &&
-                Time.unscaledTime - evoraWeaponAnimationStartedAt >=
-                activeWeaponVisualProfile.aimDuration)
-                SetEvoraWeaponAnimationState(EvoraWeaponAnimationState.AimLoop);
-            return;
-        }
-
-        float requiredDrag =
-            Mathf.Max(
-                120f,
-                Screen.width *
-                PowerDragScreenRatio
-            );
-
-        float horizontalPull =
-            Mathf.Max(
-                0f,
-                shotDragStart.x -
-                shotPointerPosition.x
-            );
-
-        charge01 =
-            Mathf.Clamp01(
-                horizontalPull /
-                requiredDrag
-            );
-
-        UpdateLoadedBoltPullback();
-
         UpdateTrajectory();
-
-        SetTrajectoryVisible(
-            charge01 >=
-            MinimumReleasePower
-        );
+        SetTrajectoryVisible(true);
         if (activeWeaponVisualProfile != null &&
             Time.unscaledTime - evoraWeaponAnimationStartedAt >=
             activeWeaponVisualProfile.aimDuration)
@@ -3025,43 +2980,8 @@ public sealed class GameController : MonoBehaviour
             shotPointerPosition
         );
 
-        if (GetActiveWeaponPowerMode() == WeaponPowerMode.Fixed)
-        {
-            charge01 = 1f;
-            Shoot();
-            return;
-        }
-
-        float requiredDrag =
-            Mathf.Max(
-                120f,
-                Screen.width *
-                PowerDragScreenRatio
-            );
-
-        float horizontalPull =
-            Mathf.Max(
-                0f,
-                shotDragStart.x -
-                shotPointerPosition.x
-            );
-
-        charge01 =
-            Mathf.Clamp01(
-                horizontalPull /
-                requiredDrag
-            );
-
-        UpdateLoadedBoltPullback();
-
-        if (charge01 >=
-            MinimumReleasePower)
-        {
-            Shoot();
-            return;
-        }
-
-        CancelTouchShot();
+        charge01 = 1f;
+        Shoot();
     }
 
     private void CancelTouchShot()
@@ -3261,10 +3181,7 @@ public sealed class GameController : MonoBehaviour
             loadedArrow = null;
             loadedArrowBody = null;
         }
-        charge01 =
-            GetActiveWeaponPowerMode() == WeaponPowerMode.Fixed
-                ? 1f
-                : 0f;
+        charge01 = 1f;
     }
 
     private void SetEvoraWeaponAnimationState(
@@ -3671,32 +3588,9 @@ public sealed class GameController : MonoBehaviour
             dot.gameObject.SetActive(visible);
     }
 
-    private WeaponPowerMode GetActiveWeaponPowerMode()
-    {
-        CollectionItemData weapon = CollectionManager.Instance != null
-            ? CollectionManager.Instance.GetItem(CollectionCategory.Bow, activeCrossbowId)
-            : null;
-        return weapon != null ? weapon.PowerMode : WeaponPowerMode.Fixed;
-    }
-
     private float GetFinalShotPower()
     {
-        CollectionManager collection = CollectionManager.Instance;
-        CollectionItemData weapon = collection != null
-            ? collection.GetItem(CollectionCategory.Bow, activeCrossbowId)
-            : null;
-        CollectionItemData bolt = collection != null
-            ? collection.GetItem(CollectionCategory.Arrow, activeBoltId)
-            : null;
-        WeaponPowerMode mode = weapon != null ? weapon.PowerMode : WeaponPowerMode.Fixed;
-        float rawPower = ShotPowerCalculator.GetRawShotPower(
-            mode,
-            weapon != null ? weapon.BaseShotPower : MaxPower,
-            Mathf.Lerp(MinPower, MaxPower, charge01));
-        return ShotPowerCalculator.Calculate(
-            rawPower,
-            weapon != null ? weapon.ShotPowerBonus : 0f,
-            bolt != null ? bolt.ShotPowerBonus : 0f);
+        return GameplayTuning.DefaultShotPower;
     }
 
     // Compatibilité avec ArrowController V3.
@@ -3931,7 +3825,7 @@ public sealed class GameController : MonoBehaviour
             effectsRoot
         );
 
-        fruit.gameObject.SetActive(false);
+        StartCoroutine(AnimateFruitImpact());
         SpawnFruitSplit(impactPoint);
 
         SpawnImpactEffect(impactPoint, perfect);
@@ -4647,73 +4541,95 @@ public sealed class GameController : MonoBehaviour
 
     private void SpawnImpactEffect(Vector2 position, bool perfect)
     {
-        EquippedArrowEffect equippedEffect =
-            ArrowEffectSelection.Current;
+        Color fruitColor = GetFruitParticleColor();
+        int particleCount = perfect ? 15 : 10;
 
-        Color elementalColor =
-            ArrowEffectSelection.GetColor();
-
-        int comboBonus =
-            Mathf.Clamp(
-                combo / 3,
-                0,
-                6
-            );
-
-        int fragmentCount =
-            (perfect ? 11 : 6) +
-            comboBonus;
-
-        int sparkCount =
-            (perfect ? 12 : 4) +
-            comboBonus * 2;
-
-        for (int i = 0; i < fragmentCount; i++)
+        GameObject flash = CreateSprite(
+            "FruitImpactFlash",
+            flashSprite,
+            effectsRoot,
+            position,
+            Vector3.one * (perfect ? 0.26f : 0.20f),
+            39);
+        SpriteRenderer flashRenderer = flash.GetComponent<SpriteRenderer>();
+        if (flashRenderer != null)
         {
+            Color flashColor = Color.Lerp(fruitColor, Color.white, 0.28f);
+            flashColor.a = 0.82f;
+            flashRenderer.color = flashColor;
+        }
+        StartCoroutine(AnimateFruitImpactFlash(flash.transform));
+
+        for (int i = 0; i < particleCount; i++)
+        {
+            bool juicePixel = i % 3 == 0;
             CreateEffectPieceTinted(
-                fragmentSprite,
+                juicePixel ? juiceSprite : fragmentSprite,
                 position,
-                1.45f,
-                perfect ? 4.8f : 3.8f,
-                perfect ? 0.70f : 0.55f,
-                Color.Lerp(
-                    Color.white,
-                    elementalColor,
-                    0.36f
-                ),
-                Random.Range(0.34f,0.72f),
-                0.70f
+                1.0f,
+                perfect ? 4.1f : 3.4f,
+                Random.Range(0.25f, 0.45f),
+                Color.Lerp(fruitColor, Color.white,
+                    juicePixel ? 0.18f : Random.Range(0f, 0.12f)),
+                Random.Range(0.16f, 0.34f),
+                0.78f
             );
         }
+    }
 
-        for (int i = 0; i < sparkCount; i++)
+    private IEnumerator AnimateFruitImpactFlash(Transform flash)
+    {
+        const float duration = 0.10f;
+        float start = Time.unscaledTime;
+        Vector3 startScale = flash != null ? flash.localScale : Vector3.one;
+        while (flash != null && Time.unscaledTime - start < duration)
         {
-            CreateEffectPieceTinted(
-                sparkSprite,
-                position,
-                1.9f,
-                perfect ? 6.2f : 4.9f,
-                perfect ? 0.58f : 0.42f,
-                elementalColor,
-                Random.Range(0.24f,0.58f),
-                equippedEffect == EquippedArrowEffect.DragonScale
-                    ? 0.18f
-                    : 0.42f
-            );
+            float t = (Time.unscaledTime - start) / duration;
+            flash.localScale = startScale * Mathf.Lerp(0.72f, 1.18f, t);
+            SpriteRenderer renderer = flash.GetComponent<SpriteRenderer>();
+            if (renderer != null)
+            {
+                Color color = renderer.color;
+                color.a = 0.82f * (1f - t);
+                renderer.color = color;
+            }
+            yield return null;
         }
+        if (flash != null)
+            Destroy(flash.gameObject);
+    }
 
-        SpawnElementalImpactBurst(
-            position,
-            equippedEffect,
-            elementalColor,
-            perfect
-        );
-
-        SpawnImpactRing(
-            position,
-            elementalColor,
-            perfect
-        );
+    private IEnumerator AnimateFruitImpact()
+    {
+        if (fruit == null)
+            yield break;
+        Vector3 originalScale = fruit.localScale;
+        const float duration = 0.14f;
+        float start = Time.unscaledTime;
+        CircleCollider2D fruitCollider = fruit.GetComponent<CircleCollider2D>();
+        if (fruitCollider != null)
+            fruitCollider.enabled = false;
+        while (fruit != null && Time.unscaledTime - start < duration)
+        {
+            float t = (Time.unscaledTime - start) / duration;
+            float squash = Mathf.Sin(Mathf.Clamp01(t / 0.55f) * Mathf.PI);
+            fruit.localScale = new Vector3(
+                originalScale.x * (1f + squash * 0.10f),
+                originalScale.y * (1f - squash * 0.24f),
+                originalScale.z);
+            if (fruitRenderer != null)
+            {
+                Color color = fruitRenderer.color;
+                color.a = 1f - Mathf.Clamp01((t - 0.45f) / 0.55f);
+                fruitRenderer.color = color;
+            }
+            yield return null;
+        }
+        if (fruit != null)
+        {
+            fruit.localScale = originalScale;
+            fruit.gameObject.SetActive(false);
+        }
     }
 
     private void SpawnElementalImpactBurst(

@@ -1,5 +1,5 @@
-using System.Collections.Generic;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -11,48 +11,40 @@ public sealed class AchievementMenuController : MonoBehaviour
     private SaveData save;
     private Texture2D panel;
     private Texture2D button;
-
     private GUIStyle titleStyle;
-    private GUIStyle centerStyle;
+    private GUIStyle textStyle;
+    private GUIStyle smallStyle;
     private GUIStyle buttonStyle;
     private GUIStyle invisibleButtonStyle;
-
-    private int page;
-    private int categoryIndex;
     private GameObject modalRoot;
     private CanvasGroup modalCanvasGroup;
-    private string claimFeedback="";
+    private Vector2 scrollPosition;
+    private int categoryIndex;
+    private string claimFeedback = "";
     private float claimFeedbackUntil;
+    private float claimPulseUntil;
+    private string animatedAchievementId = "";
+    private float rowAnimationStartedAt;
 
     private readonly string[] categoryNames =
     {
-        "TOUS",
-        "PROGRESSION",
-        "SCORE",
-        "COMBO",
-        "ENDURANCE",
-        "COLLECTION",
-        "SPÉCIAL"
+        "TOUS", "PROGRESSION", "SCORE", "COMBO",
+        "ENDURANCE", "COLLECTION", "SPÉCIAL"
     };
 
     private void Awake()
     {
         panel = Resources.Load<Texture2D>("Textures/UI/Theme/panel_iron_gold");
         button = Resources.Load<Texture2D>("Textures/UI/Theme/button_iron_gold");
-
-        if (panel != null)
-            panel.filterMode = FilterMode.Point;
-
-        if (button != null)
-            button.filterMode = FilterMode.Point;
-
+        if (panel != null) panel.filterMode = FilterMode.Point;
+        if (button != null) button.filterMode = FilterMode.Point;
         save = GetCurrentSave();
     }
 
     public void Initialize(MainMenuView view)
     {
-        modalRoot = new GameObject("AchievementsModalRoot", typeof(RectTransform),
-            typeof(CanvasGroup));
+        modalRoot = new GameObject("AchievementsModalRoot",
+            typeof(RectTransform), typeof(CanvasGroup));
         modalRoot.transform.SetParent(view.Root.transform, false);
         RectTransform rootRect = modalRoot.GetComponent<RectTransform>();
         rootRect.anchorMin = Vector2.zero;
@@ -61,8 +53,8 @@ public sealed class AchievementMenuController : MonoBehaviour
         rootRect.offsetMax = Vector2.zero;
         modalCanvasGroup = modalRoot.GetComponent<CanvasGroup>();
 
-        GameObject blocker = new GameObject("InputBlocker", typeof(RectTransform),
-            typeof(Image));
+        GameObject blocker = new GameObject("InputBlocker",
+            typeof(RectTransform), typeof(Image));
         blocker.transform.SetParent(modalRoot.transform, false);
         RectTransform blockerRect = blocker.GetComponent<RectTransform>();
         blockerRect.anchorMin = Vector2.zero;
@@ -78,8 +70,8 @@ public sealed class AchievementMenuController : MonoBehaviour
     public void Open()
     {
         save = GetCurrentSave();
-        page = 0;
         categoryIndex = 0;
+        scrollPosition = Vector2.zero;
         StopAllCoroutines();
         if (modalRoot != null)
         {
@@ -90,12 +82,12 @@ public sealed class AchievementMenuController : MonoBehaviour
             modalCanvasGroup.blocksRaycasts = true;
         }
         IsOpen = true;
+        rowAnimationStartedAt = Time.unscaledTime;
     }
 
     public void Close()
     {
-        if (!IsOpen)
-            return;
+        if (!IsOpen) return;
         IsOpen = false;
         LastClosedAt = Time.unscaledTime;
         StartCoroutine(ReleaseModalNextFrame());
@@ -104,8 +96,7 @@ public sealed class AchievementMenuController : MonoBehaviour
     private IEnumerator ReleaseModalNextFrame()
     {
         yield return null;
-        if (IsOpen || modalRoot == null)
-            yield break;
+        if (IsOpen || modalRoot == null) yield break;
         modalCanvasGroup.interactable = false;
         modalCanvasGroup.blocksRaycasts = false;
         modalCanvasGroup.alpha = 0f;
@@ -114,578 +105,274 @@ public sealed class AchievementMenuController : MonoBehaviour
 
     private void EnsureStyles()
     {
-        if (titleStyle != null)
-            return;
-
-        titleStyle = new GUIStyle(GUI.skin.label);
-        titleStyle.alignment = TextAnchor.MiddleCenter;
-        titleStyle.fontStyle = FontStyle.Bold;
-        titleStyle.fontSize =
-            Mathf.RoundToInt(Screen.height * 0.045f);
-        titleStyle.normal.textColor =
-            new Color(1f,0.76f,0.20f);
-
-        centerStyle = new GUIStyle(GUI.skin.label);
-        centerStyle.alignment = TextAnchor.MiddleCenter;
-        centerStyle.fontStyle = FontStyle.Bold;
-        centerStyle.fontSize =
-            Mathf.RoundToInt(Screen.height * 0.021f);
-        centerStyle.normal.textColor = Color.white;
-
-        buttonStyle = new GUIStyle(centerStyle);
-        buttonStyle.fontSize =
-            Mathf.RoundToInt(Screen.height * 0.020f);
-
+        if (titleStyle != null) return;
+        titleStyle = new GUIStyle(GUI.skin.label)
+        {
+            alignment = TextAnchor.MiddleCenter,
+            fontStyle = FontStyle.Bold,
+            fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.height * 0.038f), 22, 42)
+        };
+        titleStyle.normal.textColor = new Color(1f, 0.76f, 0.20f);
+        textStyle = new GUIStyle(GUI.skin.label)
+        {
+            alignment = TextAnchor.MiddleLeft,
+            fontStyle = FontStyle.Bold,
+            wordWrap = true,
+            clipping = TextClipping.Clip,
+            fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.height * 0.018f), 13, 22)
+        };
+        textStyle.normal.textColor = FruitGardenUITheme.Cream;
+        smallStyle = new GUIStyle(textStyle)
+        {
+            fontStyle = FontStyle.Normal,
+            fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.height * 0.014f), 11, 18)
+        };
+        buttonStyle = new GUIStyle(textStyle)
+        {
+            alignment = TextAnchor.MiddleCenter,
+            fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.height * 0.016f), 12, 19)
+        };
         invisibleButtonStyle = new GUIStyle(GUIStyle.none);
     }
 
     private Rect GetPanelRect()
     {
-        float width = Mathf.Min(Screen.width * 0.84f,1240f);
-        float height = Screen.height * 0.84f;
-
-        return new Rect(
-            (Screen.width - width) * 0.5f,
-            Screen.height * 0.07f,
-            width,
-            height
-        );
+        float width = Mathf.Min(Screen.width * 0.94f, 1240f);
+        float height = Screen.height * 0.90f;
+        return new Rect((Screen.width - width) * 0.5f,
+            Screen.height * 0.045f, width, height);
     }
 
-    private void GetRects(
-        out Rect[] categoryRects,
-        out Rect[] rowRects,
-        out Rect previousRect,
-        out Rect nextRect,
-        out Rect closeRect)
+    private List<int> GetSorted()
     {
-        Rect p = GetPanelRect();
-
-        categoryRects = new Rect[categoryNames.Length];
-
-        float categoryWidth = p.width * 0.105f;
-        float categoryGap = p.width * 0.008f;
-        float categoryStartX = p.x + p.width * 0.04f;
-
-        for (int i = 0; i < categoryRects.Length; i++)
+        bool all = categoryIndex == 0;
+        AchievementCategory category =
+            (AchievementCategory)Mathf.Max(0, categoryIndex - 1);
+        List<int> result = AchievementSystem.GetFiltered(all, category);
+        result.Sort((left, right) =>
         {
-            categoryRects[i] = new Rect(
-                categoryStartX +
-                i * (categoryWidth + categoryGap),
-                p.y + p.height * 0.15f,
-                categoryWidth,
-                p.height * 0.07f
-            );
-        }
-
-        rowRects = new Rect[5];
-
-        for (int i = 0; i < rowRects.Length; i++)
-        {
-            rowRects[i] = new Rect(
-                p.x + p.width * 0.055f,
-                p.y + p.height * (0.255f + i * 0.116f),
-                p.width * 0.89f,
-                p.height * 0.098f
-            );
-        }
-
-        previousRect = new Rect(
-            p.x + p.width * 0.12f,
-            p.y + p.height * 0.875f,
-            p.width * 0.17f,
-            p.height * 0.07f
-        );
-
-        closeRect = new Rect(
-            p.x + p.width * 0.39f,
-            p.y + p.height * 0.875f,
-            p.width * 0.22f,
-            p.height * 0.07f
-        );
-
-        nextRect = new Rect(
-            p.x + p.width * 0.71f,
-            p.y + p.height * 0.875f,
-            p.width * 0.17f,
-            p.height * 0.07f
-        );
+            int leftOrder = GetStateOrder(left);
+            int rightOrder = GetStateOrder(right);
+            int state = leftOrder.CompareTo(rightOrder);
+            return state != 0 ? state : left.CompareTo(right);
+        });
+        return result;
     }
 
-    private List<int> GetFiltered()
+    private int GetStateOrder(int index)
     {
-        bool allCategories = categoryIndex == 0;
-
-        AchievementCategory category = (AchievementCategory)Mathf.Max(0,categoryIndex - 1);
-
-        return AchievementSystem.GetFiltered(
-            allCategories,
-            category
-        );
+        bool complete = AchievementSystem.IsComplete(save, index);
+        bool claimed = AchievementSystem.IsClaimed(save, index);
+        if (complete && !claimed) return 0;
+        return claimed ? 2 : 1;
     }
 
-    private int GetPageCount()
+    private void DrawTexture(Rect rect, Texture texture, Color tint)
     {
-        return Mathf.Max(
-            1,
-            Mathf.CeilToInt(GetFiltered().Count / 5f)
-        );
+        Color previous = GUI.color;
+        GUI.color = tint;
+        GUI.DrawTexture(rect, texture != null ? texture : Texture2D.whiteTexture,
+            ScaleMode.StretchToFill);
+        GUI.color = previous;
     }
 
-    private void DrawButton(Rect rect, string label)
+    private void DrawButton(Rect rect, string label, bool enabled = true)
     {
-        if (button != null)
-        {
-            GUI.DrawTexture(
-                rect,
-                button,
-                ScaleMode.StretchToFill
-            );
-        }
-
-        RetroGUI.Label(rect,label,buttonStyle);
+        DrawTexture(rect, button, enabled ? Color.white :
+            new Color(0.46f, 0.46f, 0.46f, 1f));
+        GUIStyle style = new GUIStyle(buttonStyle);
+        style.normal.textColor = enabled ? FruitGardenUITheme.Cream :
+            new Color(0.72f, 0.72f, 0.72f);
+        GUI.Label(rect, label, style);
     }
 
     private void OnGUI()
     {
-        if (!IsOpen)
-            return;
-
+        if (!IsOpen) return;
         EnsureStyles();
         GUI.depth = -1000;
+        DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height),
+            Texture2D.whiteTexture, new Color(0f, 0f, 0f, 0.82f));
 
-        GUI.color =
-            new Color(
-                0f,
-                0f,
-                0f,
-                0.82f
-            );
+        Rect p = GetPanelRect();
+        DrawTexture(p, panel, Color.white);
+        GUI.Label(new Rect(p.x, p.y + p.height * 0.018f, p.width,
+            p.height * 0.085f), "SUCCÈS  " +
+            AchievementSystem.CountClaimed(save) + " / " +
+            AchievementSystem.Count, titleStyle);
 
-        GUI.DrawTexture(
-            new Rect(
-                0f,
-                0f,
-                Screen.width,
-                Screen.height
-            ),
-            Texture2D.whiteTexture
-        );
+        DrawCategories(p);
+        DrawAchievementList(p);
 
-        GUI.color = Color.white;
+        Rect closeRect = new Rect(p.x + p.width * 0.39f,
+            p.y + p.height * 0.916f, p.width * 0.22f, p.height * 0.060f);
+        DrawButton(closeRect, "FERMER");
+        if (GUI.Button(closeRect, GUIContent.none, invisibleButtonStyle))
+            Close();
 
-        Rect panelRect =
-            GetPanelRect();
+        if (Time.unscaledTime < claimFeedbackUntil)
+            GUI.Label(new Rect(p.x, p.y + p.height * 0.865f, p.width,
+                p.height * 0.04f), claimFeedback, buttonStyle);
+    }
 
-        if (panel != null)
+    private void DrawCategories(Rect p)
+    {
+        float gap = Mathf.Max(3f, p.width * 0.005f);
+        float width = (p.width * 0.91f - gap * (categoryNames.Length - 1)) /
+            categoryNames.Length;
+        float x = p.x + p.width * 0.045f;
+        Rect rect = new Rect(x, p.y + p.height * 0.105f,
+            width, p.height * 0.055f);
+        for (int i = 0; i < categoryNames.Length; i++)
         {
-            GUI.DrawTexture(
-                panelRect,
-                panel,
-                ScaleMode.StretchToFill
-            );
-        }
-
-        RetroGUI.Label(
-            new Rect(
-                panelRect.x,
-                panelRect.y +
-                panelRect.height * 0.025f,
-                panelRect.width,
-                panelRect.height * 0.10f
-            ),
-            "SUCCÈS  " +
-            AchievementSystem.CountClaimed(save) +
-            " / " +
-            AchievementSystem.Count,
-            titleStyle
-        );
-
-        GetRects(
-            out Rect[] categoryRects,
-            out Rect[] rowRects,
-            out Rect previousRect,
-            out Rect nextRect,
-            out Rect closeRect
-        );
-
-        for (int i = 0;
-             i < categoryRects.Length;
-             i++)
-        {
-            DrawButton(
-                categoryRects[i],
-                categoryNames[i]
-            );
-
-            if (GUI.Button(
-                    categoryRects[i],
-                    GUIContent.none,
-                    invisibleButtonStyle))
+            rect.x = x + i * (width + gap);
+            DrawButton(rect, categoryNames[i], i == categoryIndex);
+            if (GUI.Button(rect, GUIContent.none, invisibleButtonStyle))
             {
                 categoryIndex = i;
-                page = 0;
+                scrollPosition = Vector2.zero;
                 AudioManager.Instance.PlayClick();
             }
         }
+    }
 
-        List<int> filtered =
-            GetFiltered();
-
-        int pageCount =
-            GetPageCount();
-
-        page =
-            Mathf.Clamp(
-                page,
-                0,
-                pageCount - 1
-            );
-
-        for (int row = 0;
-             row < rowRects.Length;
-             row++)
+    private void DrawAchievementList(Rect p)
+    {
+        List<int> sorted = GetSorted();
+        Rect viewport = new Rect(p.x + p.width * 0.045f,
+            p.y + p.height * 0.176f, p.width * 0.91f, p.height * 0.68f);
+        float rowHeight = Mathf.Clamp(p.height * 0.145f, 104f, 154f);
+        float gap = Mathf.Clamp(p.height * 0.012f, 7f, 14f);
+        float contentHeight = Mathf.Max(viewport.height,
+            sorted.Count * (rowHeight + gap));
+        Rect content = new Rect(0f, 0f, viewport.width - 18f, contentHeight);
+        scrollPosition = GUI.BeginScrollView(viewport, scrollPosition, content,
+            false, true);
+        for (int row = 0; row < sorted.Count; row++)
         {
-            int listIndex =
-                page * 5 +
-                row;
-
-            if (listIndex >=
-                filtered.Count)
-            {
-                continue;
-            }
-
-            int achievementIndex =
-                filtered[listIndex];
-
-            RuntimeAchievementDefinition achievement =
-                AchievementSystem.All[
-                    achievementIndex
-                ];
-
-            int progress =
-                AchievementSystem.GetProgress(
-                    save,
-                    achievementIndex
-                );
-
-            bool complete =
-                AchievementSystem.IsComplete(
-                    save,
-                    achievementIndex
-                );
-
-            bool claimed =
-                AchievementSystem.IsClaimed(
-                    save,
-                    achievementIndex
-                );
-            bool canClaim=complete&&!claimed;
-
-            Rect card =
-                rowRects[row];
-
-            if (panel != null)
-            {
-                GUI.DrawTexture(
-                    card,
-                    panel,
-                    ScaleMode.StretchToFill
-                );
-            }
-
-            GUIStyle nameStyle =
-                new GUIStyle(centerStyle);
-
-            nameStyle.alignment =
-                TextAnchor.MiddleLeft;
-
-            nameStyle.fontSize =
-                Mathf.RoundToInt(
-                    Screen.height * 0.020f
-                );
-
-            nameStyle.normal.textColor =
-                complete
-                ? new Color(
-                    1f,
-                    0.80f,
-                    0.20f
-                )
-                : Color.white;
-
-            RetroGUI.Label(
-                new Rect(
-                    card.x +
-                    card.width * 0.025f,
-                    card.y +
-                    card.height * 0.02f,
-                    card.width * 0.34f,
-                    card.height * 0.40f
-                ),
-                achievement.Name,
-                nameStyle
-            );
-
-            GUIStyle smallStyle =
-                new GUIStyle(centerStyle);
-
-            smallStyle.alignment =
-                TextAnchor.MiddleLeft;
-
-            smallStyle.fontSize =
-                Mathf.RoundToInt(
-                    Screen.height * 0.015f
-                );
-
-            RetroGUI.Label(
-                new Rect(
-                    card.x +
-                    card.width * 0.025f,
-                    card.y +
-                    card.height * 0.40f,
-                    card.width * 0.39f,
-                    card.height * 0.34f
-                ),
-                achievement.Description,
-                smallStyle
-            );
-
-            string reward = achievement.Rewards.Length > 0
-                ? achievement.Rewards[0].displayName
-                : "Récompense";
-
-            Sprite preview = achievement.Rewards.Length > 0
-                ? achievement.Rewards[0].previewSprite : null;
-            if (preview != null)
-            {
-                Rect previewRect = new Rect(card.x + card.width * 0.385f,
-                    card.y + card.height * 0.12f, card.height * 0.72f,
-                    card.height * 0.72f);
-                GUI.DrawTexture(previewRect, preview.texture, ScaleMode.ScaleToFit, true);
-            }
-
-            if (CosmeticRewardSystem.TryGetAchievementReward(
-                    achievementIndex,
-                    out CosmeticRewardType rewardType,
-                    out int rewardIndex))
-            {
-                PendingCosmeticReward cosmetic =
-                    new PendingCosmeticReward(
-                        rewardType,
-                        rewardIndex
-                    );
-
-                reward +=
-                    "\n" +
-                    CosmeticRewardSystem.GetName(
-                        cosmetic
-                    );
-            }
-
-            GUIStyle rewardStyle =
-                new GUIStyle(centerStyle);
-
-            rewardStyle.fontSize =
-                Mathf.RoundToInt(
-                    Screen.height * 0.015f
-                );
-
-            rewardStyle.normal.textColor =
-                new Color(
-                    0.68f,
-                    0.88f,
-                    1f
-                );
-
-            RetroGUI.Label(
-                new Rect(
-                    card.x +
-                    card.width * 0.49f,
-                    card.y +
-                    card.height * 0.04f,
-                    card.width * 0.24f,
-                    card.height * 0.54f
-                ),
-                reward,
-                rewardStyle
-            );
-
-            float ratio =
-                achievement.Target > 0
-                ? Mathf.Clamp01(
-                    progress /
-                    (float)achievement.Target
-                )
-                : 0f;
-
-            Rect progressBar =
-                new Rect(
-                    card.x +
-                    card.width * 0.44f,
-                    card.y +
-                    card.height * 0.66f,
-                    card.width * 0.29f,
-                    card.height * 0.13f
-                );
-
-            GUI.color =
-                new Color(
-                    0.10f,
-                    0.14f,
-                    0.16f,
-                    1f
-                );
-
-            GUI.DrawTexture(
-                progressBar,
-                Texture2D.whiteTexture
-            );
-
-            GUI.color =
-                complete
-                ? new Color(
-                    0.96f,
-                    0.72f,
-                    0.14f,
-                    1f
-                )
-                : new Color(
-                    0.20f,
-                    0.72f,
-                    0.34f,
-                    1f
-                );
-
-            GUI.DrawTexture(
-                new Rect(
-                    progressBar.x,
-                    progressBar.y,
-                    progressBar.width *
-                    ratio,
-                    progressBar.height
-                ),
-                Texture2D.whiteTexture
-            );
-
-            GUI.color = Color.white;
-
-            GUIStyle statusStyle =
-                new GUIStyle(centerStyle);
-
-            statusStyle.fontSize =
-                Mathf.RoundToInt(
-                    Screen.height * 0.017f
-                );
-
-            statusStyle.normal.textColor =
-                complete && !claimed
-                ? new Color(
-                    1f,
-                    0.80f,
-                    0.20f
-                )
-                : Color.white;
-
-            string status = claimed
-                ? "RÉCUPÉRÉ"
-                : canClaim
-                    ? "RÉCOMPENSE DISPONIBLE"
-                    : Mathf.Min(
-                        progress,
-                        achievement.Target
-                      ) +
-                      " / " +
-                      achievement.Target;
-
-            Rect statusRect =
-                new Rect(
-                    card.x +
-                    card.width * 0.75f,
-                    card.y,
-                    card.width * 0.22f,
-                    card.height
-                );
-
-            if(canClaim)
-            {
-                Rect availableRect=new Rect(statusRect.x,statusRect.y,statusRect.width,statusRect.height*0.46f);
-                Rect claimRect=new Rect(statusRect.x,statusRect.y+statusRect.height*0.48f,statusRect.width,statusRect.height*0.46f);
-                RetroGUI.Label(availableRect,status,statusStyle);
-                DrawButton(claimRect,"RÉCUPÉRER");
-
-                if(GUI.Button(claimRect,GUIContent.none,invisibleButtonStyle))
-                {
-                    ClaimRewardResult result=AchievementSystem.TryClaimReward(save,achievement.Id);
-                    if(result==ClaimRewardResult.Success)
-                    {
-                        save=GetCurrentSave();
-                        claimFeedback="RÉCOMPENSE RÉCUPÉRÉE";
-                        AudioManager.Instance.PlayClick();
-                        AudioManager.Instance.Vibrate();
-                    }
-                    else
-                    {
-                        claimFeedback="IMPOSSIBLE DE RÉCUPÉRER LA RÉCOMPENSE. VEUILLEZ RÉESSAYER.";
-                        Debug.LogWarning("Échec de récupération du succès "+achievement.Id+" : "+result);
-                    }
-                    claimFeedbackUntil=Time.unscaledTime+3f;
-                }
-            }
-            else RetroGUI.Label(statusRect,status,statusStyle);
+            Rect rect = new Rect(2f, row * (rowHeight + gap),
+                content.width - 4f, rowHeight);
+            DrawAchievementRow(rect, sorted[row], row);
         }
+        GUI.EndScrollView();
+    }
 
-        if(Time.unscaledTime<claimFeedbackUntil&&!string.IsNullOrEmpty(claimFeedback))
-            RetroGUI.Label(new Rect(panelRect.x,panelRect.y+panelRect.height*0.81f,panelRect.width,panelRect.height*0.05f),claimFeedback,centerStyle);
+    private void DrawAchievementRow(Rect rect, int index, int row)
+    {
+        RuntimeAchievementDefinition achievement = AchievementSystem.All[index];
+        int progress = AchievementSystem.GetProgress(save, index);
+        bool complete = AchievementSystem.IsComplete(save, index);
+        bool claimed = AchievementSystem.IsClaimed(save, index);
+        bool canClaim = complete && !claimed;
 
-        DrawButton(previousRect,"◀");
+        float intro = Mathf.Clamp01((Time.unscaledTime -
+            rowAnimationStartedAt - row * 0.025f) / 0.14f);
+        if (animatedAchievementId == achievement.Id)
+            intro = Mathf.Clamp01((Time.unscaledTime -
+                rowAnimationStartedAt) / 0.14f);
+        Rect animatedRect = rect;
+        animatedRect.x += (1f - intro) * 18f;
+        Color rowTint = complete
+            ? new Color(1f, 0.94f, 0.76f, intro)
+            : new Color(0.84f, 0.74f, 0.60f, intro);
+        DrawTexture(animatedRect, panel, rowTint);
 
-        DrawButton(
-            closeRect,
-            "FERMER  " +
-            (page + 1) +
-            " / " +
-            pageCount
-        );
+        float iconSize = rect.height * 0.62f;
+        Rect iconRect = new Rect(animatedRect.x + rect.width * 0.025f,
+            animatedRect.y + (rect.height - iconSize) * 0.5f,
+            iconSize, iconSize);
+        Sprite icon = achievement.Rewards.Length > 0
+            ? achievement.Rewards[0].previewSprite : null;
+        if (icon != null)
+            GUI.DrawTexture(iconRect, icon.texture, ScaleMode.ScaleToFit, true);
 
-        DrawButton(nextRect,"▶");
+        float centerX = animatedRect.x + rect.width * 0.15f;
+        float centerWidth = rect.width * 0.58f;
+        GUI.Label(new Rect(centerX, rect.y + rect.height * 0.05f,
+            centerWidth, rect.height * 0.22f), achievement.Name, textStyle);
+        GUI.Label(new Rect(centerX, rect.y + rect.height * 0.25f,
+            centerWidth, rect.height * 0.27f), achievement.Description, smallStyle);
 
-        if (GUI.Button(
-                previousRect,
-                GUIContent.none,
-                invisibleButtonStyle))
+        string rewards = FormatRewards(achievement);
+        GUIStyle rewardStyle = new GUIStyle(smallStyle);
+        rewardStyle.normal.textColor = new Color(1f, 0.80f, 0.30f);
+        GUI.Label(new Rect(centerX, rect.y + rect.height * 0.50f,
+            centerWidth, rect.height * 0.20f), rewards, rewardStyle);
+
+        float ratio = achievement.Target > 0
+            ? Mathf.Clamp01(progress / (float)achievement.Target) : 0f;
+        Rect bar = new Rect(centerX, rect.y + rect.height * 0.75f,
+            centerWidth * 0.72f, rect.height * 0.11f);
+        DrawTexture(bar, Texture2D.whiteTexture,
+            new Color(0.10f, 0.08f, 0.06f, 1f));
+        Rect fill = bar;
+        fill.width *= ratio;
+        DrawTexture(fill, Texture2D.whiteTexture, complete
+            ? new Color(0.96f, 0.72f, 0.14f)
+            : new Color(0.32f, 0.68f, 0.28f));
+        GUI.Label(new Rect(bar.x, bar.y - rect.height * 0.02f,
+            bar.width, rect.height * 0.15f),
+            Mathf.Min(progress, achievement.Target) + " / " +
+            achievement.Target, buttonStyle);
+
+        Rect action = new Rect(animatedRect.x + rect.width * 0.77f,
+            rect.y + rect.height * 0.27f, rect.width * 0.20f,
+            rect.height * 0.46f);
+        string status = claimed ? "RÉCLAMÉ" : canClaim ? "RÉCLAMER" : "EN COURS";
+        if (canClaim && Time.unscaledTime < claimPulseUntil)
         {
-            page =
-                Mathf.Max(
-                    0,
-                    page - 1
-                );
+            float pulse = 1f + Mathf.Sin(Time.unscaledTime * 32f) * 0.035f;
+            action = ScaleRect(action, pulse);
+        }
+        DrawButton(action, status, canClaim);
+        if (canClaim && GUI.Button(action, GUIContent.none, invisibleButtonStyle))
+            Claim(achievement);
+    }
 
+    private static Rect ScaleRect(Rect rect, float scale)
+    {
+        Vector2 center = rect.center;
+        rect.width *= scale;
+        rect.height *= scale;
+        rect.center = center;
+        return rect;
+    }
+
+    private static string FormatRewards(RuntimeAchievementDefinition achievement)
+    {
+        if (achievement.Rewards.Length == 0) return "Récompense";
+        AchievementRewardDefinition reward = achievement.Rewards[0];
+        List<string> parts = new List<string>();
+        if (reward.goldAmount > 0) parts.Add("PIÈCES " + reward.goldAmount.ToString("N0"));
+        if (reward.fragmentAmount > 0)
+            parts.Add("FRAGMENTS x" + reward.fragmentAmount);
+        if (!string.IsNullOrEmpty(reward.titleId)) parts.Add("TITRE");
+        if (!string.IsNullOrEmpty(reward.avatarId)) parts.Add("AVATAR");
+        if (reward.hasFeature) parts.Add(reward.displayName);
+        return string.Join("   •   ", parts);
+    }
+
+    private void Claim(RuntimeAchievementDefinition achievement)
+    {
+        ClaimRewardResult result =
+            AchievementSystem.TryClaimReward(save, achievement.Id);
+        if (result == ClaimRewardResult.Success)
+        {
+            save = GetCurrentSave();
+            claimFeedback = "RÉCOMPENSE RÉCLAMÉE";
+            claimPulseUntil = Time.unscaledTime + 0.18f;
+            animatedAchievementId = achievement.Id;
+            rowAnimationStartedAt = Time.unscaledTime;
             AudioManager.Instance.PlayClick();
+            AudioManager.Instance.Vibrate();
         }
-
-        if (GUI.Button(
-                nextRect,
-                GUIContent.none,
-                invisibleButtonStyle))
+        else
         {
-            page =
-                Mathf.Min(
-                    pageCount - 1,
-                    page + 1
-                );
-
-            AudioManager.Instance.PlayClick();
+            claimFeedback = "RÉCOMPENSE INDISPONIBLE";
+            Debug.LogWarning("Échec de récupération du succès " +
+                achievement.Id + " : " + result);
         }
-
-        if (GUI.Button(
-                closeRect,
-                GUIContent.none,
-                invisibleButtonStyle))
-        {
-            Close();
-        }
+        claimFeedbackUntil = Time.unscaledTime + 2f;
     }
 
     private static SaveData GetCurrentSave()

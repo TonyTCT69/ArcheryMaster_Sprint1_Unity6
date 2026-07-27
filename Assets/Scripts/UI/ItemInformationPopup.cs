@@ -83,15 +83,13 @@ public sealed class ItemInformationPopup : MonoBehaviour
                 FormatEquipmentBonuses(
                     item.Category,
                     item.ExperiencePercentBonus,
-                    item.GoldPercentBonus,
-                    item.ShotPowerBonus);
+                    item.GoldPercentBonus);
         if (item.Category == CollectionCategory.Arrow)
             return baseDescription + "\n\n" +
                 FormatEquipmentBonuses(
                     item.Category,
                     item.ExperiencePercentBonus,
-                    item.GoldPercentBonus,
-                    item.ShotPowerBonus);
+                    item.GoldPercentBonus);
         return baseDescription;
     }
 
@@ -103,9 +101,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
             return FormatEquipmentBonuses(
                 selectedCategory,
                 0f,
-                0f,
-                EquipmentRarityBonusTable.GetWeaponShotPowerBonus(
-                    (int)selectedRarity));
+                0f);
 
         if (selectedCategory == CollectionCategory.Arrow)
         {
@@ -115,8 +111,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
             return FormatEquipmentBonuses(
                 selectedCategory,
                 bonuses.experienceBonus,
-                bonuses.goldBonus,
-                bonuses.shotPowerBonus);
+                bonuses.goldBonus);
         }
 
         return string.Empty;
@@ -125,20 +120,16 @@ public sealed class ItemInformationPopup : MonoBehaviour
     private static string FormatEquipmentBonuses(
         CollectionCategory selectedCategory,
         float experienceBonus,
-        float goldBonus,
-        float powerBonus)
+        float goldBonus)
     {
         if (selectedCategory == CollectionCategory.Bow)
-            return "Puissance de tir : +" +
-                Mathf.RoundToInt(powerBonus * 100f) + " %";
+            return "Bonus de score : +0 %\nBonus de pièces : +0 %";
 
         if (selectedCategory == CollectionCategory.Arrow)
             return "EXP : +" +
                 Mathf.RoundToInt(experienceBonus * 100f) +
                 " %\nPièces : +" +
-                Mathf.RoundToInt(goldBonus * 100f) +
-                " %\nPuissance de tir : +" +
-                Mathf.RoundToInt(powerBonus * 100f) + " %";
+                Mathf.RoundToInt(goldBonus * 100f) + " %";
 
         return string.Empty;
     }
@@ -365,12 +356,9 @@ public sealed class ItemInformationPopup : MonoBehaviour
                 EquipmentUpgradeSystem.GetCrossbowGoldBonus(currentLevel) * 100f);
             int nextGold = Mathf.RoundToInt(
                 EquipmentUpgradeSystem.GetCrossbowGoldBonus(nextLevel) * 100f);
-            int power = Mathf.RoundToInt(
-                EquipmentRarityBonusTable.GetWeaponShotPowerBonus(
-                    (int)selectedRarity) * 100f);
             return "Bonus de score : +" + currentScore + " % -> +" + nextScore +
                 " %\nBonus de pièces : +" + currentGold + " % -> +" + nextGold +
-                " %\nPuissance de tir : +" + power + " % -> +" + power + " %";
+                " %";
         }
 
         ProjectileRarityBonuses baseBonuses =
@@ -383,11 +371,9 @@ public sealed class ItemInformationPopup : MonoBehaviour
             EquipmentUpgradeSystem.GetBoltGoldBonus(currentLevel)) * 100f);
         int nextGoldBonus = Mathf.RoundToInt((baseBonuses.goldBonus +
             EquipmentUpgradeSystem.GetBoltGoldBonus(nextLevel)) * 100f);
-        int boltPower = 0;
         return "Bonus d'EXP : +" + currentExperience + " % -> +" +
             nextExperience + " %\nBonus de pièces : +" + currentGoldBonus +
-            " % -> +" + nextGoldBonus + " %\nPuissance de tir : +" +
-            boltPower + " % -> +" + boltPower + " %";
+            " % -> +" + nextGoldBonus + " %";
     }
 
     private static SaveData CurrentSave()

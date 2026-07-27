@@ -243,8 +243,8 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
 
         if (category == CollectionCategory.Bow)
         {
-            Text experienceBonus = CreateText("ExperienceBonus", cardObject.transform,
-                "PUISSANCE DE TIR : +" + Mathf.RoundToInt(item.ShotPowerBonus * 100f) + " %", 15,
+            Text experienceBonus = CreateText("EquipmentBonuses", cardObject.transform,
+                "SCORE : +0 %  PIÈCES : +0 %", 14,
                 new Color(0.30f, 0.20f, 0.12f, 1f));
             SetRect(experienceBonus.rectTransform, 0.07f, 0.165f, 0.93f, 0.255f);
         }
@@ -253,7 +253,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
             Text bonuses = CreateText("EquipmentBonuses", cardObject.transform,
                 "EXP : +" + Mathf.RoundToInt(item.ExperiencePercentBonus * 100f) +
                 " %  PIÈCES : +" + Mathf.RoundToInt(item.GoldPercentBonus * 100f) +
-                " %  PUISSANCE : +" + Mathf.RoundToInt(item.ShotPowerBonus * 100f) + " %", 14,
+                " %", 14,
                 new Color(0.30f, 0.20f, 0.12f, 1f));
             SetRect(bonuses.rectTransform, 0.05f, 0.155f, 0.95f, 0.275f);
         }
