@@ -1938,7 +1938,13 @@ public sealed class HUDController : MonoBehaviour
         float power =
             gameplay.HudPower;
 
-        powerValue.text =
+        bool showPowerGauge = gameplay.HudUsesPowerGauge;
+        if (powerBarRect != null &&
+            powerBarRect.gameObject.activeSelf != showPowerGauge)
+            powerBarRect.gameObject.SetActive(showPowerGauge);
+
+        if (showPowerGauge)
+            powerValue.text =
             "PUISSANCE  " +
             Mathf.RoundToInt(
                 power *

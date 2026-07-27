@@ -124,13 +124,26 @@ public sealed class CollectionItemData
     public float GameplayHorizontalOffsetPixels;
     public bool RequiresCurrentRank;
 
+    public WeaponPowerMode PowerMode;
+    [Min(0f)] public float BaseShotPower;
+    public float ShotPowerBonus =>
+        Category == CollectionCategory.Bow
+            ? EquipmentRarityBonusTable.GetWeaponShotPowerBonus((int)Rarity)
+            : Category == CollectionCategory.Arrow
+                ? EquipmentRarityBonusTable.GetProjectileBonuses((int)Rarity).shotPowerBonus : 0f;
+    public float ExperiencePercentBonus =>
+        Category == CollectionCategory.Arrow
+            ? EquipmentRarityBonusTable.GetProjectileBonuses((int)Rarity).experienceBonus : 0f;
+    public float GoldPercentBonus =>
+        Category == CollectionCategory.Arrow
+            ? EquipmentRarityBonusTable.GetProjectileBonuses((int)Rarity).goldBonus : 0f;
+
     public int ExperienceBonus
     {
         get
         {
-            return Category == CollectionCategory.Target &&
-                   TargetType == TargetType.Fruit
-                ? RarityExperienceBonusResolver.GetFruitBonus((int)Rarity)
+            return Category == CollectionCategory.Target
+                ? 0
                 : Mathf.Max(0, ExperienceBonusPerCompletedLevel);
         }
     }
@@ -179,6 +192,10 @@ public sealed class CollectionItemData
         Id = id;
         Name = name;
         Category = category;
+        PowerMode = category == CollectionCategory.Bow
+            ? WeaponPowerMode.Fixed
+            : WeaponPowerMode.Charged;
+        BaseShotPower = category == CollectionCategory.Bow ? 24f : 0f;
         Rarity = rarity;
         CoinCost = coinCost;
         RequiredLevel = requiredLevel;

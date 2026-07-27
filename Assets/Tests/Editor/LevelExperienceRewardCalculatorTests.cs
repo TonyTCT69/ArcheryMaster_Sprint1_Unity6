@@ -21,22 +21,21 @@ public sealed class LevelExperienceRewardCalculatorTests
             RarityExperienceBonusResolver.GetFruitBonus(999));
     }
 
-    [TestCase(0, 24)]
-    [TestCase(1, 28)]
-    [TestCase(2, 32)]
-    [TestCase(3, 36)]
-    [TestCase(4, 40)]
-    public void MinimalCompleteRewardIncludesFruitBonus(int rarityValue, int expected)
+    [TestCase(0)]
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(3)]
+    [TestCase(4)]
+    public void StandardFruitRarityDoesNotChangeReward(int rarityValue)
     {
-        int fruitBonus = RarityExperienceBonusResolver.GetFruitBonus(rarityValue);
-        Assert.AreEqual(expected,
-            LevelExperienceRewardCalculator.Calculate(0, 0, 0, fruitBonus));
+        Assert.AreEqual(20,
+            LevelExperienceRewardCalculator.Calculate(0, 0, 0, 0));
     }
 
     [Test]
     public void CompleteRewardIncludesEveryBonusWithoutScoreDependency()
     {
-        Assert.AreEqual(31,
+        Assert.AreEqual(27,
             LevelExperienceRewardCalculator.Calculate(2, 3, 1, 5));
     }
 

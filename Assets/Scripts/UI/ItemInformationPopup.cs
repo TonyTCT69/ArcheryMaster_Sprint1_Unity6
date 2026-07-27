@@ -58,7 +58,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
 
         itemName.text = item.Name;
         icon.texture = CollectionManager.Instance.LoadPreview(category, itemId);
-        description.text = item.Description;
+        description.text = GetItemDescription(item);
         rarity.text = "★ " + CollectionManager.GetRarityLabel(item.Rarity);
         rarity.color = CollectionManager.GetRarityColor(item.Rarity);
         state.text = equipped ? "ÉQUIPÉ" : unlocked ? "ÉQUIPER" : "VERROUILLÉ";
@@ -71,6 +71,21 @@ public sealed class ItemInformationPopup : MonoBehaviour
         root.SetActive(true);
         root.transform.SetAsLastSibling();
         Select(equipButton.interactable ? equipButton : closeButton);
+    }
+
+    private static string GetItemDescription(CollectionItemData item)
+    {
+        string baseDescription = item.Description ?? string.Empty;
+        if (item.Category == CollectionCategory.Bow)
+            return baseDescription + "\n\nPuissance de tir : +" +
+                Mathf.RoundToInt(item.ShotPowerBonus * 100f) + " %";
+        if (item.Category == CollectionCategory.Arrow)
+            return baseDescription + "\n\nEXP : +" +
+                Mathf.RoundToInt(item.ExperiencePercentBonus * 100f) +
+                " %\nPièces : +" + Mathf.RoundToInt(item.GoldPercentBonus * 100f) +
+                " %\nPuissance de tir : +" +
+                Mathf.RoundToInt(item.ShotPowerBonus * 100f) + " %";
+        return baseDescription;
     }
 
     public void ShowFamily(CollectionCategory selectedCategory, Button source)

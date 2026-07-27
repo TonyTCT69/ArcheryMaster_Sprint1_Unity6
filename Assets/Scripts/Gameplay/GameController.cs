@@ -469,6 +469,9 @@ public sealed class GameController : MonoBehaviour
         Reload,
         ReturnToIdle
     }
+
+    public bool HudUsesPowerGauge =>
+        GetActiveWeaponPowerMode() == WeaponPowerMode.Charged;
     private EvoraWeaponAnimationState evoraWeaponAnimationState;
     private float evoraWeaponAnimationStartedAt;
     private bool evoraReleaseEventPending;
@@ -2897,7 +2900,10 @@ public sealed class GameController : MonoBehaviour
     {
         charging = true;
         chargeStart = Time.time;
-        charge01 = 0f;
+        charge01 =
+            GetActiveWeaponPowerMode() == WeaponPowerMode.Fixed
+                ? 1f
+                : 0f;
 
         shotDragStart =
             PointerPosition();
@@ -2928,6 +2934,17 @@ public sealed class GameController : MonoBehaviour
         AimFromVerticalTouch(
             shotPointerPosition
         );
+
+        if (GetActiveWeaponPowerMode() == WeaponPowerMode.Fixed)
+        {
+            UpdateTrajectory();
+            SetTrajectoryVisible(true);
+            if (activeWeaponVisualProfile != null &&
+                Time.unscaledTime - evoraWeaponAnimationStartedAt >=
+                activeWeaponVisualProfile.aimDuration)
+                SetEvoraWeaponAnimationState(EvoraWeaponAnimationState.AimLoop);
+            return;
+        }
 
         float requiredDrag =
             Mathf.Max(
@@ -3008,6 +3025,13 @@ public sealed class GameController : MonoBehaviour
         AimFromVerticalTouch(
             shotPointerPosition
         );
+
+        if (GetActiveWeaponPowerMode() == WeaponPowerMode.Fixed)
+        {
+            charge01 = 1f;
+            Shoot();
+            return;
+        }
 
         float requiredDrag =
             Mathf.Max(
@@ -3136,11 +3160,7 @@ public sealed class GameController : MonoBehaviour
         SetTrajectoryVisible(false);
 
         // V3 : arbalètes et carreaux sont uniquement cosmétiques.
-        float power = Mathf.Lerp(
-            MinPower,
-            MaxPower,
-            charge01
-        );
+        float power = GetFinalShotPower();
 
         SetEvoraWeaponAnimationState(EvoraWeaponAnimationState.Fire);
         if (activeCharacterId == 1 && activeWeaponVisualProfile != null)
@@ -3222,7 +3242,10 @@ public sealed class GameController : MonoBehaviour
             loadedArrow = null;
             loadedArrowBody = null;
         }
-        charge01 = 0f;
+        charge01 =
+            GetActiveWeaponPowerMode() == WeaponPowerMode.Fixed
+                ? 1f
+                : 0f;
     }
 
     private void SetEvoraWeaponAnimationState(
@@ -3608,11 +3631,7 @@ public sealed class GameController : MonoBehaviour
     private void UpdateTrajectory()
     {
         // V3 : arbalètes et carreaux sont uniquement cosmétiques.
-        float power = Mathf.Lerp(
-            MinPower,
-            MaxPower,
-            charge01
-        );
+        float power = GetFinalShotPower();
 
         Vector2 velocity = bowPivot.right * power;
         Vector2 start = arrowSpawn.position;
@@ -3631,6 +3650,34 @@ public sealed class GameController : MonoBehaviour
     {
         foreach (Transform dot in trajectoryDots)
             dot.gameObject.SetActive(visible);
+    }
+
+    private WeaponPowerMode GetActiveWeaponPowerMode()
+    {
+        CollectionItemData weapon = CollectionManager.Instance != null
+            ? CollectionManager.Instance.GetItem(CollectionCategory.Bow, activeCrossbowId)
+            : null;
+        return weapon != null ? weapon.PowerMode : WeaponPowerMode.Fixed;
+    }
+
+    private float GetFinalShotPower()
+    {
+        CollectionManager collection = CollectionManager.Instance;
+        CollectionItemData weapon = collection != null
+            ? collection.GetItem(CollectionCategory.Bow, activeCrossbowId)
+            : null;
+        CollectionItemData bolt = collection != null
+            ? collection.GetItem(CollectionCategory.Arrow, activeBoltId)
+            : null;
+        WeaponPowerMode mode = weapon != null ? weapon.PowerMode : WeaponPowerMode.Fixed;
+        float rawPower = ShotPowerCalculator.GetRawShotPower(
+            mode,
+            weapon != null ? weapon.BaseShotPower : MaxPower,
+            Mathf.Lerp(MinPower, MaxPower, charge01));
+        return ShotPowerCalculator.Calculate(
+            rawPower,
+            weapon != null ? weapon.ShotPowerBonus : 0f,
+            bolt != null ? bolt.ShotPowerBonus : 0f);
     }
 
     // Compatibilité avec ArrowController V3.
@@ -3679,9 +3726,6 @@ public sealed class GameController : MonoBehaviour
         CollectionItemData character = collection != null
             ? collection.GetItem(CollectionCategory.Character, activeCharacterId)
             : null;
-        CollectionItemData crossbow = collection != null
-            ? collection.GetItem(CollectionCategory.Bow, activeCrossbowId)
-            : null;
         CollectionItemData bolt = collection != null
             ? collection.GetItem(CollectionCategory.Arrow, activeBoltId)
             : null;
@@ -3693,10 +3737,12 @@ public sealed class GameController : MonoBehaviour
             new LevelExperienceRewardContext
             {
                 CharacterExperienceBonus = GetLevelExperienceBonus(character),
-                CrossbowExperienceBonus = GetLevelExperienceBonus(crossbow),
-                BoltExperienceBonus = GetLevelExperienceBonus(bolt),
-                TargetExperienceBonus = GoldRewardRules.GoldTargetBonus(
-                    GetLevelExperienceBonus(target),currentTargetIsGold)
+                SpecialTargetExperienceBonus = currentTargetIsGold && target != null
+                    ? RarityExperienceBonusResolver.GetFruitBonus((int)target.Rarity) * 2
+                    : 0,
+                BoltExperiencePercentBonus = bolt != null
+                    ? bolt.ExperiencePercentBonus
+                    : 0f
             };
 
         int experience =
@@ -5085,7 +5131,7 @@ public sealed class GameController : MonoBehaviour
                 level
             );
 
-        finalRunCoins =
+        int baseRunCoins =
             GetCoinsForDistance(
                 levelsReached
             );
@@ -5101,8 +5147,16 @@ public sealed class GameController : MonoBehaviour
         if (runWasNewScoreRecord ||
             runWasNewLevelRecord)
         {
-            finalRunCoins += 15;
+            baseRunCoins += 15;
         }
+
+        CollectionItemData equippedBolt = CollectionManager.Instance != null
+            ? CollectionManager.Instance.GetItem(CollectionCategory.Arrow, activeBoltId)
+            : null;
+        finalRunCoins = RunRewardCalculator.CalculateGold(
+            baseRunCoins,
+            0,
+            equippedBolt != null ? equippedBolt.GoldPercentBonus : 0f);
 
         save.coins +=
             finalRunCoins;

@@ -19,9 +19,8 @@ public static class RarityExperienceBonusResolver
 public sealed class LevelExperienceRewardContext
 {
     public int CharacterExperienceBonus;
-    public int CrossbowExperienceBonus;
-    public int BoltExperienceBonus;
-    public int TargetExperienceBonus;
+    public int SpecialTargetExperienceBonus;
+    public float BoltExperiencePercentBonus;
 }
 
 public sealed class CompletedLevelExperienceRewardTracker
@@ -53,12 +52,11 @@ public static class LevelExperienceRewardCalculator
         if (context == null)
             return BaseExperiencePerCompletedLevel;
 
-        return Calculate(
-            context.CharacterExperienceBonus,
-            context.CrossbowExperienceBonus,
-            context.BoltExperienceBonus,
-            context.TargetExperienceBonus
-        );
+        return RunRewardCalculator.CalculateExperience(
+            BaseExperiencePerCompletedLevel,
+            SanitizeBonus(context.CharacterExperienceBonus) +
+            SanitizeBonus(context.SpecialTargetExperienceBonus),
+            context.BoltExperiencePercentBonus);
     }
 
     public static int Calculate(
@@ -69,8 +67,6 @@ public static class LevelExperienceRewardCalculator
     {
         long total = BaseExperiencePerCompletedLevel;
         total += SanitizeBonus(characterExperienceBonus);
-        total += SanitizeBonus(crossbowExperienceBonus);
-        total += SanitizeBonus(boltExperienceBonus);
         total += SanitizeBonus(targetExperienceBonus);
 
         return total >= int.MaxValue

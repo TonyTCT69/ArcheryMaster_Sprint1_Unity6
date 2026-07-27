@@ -240,17 +240,21 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
             "★ " + CollectionManager.GetRarityLabel(item.Rarity), 17, CollectionManager.GetRarityColor(item.Rarity));
         SetRect(rarity.rectTransform, 0.12f, 0.245f, 0.88f, 0.335f);
 
-        bool showsExperienceBonus =
-            category == CollectionCategory.Character ||
-            category == CollectionCategory.Bow ||
-            category == CollectionCategory.Arrow ||
-            (category == CollectionCategory.Target && item.TargetType == TargetType.Fruit);
-        if (showsExperienceBonus)
+        if (category == CollectionCategory.Bow)
         {
             Text experienceBonus = CreateText("ExperienceBonus", cardObject.transform,
-                "BONUS D'EXPÉRIENCE : +" + item.ExperienceBonus + " XP", 15,
+                "PUISSANCE DE TIR : +" + Mathf.RoundToInt(item.ShotPowerBonus * 100f) + " %", 15,
                 new Color(0.30f, 0.20f, 0.12f, 1f));
             SetRect(experienceBonus.rectTransform, 0.07f, 0.165f, 0.93f, 0.255f);
+        }
+        else if (category == CollectionCategory.Arrow)
+        {
+            Text bonuses = CreateText("EquipmentBonuses", cardObject.transform,
+                "EXP : +" + Mathf.RoundToInt(item.ExperiencePercentBonus * 100f) +
+                " %  PIÈCES : +" + Mathf.RoundToInt(item.GoldPercentBonus * 100f) +
+                " %  PUISSANCE : +" + Mathf.RoundToInt(item.ShotPowerBonus * 100f) + " %", 14,
+                new Color(0.30f, 0.20f, 0.12f, 1f));
+            SetRect(bonuses.rectTransform, 0.05f, 0.155f, 0.95f, 0.275f);
         }
 
         if (category == CollectionCategory.Arrow)
