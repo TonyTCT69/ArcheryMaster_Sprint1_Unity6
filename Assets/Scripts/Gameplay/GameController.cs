@@ -3156,6 +3156,9 @@ public sealed class GameController : MonoBehaviour
 
         // V3 : arbalètes et carreaux sont uniquement cosmétiques.
         float power = GetFinalShotPower();
+        Vector3 spawnPosition = arrowSpawn.position;
+        Quaternion spawnRotation = arrowSpawn.rotation;
+        Vector2 launchDirection = ((Vector2)arrowSpawn.right).normalized;
 
         SetEvoraWeaponAnimationState(EvoraWeaponAnimationState.Fire);
         if (activeCharacterId == 1 && activeWeaponVisualProfile != null)
@@ -3165,19 +3168,31 @@ public sealed class GameController : MonoBehaviour
                 loadedArrow,
                 loadedArrowBody,
                 arrowController,
-                power));
+                power,
+                spawnPosition,
+                spawnRotation,
+                launchDirection));
             return;
         }
 
         AnimationEvent_ReleaseLoadedBolt(
-            loadedArrow, loadedArrowBody, arrowController, power);
+            loadedArrow,
+            loadedArrowBody,
+            arrowController,
+            power,
+            spawnPosition,
+            spawnRotation,
+            launchDirection);
     }
 
     private IEnumerator ReleaseLoadedBoltAtAnimationEvent(
         GameObject bolt,
         Rigidbody2D boltBody,
         ArrowController arrowController,
-        float power)
+        float power,
+        Vector3 spawnPosition,
+        Quaternion spawnRotation,
+        Vector2 launchDirection)
     {
         yield return new WaitForSecondsRealtime(
             activeWeaponVisualProfile.fireAnticipationDuration);
@@ -3191,7 +3206,13 @@ public sealed class GameController : MonoBehaviour
         }
 
         AnimationEvent_ReleaseLoadedBolt(
-            bolt, boltBody, arrowController, power);
+            bolt,
+            boltBody,
+            arrowController,
+            power,
+            spawnPosition,
+            spawnRotation,
+            launchDirection);
     }
 
     // Equivalent procédural d'un Animation Event : l'arme reste dynamique,
@@ -3200,7 +3221,10 @@ public sealed class GameController : MonoBehaviour
         GameObject bolt,
         Rigidbody2D boltBody,
         ArrowController arrowController,
-        float power)
+        float power,
+        Vector3 spawnPosition,
+        Quaternion spawnRotation,
+        Vector2 launchDirection)
     {
         evoraReleaseEventPending = false;
         SpriteRenderer projectileRenderer = bolt.GetComponent<SpriteRenderer>();
@@ -3211,10 +3235,8 @@ public sealed class GameController : MonoBehaviour
             Destroy(loadedBoltVisual);
             loadedBoltVisual = null;
         }
-        // Read the physical mount axis before detaching the loaded projectile.
-        // Sprite orientation never contributes a corrective launch angle.
-        Vector2 launchDirection = arrowSpawn.right;
         bolt.transform.SetParent(arrowContainer, true);
+        bolt.transform.SetPositionAndRotation(spawnPosition, spawnRotation);
         boltBody.bodyType = RigidbodyType2D.Dynamic;
         boltBody.linearVelocity = launchDirection * power;
 
