@@ -1,9 +1,29 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
 
 public sealed class EquipmentFragmentProgressionTests
 {
+    private Type saveType;
+    private Type serviceType;
+    private Type inventoryType;
+    private Type customizationType;
+    private Type categoryType;
+    private Type rarityType;
+
+    [SetUp]
+    public void SetUp()
+    {
+        saveType = Require("SaveData");
+        serviceType = Require("EquipmentFragmentRewardService");
+        inventoryType = Require("EquipmentFragmentInventory");
+        customizationType = Require("EquipmentCustomization");
+        categoryType = Require("CollectionCategory");
+        rarityType = Require("CollectionRarity");
+    }
+
     [TestCase(1, 0.20f)]
     [TestCase(9, 0.30f)]
     [TestCase(10, 0.35f)]
@@ -14,17 +34,15 @@ public sealed class EquipmentFragmentProgressionTests
     public void ExtraOpportunityChanceUsesConfiguredTier(int level, float expected)
     {
         Assert.AreEqual(expected,
-            EquipmentFragmentRewardService.GetBaseDropChance(level), 0.0001f);
+            (float)Static(serviceType, "GetBaseDropChance", level), 0.0001f);
     }
 
     [TestCase(5)]
     [TestCase(9)]
     public void NoGuaranteeBeforeLevelTen(int level)
     {
-        SaveData save = EligibleSave();
-        IReadOnlyList<EquipmentFragmentReward> rewards =
-            EquipmentFragmentRewardService.TryGrantForRun(
-                save, level, 1, Sequence(0.999f));
+        object save = EligibleSave();
+        IList rewards = Grant(save, level, 1, Sequence(0.999f));
         Assert.AreEqual(0, rewards.Count);
     }
 
@@ -37,42 +55,36 @@ public sealed class EquipmentFragmentProgressionTests
     [TestCase(100)]
     public void CommonFragmentIsGuaranteedFromLevelTen(int level)
     {
-        SaveData save = EligibleSave();
-        IReadOnlyList<EquipmentFragmentReward> rewards =
-            EquipmentFragmentRewardService.TryGrantForRun(
-                save, level, 1, Sequence(0f));
-        Assert.IsTrue(ContainsRarity(rewards, CollectionRarity.Common));
+        object save = EligibleSave();
+        IList rewards = Grant(save, level, 1, Sequence(0f));
+        object common = Enum.Parse(rarityType, "Common");
+        Assert.IsTrue(ContainsFieldValue(rewards, "rarity", common));
     }
 
     [Test]
-    public void MultipleRewardsMergeDuplicatesAndCreditOnlyOnce()
+    public void DuplicateRewardsAreMergedAndCreditedOnlyOnce()
     {
-        SaveData save = EligibleSave();
-        IReadOnlyList<EquipmentFragmentReward> first =
-            EquipmentFragmentRewardService.TryGrantForRun(
-                save, 100, 17, Sequence(0f));
-        Assert.GreaterOrEqual(first.Count, 1);
-        var ids = new HashSet<string>();
-        foreach (EquipmentFragmentReward reward in first)
-            Assert.IsTrue(ids.Add(reward.equipmentId), "Duplicate reward was not merged.");
+        object save = EligibleSave();
+        IList first = Grant(save, 100, 17, Sequence(0f));
+        Assert.Greater(first.Count, 0);
         var balances = new Dictionary<string, int>();
-        foreach (EquipmentFragmentReward reward in first)
-            balances[reward.equipmentId] =
-                EquipmentFragmentInventory.GetFragments(save, reward.equipmentId);
+        foreach (object reward in first)
+        {
+            string id = (string)Field(reward, "equipmentId");
+            Assert.IsFalse(balances.ContainsKey(id), "Duplicate reward was not merged.");
+            balances[id] = Fragments(save, id);
+        }
 
-        IReadOnlyList<EquipmentFragmentReward> reopened =
-            EquipmentFragmentRewardService.TryGrantForRun(
-                save, 100, 17, Sequence(0.5f));
+        IList reopened = Grant(save, 100, 17, Sequence(0.5f));
         Assert.AreEqual(first.Count, reopened.Count);
         foreach (KeyValuePair<string, int> balance in balances)
-            Assert.AreEqual(balance.Value,
-                EquipmentFragmentInventory.GetFragments(save, balance.Key));
+            Assert.AreEqual(balance.Value, Fragments(save, balance.Key));
     }
 
     [Test]
-    public void TenThousandRunSimulationCoversCatalogCategoriesAndMixedRarities()
+    public void TenThousandRunsCoverCatalogCategoriesAndMixedRarities()
     {
-        SaveData save = EligibleSave();
+        object save = EligibleSave();
         var random = new Random(1729);
         var seen = new HashSet<string>();
         bool multiple = false;
@@ -80,16 +92,15 @@ public sealed class EquipmentFragmentProgressionTests
         bool mixedCategories = false;
         for (int run = 1; run <= 10000; run++)
         {
-            IReadOnlyList<EquipmentFragmentReward> rewards =
-                EquipmentFragmentRewardService.TryGrantForRun(
-                    save, 100, run, () => (float)random.NextDouble());
-            var rarities = new HashSet<CollectionRarity>();
-            var categories = new HashSet<EquipmentFamilyKind>();
-            foreach (EquipmentFragmentReward reward in rewards)
+            IList rewards = Grant(
+                save, 100, run, () => (float)random.NextDouble());
+            var rarities = new HashSet<object>();
+            var categories = new HashSet<object>();
+            foreach (object reward in rewards)
             {
-                seen.Add(reward.equipmentId);
-                rarities.Add(reward.rarity);
-                categories.Add(reward.equipmentType);
+                seen.Add((string)Field(reward, "equipmentId"));
+                rarities.Add(Field(reward, "rarity"));
+                categories.Add(Field(reward, "equipmentType"));
             }
             multiple |= rewards.Count > 1;
             mixedRarities |= rarities.Count > 1;
@@ -98,28 +109,53 @@ public sealed class EquipmentFragmentProgressionTests
         Assert.IsTrue(multiple);
         Assert.IsTrue(mixedRarities);
         Assert.IsTrue(mixedCategories);
-        foreach (CollectionCategory category in new[]
-                 { CollectionCategory.Bow, CollectionCategory.Arrow })
-            foreach (EquipmentSkinDefinition skin in
-                     EquipmentCustomization.GetSortedSkins(category))
-                if (!string.IsNullOrWhiteSpace(skin.FragmentEquipmentId) &&
-                    (skin.UnlockedByDefault || skin.RequiredFragments > 0) &&
-                    skin.RequiredRank <= 100)
-                    Assert.IsTrue(seen.Contains(skin.FragmentEquipmentId), skin.Id);
+
+        foreach (string categoryName in new[] { "Bow", "Arrow" })
+        {
+            object category = Enum.Parse(categoryType, categoryName);
+            IList skins = (IList)Static(
+                customizationType, "GetSortedSkins", category);
+            foreach (object skin in skins)
+            {
+                bool rewardable = (bool)Field(skin, "UnlockedByDefault") ||
+                    (int)Field(skin, "RequiredFragments") > 0;
+                if (rewardable && (int)Field(skin, "RequiredRank") <= 100)
+                    Assert.IsTrue(seen.Contains(
+                        (string)Field(skin, "FragmentEquipmentId")),
+                        (string)Field(skin, "Id"));
+            }
+        }
     }
 
-    private static SaveData EligibleSave()
+    private object EligibleSave()
     {
-        SaveData save = new SaveData { playerRank = 100 };
-        EquipmentCustomization.Migrate(save);
+        object save = Activator.CreateInstance(saveType);
+        Set(save, "playerRank", 100);
+        Static(customizationType, "Migrate", save);
         return save;
     }
 
-    private static bool ContainsRarity(
-        IReadOnlyList<EquipmentFragmentReward> rewards, CollectionRarity rarity)
+    private IList Grant(
+        object save, int level, int run, Func<float> random)
     {
-        for (int i = 0; i < rewards.Count; i++)
-            if (rewards[i].rarity == rarity)
+        object readOnly = Static(
+            serviceType, "TryGrantForRun", save, level, run, random);
+        var result = new ArrayList();
+        foreach (object reward in (IEnumerable)readOnly)
+            result.Add(reward);
+        return result;
+    }
+
+    private int Fragments(object save, string id)
+    {
+        return (int)Static(inventoryType, "GetFragments", save, id);
+    }
+
+    private static bool ContainsFieldValue(
+        IList entries, string field, object expected)
+    {
+        foreach (object entry in entries)
+            if (Equals(Field(entry, field), expected))
                 return true;
         return false;
     }
@@ -128,5 +164,36 @@ public sealed class EquipmentFragmentProgressionTests
     {
         int index = 0;
         return () => values[Math.Min(index++, values.Length - 1)];
+    }
+
+    private static object Static(Type type, string name, params object[] args)
+    {
+        MethodInfo method = type.GetMethod(
+            name, BindingFlags.Public | BindingFlags.Static);
+        Assert.NotNull(method, "Missing method: " + type.Name + "." + name);
+        return method.Invoke(null, args);
+    }
+
+    private static object Field(object target, string name)
+    {
+        FieldInfo field = target.GetType().GetField(name);
+        Assert.NotNull(field, "Missing field: " + name);
+        return field.GetValue(target);
+    }
+
+    private static void Set(object target, string name, object value)
+    {
+        target.GetType().GetField(name).SetValue(target, value);
+    }
+
+    private static Type Require(string name)
+    {
+        foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            Type type = assembly.GetType(name);
+            if (type != null)
+                return type;
+        }
+        throw new InvalidOperationException("Type missing: " + name);
     }
 }

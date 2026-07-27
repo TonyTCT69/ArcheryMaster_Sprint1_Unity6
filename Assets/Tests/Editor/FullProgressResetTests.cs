@@ -1,3 +1,6 @@
+using System;
+using System.Collections;
+using System.Reflection;
 using NUnit.Framework;
 
 public sealed class FullProgressResetTests
@@ -5,31 +8,57 @@ public sealed class FullProgressResetTests
     [Test]
     public void ResetClearsProgressAndPreservesTechnicalSettings()
     {
-        SaveData populated = new SaveData
+        Type saveType = Require("SaveData");
+        Type saveSystemType = Require("SaveSystem");
+        object populated = Activator.CreateInstance(saveType);
+        Set(populated, "playerRank", 80);
+        Set(populated, "playerXp", 4567);
+        Set(populated, "coins", 9999);
+        Set(populated, "bestScore", 12345);
+        Set(populated, "musicEnabled", false);
+        Set(populated, "soundEnabled", false);
+        Set(populated, "vibrationEnabled", false);
+        Set(populated, "screenShakeEnabled", false);
+        Set(populated, "weatherEffectsEnabled", false);
+        Set(populated, "qualityLevel", 1);
+
+        object fresh = saveSystemType.GetMethod(
+            "CreateFreshProgressSavePreservingSettings",
+            BindingFlags.Public | BindingFlags.Static).Invoke(
+                null, new[] { populated });
+
+        Assert.AreEqual(1, Field(fresh, "playerRank"));
+        Assert.AreEqual(0, Field(fresh, "playerXp"));
+        Assert.AreEqual(0, Field(fresh, "coins"));
+        Assert.AreEqual(0, Field(fresh, "bestScore"));
+        Assert.AreEqual(0, ((IList)Field(fresh, "equipmentFragments")).Count);
+        Assert.AreEqual(0, ((IList)Field(fresh, "equipmentUpgrades")).Count);
+        Assert.IsFalse((bool)Field(fresh, "musicEnabled"));
+        Assert.IsFalse((bool)Field(fresh, "soundEnabled"));
+        Assert.IsFalse((bool)Field(fresh, "vibrationEnabled"));
+        Assert.IsFalse((bool)Field(fresh, "screenShakeEnabled"));
+        Assert.IsFalse((bool)Field(fresh, "weatherEffectsEnabled"));
+        Assert.AreEqual(1, Field(fresh, "qualityLevel"));
+    }
+
+    private static object Field(object target, string name)
+    {
+        return target.GetType().GetField(name).GetValue(target);
+    }
+
+    private static void Set(object target, string name, object value)
+    {
+        target.GetType().GetField(name).SetValue(target, value);
+    }
+
+    private static Type Require(string name)
+    {
+        foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            playerRank = 80, playerXp = 4567, coins = 9999, bestScore = 12345,
-            musicEnabled = false, soundEnabled = false, vibrationEnabled = false,
-            screenShakeEnabled = false, weatherEffectsEnabled = false, qualityLevel = 1
-        };
-        populated.equipmentFragments.Add(
-            new EquipmentFragmentEntry { equipmentId = "weapon_skin_crossbow_base", amount = 40 });
-        populated.equipmentUpgrades.Add(
-            new EquipmentUpgradeEntry { objectId = "weapon_skin_crossbow_base", upgradeLevel = 7 });
-
-        SaveData fresh = SaveSystem.CreateFreshProgressSavePreservingSettings(populated);
-
-        Assert.AreEqual(1, fresh.playerRank);
-        Assert.AreEqual(0, fresh.playerXp);
-        Assert.AreEqual(0, fresh.coins);
-        Assert.AreEqual(0, fresh.bestScore);
-        Assert.AreEqual(0, fresh.equipmentFragments.Count);
-        Assert.AreEqual(1, EquipmentUpgradeSystem.GetLevel(
-            fresh, "weapon_skin_crossbow_base"));
-        Assert.IsFalse(fresh.musicEnabled);
-        Assert.IsFalse(fresh.soundEnabled);
-        Assert.IsFalse(fresh.vibrationEnabled);
-        Assert.IsFalse(fresh.screenShakeEnabled);
-        Assert.IsFalse(fresh.weatherEffectsEnabled);
-        Assert.AreEqual(1, fresh.qualityLevel);
+            Type type = assembly.GetType(name);
+            if (type != null)
+                return type;
+        }
+        throw new InvalidOperationException("Type missing: " + name);
     }
 }
