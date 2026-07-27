@@ -18,6 +18,10 @@ public sealed class AchievementMenuController : MonoBehaviour
     private GUIStyle invisibleButtonStyle;
     private GameObject modalRoot;
     private CanvasGroup modalCanvasGroup;
+    private RectTransform modalPanel;
+    private Text modalTitle;
+    private Text feedbackText;
+    private readonly List<Button> categoryButtons = new List<Button>();
     private Vector2 scrollPosition;
     private ScrollRect achievementScroll;
     private RectTransform achievementContent;
@@ -28,6 +32,7 @@ public sealed class AchievementMenuController : MonoBehaviour
     private float claimPulseUntil;
     private string animatedAchievementId = "";
     private float rowAnimationStartedAt;
+    private Vector2 lastScreenSize;
 
     private readonly string[] categoryNames =
     {
@@ -44,11 +49,23 @@ public sealed class AchievementMenuController : MonoBehaviour
         save = GetCurrentSave();
     }
 
+    private void Update()
+    {
+        if (!IsOpen) return;
+        Vector2 screenSize = new Vector2(Screen.width, Screen.height);
+        if (screenSize == lastScreenSize) return;
+        lastScreenSize = screenSize;
+        ConfigurePanelForCurrentAspect();
+        Canvas.ForceUpdateCanvases();
+        if (achievementContent != null)
+            LayoutRebuilder.ForceRebuildLayoutImmediate(achievementContent);
+    }
+
     public void Initialize(MainMenuView view)
     {
         modalRoot = new GameObject("AchievementsModalRoot",
             typeof(RectTransform), typeof(CanvasGroup));
-        modalRoot.transform.SetParent(view.Root.transform, false);
+        modalRoot.transform.SetParent(view.SafeAreaRect, false);
         RectTransform rootRect = modalRoot.GetComponent<RectTransform>();
         rootRect.anchorMin = Vector2.zero;
         rootRect.anchorMax = Vector2.one;
@@ -65,8 +82,9 @@ public sealed class AchievementMenuController : MonoBehaviour
         blockerRect.offsetMin = Vector2.zero;
         blockerRect.offsetMax = Vector2.zero;
         Image blockerImage = blocker.GetComponent<Image>();
-        blockerImage.color = new Color(0f, 0f, 0f, 0.001f);
+        blockerImage.color = new Color(0f, 0f, 0f, 0.82f);
         blockerImage.raycastTarget = true;
+        BuildModalVisuals();
         modalRoot.SetActive(false);
     }
 
@@ -85,6 +103,8 @@ public sealed class AchievementMenuController : MonoBehaviour
         }
         IsOpen = true;
         rowAnimationStartedAt = Time.unscaledTime;
+        ConfigurePanelForCurrentAspect();
+        RefreshTitle();
         RefreshScrollableList(true);
     }
 
@@ -191,6 +211,8 @@ public sealed class AchievementMenuController : MonoBehaviour
 
     private void OnGUI()
     {
+        return;
+#pragma warning disable CS0162
         if (!IsOpen) return;
         EnsureStyles();
         GUI.depth = -1000;
@@ -216,6 +238,7 @@ public sealed class AchievementMenuController : MonoBehaviour
         if (Time.unscaledTime < claimFeedbackUntil)
             GUI.Label(new Rect(p.x, p.y + p.height * 0.865f, p.width,
                 p.height * 0.04f), claimFeedback, buttonStyle);
+#pragma warning restore CS0162
     }
 
     private void DrawCategories(Rect p)
@@ -354,9 +377,14 @@ public sealed class AchievementMenuController : MonoBehaviour
         List<string> parts = new List<string>();
         if (reward.goldAmount > 0) parts.Add("PIÈCES " + reward.goldAmount.ToString("N0"));
         if (reward.fragmentAmount > 0)
-            parts.Add("+" + reward.fragmentAmount + " " +
-                AchievementSystem.GetFragmentRewardLabel(
-                    achievement.Id, reward.fragmentType));
+        {
+            string fragmentLabel = AchievementSystem.GetFragmentRewardLabel(
+                achievement.Id, reward.fragmentType);
+            if (reward.fragmentAmount == 1 &&
+                fragmentLabel.StartsWith("Fragments "))
+                fragmentLabel = "Fragment " + fragmentLabel.Substring(10);
+            parts.Add("+" + reward.fragmentAmount + " " + fragmentLabel);
+        }
         if (!string.IsNullOrEmpty(reward.titleId)) parts.Add("TITRE");
         if (!string.IsNullOrEmpty(reward.avatarId)) parts.Add("AVATAR");
         if (reward.hasFeature) parts.Add(reward.displayName);
@@ -375,6 +403,7 @@ public sealed class AchievementMenuController : MonoBehaviour
             animatedAchievementId = achievement.Id;
             rowAnimationStartedAt = Time.unscaledTime;
             RefreshScrollableList(false);
+            RefreshTitle();
             AudioManager.Instance.PlayClick();
             AudioManager.Instance.Vibrate();
         }
@@ -385,6 +414,13 @@ public sealed class AchievementMenuController : MonoBehaviour
                 achievement.Id + " : " + result);
         }
         claimFeedbackUntil = Time.unscaledTime + 2f;
+        if (feedbackText != null)
+        {
+            feedbackText.text = claimFeedback;
+            feedbackText.gameObject.SetActive(true);
+            CancelInvoke(nameof(HideFeedback));
+            Invoke(nameof(HideFeedback), 2f);
+        }
     }
 
     private static SaveData GetCurrentSave()
@@ -394,15 +430,119 @@ public sealed class AchievementMenuController : MonoBehaviour
             : SaveSystem.Load();
     }
 
+    private void BuildModalVisuals()
+    {
+        GameObject panelObject = new GameObject("AchievementsPanel",
+            typeof(RectTransform), typeof(Image));
+        panelObject.transform.SetParent(modalRoot.transform, false);
+        modalPanel = panelObject.GetComponent<RectTransform>();
+        Image panelImage = panelObject.GetComponent<Image>();
+        panelImage.sprite = FruitGardenUITheme.GetPanelSprite();
+        panelImage.type = Image.Type.Sliced;
+        panelImage.color = Color.white;
+        panelImage.raycastTarget = true;
+
+        modalTitle = CreateText(modalPanel, "HeaderTitle", "", 38,
+            TextAnchor.MiddleCenter);
+        modalTitle.font = CinzelTypography.Bold;
+        modalTitle.fontStyle = FontStyle.Bold;
+        modalTitle.color = new Color(1f, 0.76f, 0.20f);
+        modalTitle.raycastTarget = false;
+        SetRect(modalTitle.rectTransform, new Vector2(0.04f, 0.89f),
+            new Vector2(0.96f, 0.985f));
+
+        GameObject categoryBar = new GameObject("CategoryBar",
+            typeof(RectTransform), typeof(HorizontalLayoutGroup));
+        categoryBar.transform.SetParent(modalPanel, false);
+        RectTransform categoryRect = categoryBar.GetComponent<RectTransform>();
+        SetRect(categoryRect, new Vector2(0.045f, 0.825f),
+            new Vector2(0.955f, 0.89f));
+        HorizontalLayoutGroup categoryLayout =
+            categoryBar.GetComponent<HorizontalLayoutGroup>();
+        categoryLayout.spacing = 6f;
+        categoryLayout.childAlignment = TextAnchor.MiddleCenter;
+        categoryLayout.childControlWidth = true;
+        categoryLayout.childControlHeight = true;
+        categoryLayout.childForceExpandWidth = true;
+        categoryLayout.childForceExpandHeight = true;
+
+        for (int i = 0; i < categoryNames.Length; i++)
+        {
+            int selectedIndex = i;
+            Button category = CreateUiButton(categoryBar.transform,
+                "Category_" + categoryNames[i], categoryNames[i]);
+            category.GetComponentInChildren<Text>().fontSize = 17;
+            category.onClick.AddListener(() => SelectCategory(selectedIndex));
+            categoryButtons.Add(category);
+        }
+
+        feedbackText = CreateText(modalPanel, "Feedback", "", 20,
+            TextAnchor.MiddleCenter);
+        feedbackText.font = CinzelTypography.Bold;
+        feedbackText.color = new Color(1f, 0.80f, 0.30f);
+        feedbackText.raycastTarget = false;
+        SetRect(feedbackText.rectTransform, new Vector2(0.08f, 0.095f),
+            new Vector2(0.92f, 0.155f));
+        feedbackText.gameObject.SetActive(false);
+
+        Button close = CreateUiButton(modalPanel, "CloseButton", "FERMER");
+        SetRect(close.GetComponent<RectTransform>(),
+            new Vector2(0.39f, 0.025f), new Vector2(0.61f, 0.09f));
+        close.onClick.AddListener(Close);
+
+        BuildScrollableList();
+        UpdateCategoryButtons();
+    }
+
+    private void ConfigurePanelForCurrentAspect()
+    {
+        if (modalPanel == null) return;
+        float aspect = Screen.height > 0
+            ? Screen.width / (float)Screen.height : 16f / 9f;
+        float horizontalMargin = aspect >= 1.65f ? 0.18f : 0.035f;
+        SetRect(modalPanel, new Vector2(horizontalMargin, 0.05f),
+            new Vector2(1f - horizontalMargin, 0.95f));
+    }
+
+    private void RefreshTitle()
+    {
+        if (modalTitle != null)
+            modalTitle.text = "SUCCÈS  " +
+                AchievementSystem.CountClaimed(save) + " / " +
+                AchievementSystem.Count;
+    }
+
+    private void SelectCategory(int index)
+    {
+        if (index == categoryIndex) return;
+        categoryIndex = index;
+        UpdateCategoryButtons();
+        RefreshScrollableList(true);
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.PlayClick();
+    }
+
+    private void UpdateCategoryButtons()
+    {
+        for (int i = 0; i < categoryButtons.Count; i++)
+            categoryButtons[i].interactable = i != categoryIndex;
+    }
+
+    private void HideFeedback()
+    {
+        if (feedbackText != null)
+            feedbackText.gameObject.SetActive(false);
+    }
+
     private void BuildScrollableList()
     {
         GameObject viewportObject = new GameObject("AchievementViewport",
             typeof(RectTransform), typeof(Image), typeof(RectMask2D),
             typeof(ScrollRect));
-        viewportObject.transform.SetParent(modalRoot.transform, false);
+        viewportObject.transform.SetParent(modalPanel, false);
         RectTransform viewport = viewportObject.GetComponent<RectTransform>();
-        SetRect(viewport, new Vector2(0.072f, 0.185f),
-            new Vector2(0.928f, 0.797f));
+        SetRect(viewport, new Vector2(0.045f, 0.17f),
+            new Vector2(0.955f, 0.82f));
         Image viewportImage = viewportObject.GetComponent<Image>();
         viewportImage.color = new Color(0f, 0f, 0f, 0.001f);
         viewportImage.raycastTarget = true;
@@ -421,12 +561,14 @@ public sealed class AchievementMenuController : MonoBehaviour
             contentObject.GetComponent<VerticalLayoutGroup>();
         layout.padding = new RectOffset(4, 14, 4, 4);
         layout.spacing = 12f;
+        layout.childAlignment = TextAnchor.UpperCenter;
         layout.childControlHeight = true;
         layout.childControlWidth = true;
         layout.childForceExpandHeight = false;
         layout.childForceExpandWidth = true;
         ContentSizeFitter fitter =
             contentObject.GetComponent<ContentSizeFitter>();
+        fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
         fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
         achievementScroll = viewportObject.GetComponent<ScrollRect>();
