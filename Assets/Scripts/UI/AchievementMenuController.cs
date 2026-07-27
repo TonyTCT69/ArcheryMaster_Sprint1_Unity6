@@ -27,7 +27,6 @@ public sealed class AchievementMenuController : MonoBehaviour
     private readonly string[] categoryNames =
     {
         "TOUS",
-        "PRÉCISION",
         "PROGRESSION",
         "SCORE",
         "COMBO",
