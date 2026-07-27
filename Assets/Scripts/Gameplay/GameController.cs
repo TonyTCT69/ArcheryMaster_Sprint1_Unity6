@@ -281,6 +281,7 @@ public sealed class GameController : MonoBehaviour
     private Transform world;
     private Transform bowPivot;
     private Vector3 bowReferenceLocalScale;
+    private Transform boltMount;
     private Transform arrowSpawn;
     private Transform arrowContainer;
     private Transform targetRoot;
@@ -1820,17 +1821,27 @@ public sealed class GameController : MonoBehaviour
             if (goldCrossbow != null) bowRenderer.sprite = goldCrossbow;
         }
 
+        boltMount = new GameObject("BoltMount").transform;
+        boltMount.SetParent(weaponRig, false);
+        Vector2 boltMountOffset = activeWeaponVisualProfile != null
+            ? activeWeaponVisualProfile.loadedBoltOffset
+            : Vector2.zero;
+        boltMount.localPosition =
+            new Vector3(boltMountOffset.x, boltMountOffset.y, 0f);
+        boltMount.localRotation = Quaternion.identity;
+        boltMount.localScale = Vector3.one;
+
         arrowSpawn = new GameObject("BoltSpawnPoint").transform;
-        arrowSpawn.SetParent(weaponRig);
-        // Correctif 21 : le carreau est davantage engagé dans le rail
-        // de l'arbalète au lieu de flotter trop loin devant.
-        // Correctif 23 : le carreau est encore légèrement déplacé vers
-        // la gauche afin d'être mieux engagé dans le rail de l'arbalète.
+        arrowSpawn.SetParent(boltMount, false);
+        // The spawn is expressed only along BoltMount's rail frame and keeps
+        // an identity rotation, so its world +X is the physical shot axis.
         Vector2 firePointOffset = activeWeaponVisualProfile != null
             ? activeWeaponVisualProfile.muzzleOffset
             : gameplayLayout.FirePointOffset;
         arrowSpawn.localPosition =
             new Vector3(firePointOffset.x, firePointOffset.y, 0f);
+        arrowSpawn.localRotation = Quaternion.identity;
+        arrowSpawn.localScale = Vector3.one;
 
         if (activeCharacterId == 1)
         {
@@ -2787,21 +2798,14 @@ public sealed class GameController : MonoBehaviour
         loadedArrow = CreateSprite(
             "LoadedBolt",
             arrowSprite,
-            arrowSpawn,
-            activeWeaponVisualProfile != null
-                ? (Vector3)activeWeaponVisualProfile.loadedBoltOffset
-                : Vector3.zero,
+            boltMount,
+            Vector3.zero,
             Vector3.one * ArrowVisualScale,
             activeWeaponVisualProfile != null
                 ? activeWeaponVisualProfile.boltSortingOrder
                 : 10
         );
-        loadedArrow.transform.localRotation = Quaternion.Euler(
-            0f,
-            0f,
-            activeWeaponVisualProfile != null
-                ? activeWeaponVisualProfile.loadedBoltRotation
-                : 0f);
+        loadedArrow.transform.localRotation = Quaternion.identity;
         if (save.selectedProjectileSkinId == "gold_bolt")
         {
             Sprite goldBolt = LoadSprite("AchievementRewards/BoltSkin_Gold",720f);
@@ -2811,7 +2815,7 @@ public sealed class GameController : MonoBehaviour
         loadedBoltVisual = CreateSprite(
             "LoadedBoltVisual",
             loadedArrow.GetComponent<SpriteRenderer>().sprite,
-            arrowSpawn,
+            boltMount,
             loadedArrow.transform.localPosition,
             loadedArrow.transform.localScale,
             activeWeaponVisualProfile != null
@@ -2987,13 +2991,8 @@ public sealed class GameController : MonoBehaviour
 
         loadedArrow.transform.localPosition =
             new Vector3(
-                (activeWeaponVisualProfile != null
-                    ? activeWeaponVisualProfile.loadedBoltOffset.x
-                    : 0f) -
-                LoadedBoltMaxPullback * charge01,
-                activeWeaponVisualProfile != null
-                    ? activeWeaponVisualProfile.loadedBoltOffset.y
-                    : 0f,
+                -LoadedBoltMaxPullback * charge01,
+                0f,
                 0f
             );
         if (loadedBoltVisual != null)
@@ -3006,10 +3005,7 @@ public sealed class GameController : MonoBehaviour
         if (loadedArrow == null)
             return;
 
-        loadedArrow.transform.localPosition =
-            activeWeaponVisualProfile != null
-                ? (Vector3)activeWeaponVisualProfile.loadedBoltOffset
-                : Vector3.zero;
+        loadedArrow.transform.localPosition = Vector3.zero;
         if (loadedBoltVisual != null)
             loadedBoltVisual.transform.localPosition =
                 loadedArrow.transform.localPosition;
@@ -3216,10 +3212,9 @@ public sealed class GameController : MonoBehaviour
             Destroy(loadedBoltVisual);
             loadedBoltVisual = null;
         }
-        // The launched object is the loaded bolt itself. Read its world axis
-        // before detaching it so physics follows the exact visible orientation
-        // inherited from AimPivot/WeaponRig/BoltSpawnPoint.
-        Vector2 launchDirection = bolt.transform.right;
+        // Read the physical mount axis before detaching the loaded projectile.
+        // Sprite orientation never contributes a corrective launch angle.
+        Vector2 launchDirection = arrowSpawn.right;
         bolt.transform.SetParent(arrowContainer, true);
         boltBody.bodyType = RigidbodyType2D.Dynamic;
         boltBody.linearVelocity = launchDirection * power;
@@ -3637,10 +3632,8 @@ public sealed class GameController : MonoBehaviour
         // V3 : arbalètes et carreaux sont uniquement cosmétiques.
         float power = GetFinalShotPower();
 
-        Transform trajectorySource =
-            loadedArrow != null ? loadedArrow.transform : arrowSpawn;
-        Vector2 velocity = (Vector2)trajectorySource.right * power;
-        Vector2 start = trajectorySource.position;
+        Vector2 velocity = (Vector2)arrowSpawn.right * power;
+        Vector2 start = arrowSpawn.position;
         Vector2 effectiveAcceleration =
             Physics2D.gravity + Vector2.right * windStrength;
 
@@ -5510,6 +5503,7 @@ public sealed class GameController : MonoBehaviour
         fruit = null;
         victim = null;
         bowPivot = null;
+        boltMount = null;
         arrowSpawn = null;
 
         trajectoryDots.Clear();

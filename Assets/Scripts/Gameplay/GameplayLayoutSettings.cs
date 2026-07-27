@@ -12,7 +12,6 @@ public sealed class GameplayLayoutSettings
         public Vector2 aimingWeaponOffset;
         public float aimingWeaponRotation;
         public Vector2 loadedBoltOffset;
-        public float loadedBoltRotation;
         public Vector2 muzzleOffset;
         public Vector2 aimBodyOffset;
         public float aimBodyRotation;
@@ -102,11 +101,10 @@ public sealed class GameplayLayoutSettings
         idleWeaponRotation = -8.5f,
         aimingWeaponOffset = new Vector2(0.015f, -0.085f),
         aimingWeaponRotation = -7.5f,
-        // The bolt sprites are 704 px wide at 720 PPU and render at 1.35x.
-        // -0.63 lets the visible tip extend just beyond the front stirrup.
-        loadedBoltOffset = new Vector2(-0.6755f, 0.0059f),
-        loadedBoltRotation = 23.2654f,
-        muzzleOffset = new Vector2(0.69f, 0.045f),
+        // The bolt centre lies on Evora's rail. All bolt sprites point along
+        // local +X; the spawn offset reaches the centre of their visible tip.
+        loadedBoltOffset = new Vector2(0.0145f, 0.0509f),
+        muzzleOffset = new Vector2(0.6755f, -0.0059f),
         aimBodyOffset = new Vector2(0.025f, -0.01f),
         aimBodyRotation = -0.8f,
         recoilWeaponOffset = new Vector2(-0.075f, -0.012f),

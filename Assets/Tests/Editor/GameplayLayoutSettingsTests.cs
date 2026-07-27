@@ -89,6 +89,26 @@ public sealed class GameplayLayoutSettingsTests
     }
 
     [Test]
+    public void EvoraBoltMountAndSpawnPointShareTheHorizontalRail()
+    {
+        object profile = settingsType
+            .GetMethod("GetWeaponVisualProfile")
+            .Invoke(settings, new object[] { 1 });
+        Type profileType = profile.GetType();
+        Vector2 mount = (Vector2)profileType
+            .GetField("loadedBoltOffset")
+            .GetValue(profile);
+        Vector2 spawn = (Vector2)profileType
+            .GetField("muzzleOffset")
+            .GetValue(profile);
+
+        Assert.That(mount, Is.EqualTo(new Vector2(0.0145f, 0.0509f)));
+        Assert.That(spawn, Is.EqualTo(new Vector2(0.6755f, -0.0059f)));
+        Assert.That(mount + spawn, Is.EqualTo(new Vector2(0.69f, 0.045f)));
+        Assert.IsNull(profileType.GetField("loadedBoltRotation"));
+    }
+
+    [Test]
     public void OneCentimeterUsesStandardUnityWorldScale()
     {
         FieldInfo field = settingsType.GetField("CentimeterInWorldUnits");
