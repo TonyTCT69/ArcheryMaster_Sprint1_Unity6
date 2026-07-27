@@ -1,7 +1,10 @@
 using NUnit.Framework;
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
+using UnityEditor;
+using UnityEngine;
 
 public sealed class ArenaSelectionTests
 {
@@ -21,7 +24,7 @@ public sealed class ArenaSelectionTests
             previous = order;
             count++;
         }
-        Assert.Greater(count, 0);
+        Assert.AreEqual(6, count);
         Assert.IsNotNull(catalog.GetMethod("Find").Invoke(null, new object[] { "forest" }));
     }
 
@@ -31,7 +34,7 @@ public sealed class ArenaSelectionTests
         Type saveType = Require("SaveData");
         Type catalog = Require("ArenaCatalog");
         object save = Activator.CreateInstance(saveType);
-        FieldInfo selected = saveType.GetField("selectedArenaId");
+        FieldInfo selected = saveType.GetField("equippedArenaId");
 
         selected.SetValue(save, "");
         object migrated = catalog.GetMethod("ResolveAndRepair").Invoke(null, new[] { save });
@@ -42,6 +45,80 @@ public sealed class ArenaSelectionTests
         object repaired = catalog.GetMethod("ResolveAndRepair").Invoke(null, new[] { save });
         Assert.IsNotNull(repaired);
         Assert.AreEqual("forest", selected.GetValue(save));
+    }
+
+    [TestCase("forest")]
+    [TestCase("tropical")]
+    [TestCase("colosseum")]
+    [TestCase("knightly")]
+    [TestCase("halloween")]
+    [TestCase("christmas")]
+    public void EveryArenaCanBeEquippedByStableId(string arenaId)
+    {
+        Type saveType = Require("SaveData");
+        Type catalog = Require("ArenaCatalog");
+        object save = Activator.CreateInstance(saveType);
+        bool equipped = (bool)catalog.GetMethod("EquipArena")
+            .Invoke(null, new[] { save, arenaId, false });
+        Assert.IsTrue(equipped);
+        Assert.AreEqual(arenaId,
+            saveType.GetField("equippedArenaId").GetValue(save));
+    }
+
+    [Test]
+    public void AllArenaTexturesAreDistinctConsistentAndMobileReady()
+    {
+        Type catalog = Require("ArenaCatalog");
+        IEnumerable definitions = (IEnumerable)catalog
+            .GetMethod("GetOrderedDefinitions").Invoke(null, null);
+        HashSet<string> backgrounds = new HashSet<string>();
+        foreach (object definition in definitions)
+        {
+            Type type = definition.GetType();
+            string path = (string)type.GetField(
+                "gameplayBackgroundResourcePath").GetValue(definition);
+            Assert.IsTrue(backgrounds.Add(path));
+            string assetPath = "Assets/Resources/" + path + ".png";
+            TextureImporter importer = AssetImporter.GetAtPath(assetPath)
+                as TextureImporter;
+            Assert.IsNotNull(importer, assetPath);
+            Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
+            Assert.IsNotNull(texture, assetPath);
+            Assert.AreEqual(1672, texture.width);
+            Assert.AreEqual(941, texture.height);
+
+            if (!path.EndsWith("forest_background"))
+            {
+                Assert.AreEqual(TextureImporterType.Sprite, importer.textureType);
+                Assert.AreEqual(SpriteImportMode.Single, importer.spriteImportMode);
+                Assert.AreEqual(FilterMode.Point, importer.filterMode);
+                Assert.AreEqual(TextureWrapMode.Clamp, importer.wrapMode);
+                Assert.IsFalse(importer.mipmapEnabled);
+                Assert.AreEqual(TextureImporterCompression.Uncompressed,
+                    importer.textureCompression);
+                Assert.AreEqual(153.6f, importer.spritePixelsPerUnit, .01f);
+            }
+        }
+    }
+
+    [TestCase(1080, 2340)]
+    [TestCase(720, 1600)]
+    [TestCase(2560, 1080)]
+    [TestCase(2048, 1536)]
+    public void ProportionalCoverLeavesNoEmptyBands(int width, int height)
+    {
+        const float spriteWidth = 1672f;
+        const float spriteHeight = 941f;
+        float viewportAspect = width / (float)height;
+        float viewportHeight = 9.5f;
+        float viewportWidth = viewportHeight * viewportAspect;
+        float scale = Mathf.Max(
+            viewportWidth / (spriteWidth / 153.6f),
+            viewportHeight / (spriteHeight / 153.6f));
+        Assert.GreaterOrEqual(spriteWidth / 153.6f * scale,
+            viewportWidth - .0001f);
+        Assert.GreaterOrEqual(spriteHeight / 153.6f * scale,
+            viewportHeight - .0001f);
     }
 
     [Test]

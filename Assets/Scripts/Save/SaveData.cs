@@ -91,6 +91,7 @@ public sealed class SaveData
     public int selectedWorld = 0;
     public int unlockedWorldsMask = 1;
     public string selectedArenaId = ArenaCatalog.DefaultArenaId;
+    public string equippedArenaId = ArenaCatalog.DefaultArenaId;
 
     public int playerXp = 0;
     public int playerRank = 1;
@@ -198,6 +199,12 @@ public sealed class SaveData
 
     public void SanitizeForV4()
     {
+        if (string.IsNullOrWhiteSpace(equippedArenaId))
+            equippedArenaId = string.IsNullOrWhiteSpace(selectedArenaId)
+                ? ArenaCatalog.DefaultArenaId
+                : selectedArenaId;
+        ArenaCatalog.ResolveAndRepair(this);
+        selectedArenaId = equippedArenaId;
         if (achievementProgress == null) achievementProgress = new System.Collections.Generic.List<AchievementProgressData>();
         if (unlockedProfileTitleIds == null) unlockedProfileTitleIds = new System.Collections.Generic.List<string>();
         if (unlockedAchievementAvatarIds == null) unlockedAchievementAvatarIds = new System.Collections.Generic.List<string>();

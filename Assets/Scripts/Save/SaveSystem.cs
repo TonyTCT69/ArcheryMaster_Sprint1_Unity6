@@ -341,10 +341,10 @@ public static class SaveSystem
                 PlayerPrefs.GetInt(SelectedWorldKey, 0),
             unlockedWorldsMask =
                 PlayerPrefs.GetInt(UnlockedWorldsMaskKey, 1),
-            selectedArenaId =
-                PlayerPrefs.GetString(
-                    SelectedArenaIdKey,
-                    ArenaCatalog.DefaultArenaId),
+            equippedArenaId = PlayerPrefs.GetString(
+                SelectedArenaIdKey, ArenaCatalog.DefaultArenaId),
+            selectedArenaId = PlayerPrefs.GetString(
+                SelectedArenaIdKey, ArenaCatalog.DefaultArenaId),
 
             playerXp =
                 PlayerPrefs.GetInt(PlayerXpKey, 0),
@@ -550,7 +550,7 @@ public static class SaveSystem
         PlayerPrefs.SetString(
             SelectedArenaIdKey,
             ArenaCatalog.ResolveAndRepair(data) != null
-                ? data.selectedArenaId
+                ? data.equippedArenaId
                 : ArenaCatalog.DefaultArenaId);
         PlayerPrefs.SetInt(PlayerXpKey, data.playerXp);
         PlayerPrefs.SetInt(PlayerRankKey, data.playerRank);

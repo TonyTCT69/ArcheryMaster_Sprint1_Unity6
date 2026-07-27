@@ -9,16 +9,18 @@ public sealed class ArenaDefinition
     public string displayName;
     public string thumbnailResourcePath;
     public string gameplayBackgroundResourcePath;
+    public string optionalForegroundResourcePath;
     public int displayOrder;
     public bool unlockedByDefault;
 
     public ArenaDefinition(string id, string displayName, string thumbnail,
-        string background, int displayOrder, bool unlockedByDefault)
+        string background, string foreground, int displayOrder, bool unlockedByDefault)
     {
         this.id = id;
         this.displayName = displayName;
         thumbnailResourcePath = thumbnail;
         gameplayBackgroundResourcePath = background;
+        optionalForegroundResourcePath = foreground;
         this.displayOrder = displayOrder;
         this.unlockedByDefault = unlockedByDefault;
     }
@@ -31,9 +33,24 @@ public static class ArenaCatalog
     private static readonly ArenaDefinition[] Definitions =
     {
         new ArenaDefinition(
-            DefaultArenaId, "Forêt enchantée",
-            "Textures/Environment/forest_background",
-            "Textures/Environment/forest_background", 0, true)
+            DefaultArenaId, "Forêt",
+            "Textures/Environment/Previews/arena_forest_preview",
+            "Textures/Environment/forest_background", "", 0, true),
+        new ArenaDefinition("tropical", "Île tropicale",
+            "Textures/Environment/Previews/arena_tropical_preview",
+            "Textures/Environment/arena_tropical", "", 1, true),
+        new ArenaDefinition("colosseum", "Colisée",
+            "Textures/Environment/Previews/arena_colosseum_preview",
+            "Textures/Environment/arena_colosseum", "", 2, true),
+        new ArenaDefinition("knightly", "Cour royale",
+            "Textures/Environment/Previews/arena_knightly_preview",
+            "Textures/Environment/arena_knightly", "", 3, true),
+        new ArenaDefinition("halloween", "Nuit d’Halloween",
+            "Textures/Environment/Previews/arena_halloween_preview",
+            "Textures/Environment/arena_halloween", "", 4, true),
+        new ArenaDefinition("christmas", "Forêt de Noël",
+            "Textures/Environment/Previews/arena_christmas_preview",
+            "Textures/Environment/arena_christmas", "", 5, true)
     };
 
     public static IReadOnlyList<ArenaDefinition> GetOrderedDefinitions()
@@ -59,13 +76,28 @@ public static class ArenaCatalog
 
     public static ArenaDefinition ResolveAndRepair(SaveData save)
     {
-        ArenaDefinition selected = save != null ? Find(save.selectedArenaId) : null;
+        ArenaDefinition selected = save != null ? Find(save.equippedArenaId) : null;
         if (selected != null)
             return selected;
         ArenaDefinition fallback = Find(DefaultArenaId);
         if (save != null)
-            save.selectedArenaId = fallback != null ? fallback.id : "";
+        {
+            save.equippedArenaId = fallback != null ? fallback.id : "";
+            save.selectedArenaId = save.equippedArenaId;
+        }
         return fallback;
+    }
+
+    public static bool EquipArena(SaveData save, string arenaId, bool persist = true)
+    {
+        ArenaDefinition arena = Find(arenaId);
+        if (save == null || arena == null || !arena.unlockedByDefault)
+            return false;
+        save.equippedArenaId = arena.id;
+        save.selectedArenaId = arena.id;
+        if (persist)
+            SaveSystem.Save(save);
+        return true;
     }
 
     public static bool Validate(bool logWarnings = true)

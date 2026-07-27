@@ -29,20 +29,20 @@ public sealed class ArenaSelectionContentView : MonoBehaviour
         content.anchorMax = new Vector2(1f, 1f);
         content.pivot = new Vector2(0.5f, 1f);
 
-        HorizontalLayoutGroup layout = contentObject.AddComponent<HorizontalLayoutGroup>();
+        VerticalLayoutGroup layout = contentObject.AddComponent<VerticalLayoutGroup>();
         layout.spacing = 24f;
         layout.padding = new RectOffset(18, 18, 18, 18);
         layout.childControlWidth = false;
         layout.childControlHeight = false;
         ContentSizeFitter fitter = contentObject.AddComponent<ContentSizeFitter>();
-        fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
         fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
         ScrollRect scroll = gameObject.AddComponent<ScrollRect>();
         scroll.viewport = viewportRect;
         scroll.content = content;
-        scroll.horizontal = true;
-        scroll.vertical = false;
+        scroll.horizontal = false;
+        scroll.vertical = true;
         scroll.movementType = ScrollRect.MovementType.Elastic;
     }
 
@@ -74,8 +74,8 @@ public sealed class ArenaSelectionContentView : MonoBehaviour
         frame.type = frame.sprite != null ? Image.Type.Sliced : Image.Type.Simple;
         frame.color = arena == selected ? new Color(1f, .82f, .42f, 1f) : Color.white;
         LayoutElement size = card.AddComponent<LayoutElement>();
-        size.preferredWidth = 430f;
-        size.preferredHeight = 460f;
+        size.preferredWidth = 760f;
+        size.preferredHeight = 300f;
         Button button = card.AddComponent<Button>();
         button.targetGraphic = frame;
         button.onClick.AddListener(() => SelectArena(arena));
@@ -84,29 +84,22 @@ public sealed class ArenaSelectionContentView : MonoBehaviour
         GameObject previewObject = new GameObject("Thumbnail");
         previewObject.transform.SetParent(card.transform, false);
         Image preview = previewObject.AddComponent<Image>();
-        Texture2D thumbnail = Resources.Load<Texture2D>(arena.thumbnailResourcePath);
-        preview.sprite = thumbnail != null
-            ? Sprite.Create(
-                thumbnail,
-                new Rect(0f, 0f, thumbnail.width, thumbnail.height),
-                new Vector2(.5f, .5f),
-                100f)
-            : null;
+        preview.sprite = Resources.Load<Sprite>(arena.thumbnailResourcePath);
         preview.preserveAspect = true;
         preview.raycastTarget = false;
         SetRect(preview.rectTransform, new Vector2(.5f, 1f), new Vector2(.5f, 1f),
-            new Vector2(.5f, 1f), new Vector2(0f, -24f), new Vector2(374f, 300f));
+            new Vector2(.5f, 1f), new Vector2(0f, -18f), new Vector2(470f, 230f));
 
         Text name = CreateText(card.transform, "Name", arena.displayName, 30,
             FruitGardenUITheme.Cream);
         SetRect(name.rectTransform, new Vector2(.5f, 0f), new Vector2(.5f, 0f),
-            new Vector2(.5f, 0f), new Vector2(0f, 82f), new Vector2(380f, 52f));
+            new Vector2(.5f, 0f), new Vector2(0f, 52f), new Vector2(700f, 42f));
         bool equipped = selected != null && arena.id == selected.id;
         Text state = CreateText(card.transform, "State",
-            equipped ? "Équipé" : "Disponible", 24,
+            equipped ? "Équipée" : "Équiper", 24,
             equipped ? FruitGardenUITheme.RipeGold : FruitGardenUITheme.Cream);
         SetRect(state.rectTransform, new Vector2(.5f, 0f), new Vector2(.5f, 0f),
-            new Vector2(.5f, 0f), new Vector2(0f, 28f), new Vector2(380f, 44f));
+            new Vector2(.5f, 0f), new Vector2(0f, 14f), new Vector2(700f, 36f));
     }
 
     private void SelectArena(ArenaDefinition arena)
@@ -114,7 +107,8 @@ public sealed class ArenaSelectionContentView : MonoBehaviour
         if (arena == null || !arena.unlockedByDefault)
             return;
         SaveData save = CurrentSave();
-        save.selectedArenaId = arena.id;
+        if (!ArenaCatalog.EquipArena(save, arena.id, false))
+            return;
         if (GameManager.Instance != null && GameManager.Instance.GetSharedSave() == save)
             GameManager.Instance.SaveGame();
         else

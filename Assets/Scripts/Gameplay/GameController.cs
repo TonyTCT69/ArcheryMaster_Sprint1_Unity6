@@ -316,6 +316,7 @@ public sealed class GameController : MonoBehaviour
     private SpriteRenderer fruitRenderer;
     private PolygonCollider2D fruitCollider;
     private SpriteRenderer backgroundRenderer;
+    private SpriteRenderer foregroundRenderer;
     private SpriteRenderer fruitGlowRenderer;
     private SpriteRenderer bowRenderer;
 
@@ -328,6 +329,7 @@ public sealed class GameController : MonoBehaviour
     private Sprite[] bowSprites;
     private Sprite arrowSprite;
     private Sprite backgroundSprite;
+    private Sprite foregroundSprite;
     private Sprite sparkSprite;
     private Sprite fragmentSprite;
     private Sprite leafSprite;
@@ -835,6 +837,8 @@ public sealed class GameController : MonoBehaviour
 
         if (backgroundRenderer != null)
             FitBackgroundToCamera();
+        if (foregroundRenderer != null)
+            FitRendererToCamera(foregroundRenderer);
         AnimateCharacters();
         HandleMenuButtons();
 
@@ -1389,16 +1393,25 @@ public sealed class GameController : MonoBehaviour
         forestTheme = Resources.Load<AudioClip>("Audio/forest_theme");
 
         ArenaDefinition arena = ArenaCatalog.ResolveAndRepair(save);
-        Texture2D arenaTexture = arena != null
+        Sprite importedArenaSprite = arena != null
+            ? Resources.Load<Sprite>(arena.gameplayBackgroundResourcePath)
+            : null;
+        Texture2D arenaTexture = importedArenaSprite == null && arena != null
             ? Resources.Load<Texture2D>(arena.gameplayBackgroundResourcePath)
             : null;
-        backgroundSprite = arenaTexture != null
+        backgroundSprite = importedArenaSprite != null
+            ? importedArenaSprite
+            : arenaTexture != null
             ? Sprite.Create(
                 arenaTexture,
                 new Rect(0, 0, arenaTexture.width, arenaTexture.height),
                 new Vector2(.5f, .5f),
                 153.6f)
             : LoadWorldBackground("forest_background");
+        foregroundSprite = arena != null &&
+            !string.IsNullOrWhiteSpace(arena.optionalForegroundResourcePath)
+            ? Resources.Load<Sprite>(arena.optionalForegroundResourcePath)
+            : null;
 
         panel = Resources.Load<Texture2D>("Textures/UI/panel");
         button = Resources.Load<Texture2D>(
@@ -1518,14 +1531,18 @@ public sealed class GameController : MonoBehaviour
 
     private void FitBackgroundToCamera()
     {
-        if (cam == null || backgroundRenderer == null ||
-            backgroundRenderer.sprite == null)
+        FitRendererToCamera(backgroundRenderer);
+    }
+
+    private void FitRendererToCamera(SpriteRenderer renderer)
+    {
+        if (cam == null || renderer == null || renderer.sprite == null)
             return;
 
         float viewportHeight = cam.orthographicSize * 2f;
         float viewportWidth = viewportHeight * cam.aspect;
 
-        Vector2 spriteSize = backgroundRenderer.sprite.bounds.size;
+        Vector2 spriteSize = renderer.sprite.bounds.size;
 
         float scaleX = viewportWidth / spriteSize.x;
         float scaleY = viewportHeight / spriteSize.y;
@@ -1533,10 +1550,10 @@ public sealed class GameController : MonoBehaviour
         // Cover the full screen without black/blue borders.
         float coverScale = Mathf.Max(scaleX, scaleY);
 
-        backgroundRenderer.transform.localScale =
+        renderer.transform.localScale =
             new Vector3(coverScale, coverScale, 1f);
 
-        backgroundRenderer.transform.position =
+        renderer.transform.position =
             new Vector3(cam.transform.position.x, cam.transform.position.y, 0f);
     }
 
@@ -1720,6 +1737,13 @@ public sealed class GameController : MonoBehaviour
 
         backgroundRenderer = backgroundObject.GetComponent<SpriteRenderer>();
         FitBackgroundToCamera();
+        if (foregroundSprite != null)
+        {
+            foregroundRenderer = CreateSprite(
+                "ArenaForeground", foregroundSprite, world,
+                Vector3.zero, Vector3.one, 40).GetComponent<SpriteRenderer>();
+            FitRendererToCamera(foregroundRenderer);
+        }
 
         GameObject ground = new GameObject("Ground");
         ground.transform.SetParent(world);
