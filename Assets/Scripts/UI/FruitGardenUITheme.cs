@@ -156,6 +156,11 @@ public sealed class FruitGardenUITheme : MonoBehaviour
     {
         return objectName.StartsWith("character_") ||
             objectName.StartsWith("item_") ||
+            objectName.StartsWith("avatar_") ||
+            objectName.StartsWith("arenacard_") ||
+            objectName.StartsWith("tier_") ||
+            objectName.StartsWith("family_") ||
+            objectName.StartsWith("skin_") ||
             objectName == "fruitssubtab" ||
             objectName == "vegetablessubtab" ||
             objectName == "mixedsubtab";
@@ -204,6 +209,18 @@ public sealed class FruitGardenUITheme : MonoBehaviour
             new Vector4(horizontal, vertical, horizontal, vertical));
         buttonSprite.name = "ApprovedMockupButton_RuntimeSliced";
         return buttonSprite;
+    }
+
+    /// <summary>
+    /// Armory cards keep their permanent equipped/locked/rarity graphics, but
+    /// never render Unity's transient highlighted, selected or pressed states.
+    /// </summary>
+    public static void ConfigureArmoryItemButton(Button button)
+    {
+        if (button == null)
+            return;
+
+        button.transition = Selectable.Transition.None;
     }
 
     private static Text FindButtonLabel(Button button)

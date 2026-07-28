@@ -169,11 +169,9 @@ public sealed class CharacterSelectionContentView : MonoBehaviour
 
         Button button = card.AddComponent<Button>();
         button.targetGraphic = card.GetComponent<Image>();
-        button.transition = Selectable.Transition.None;
+        FruitGardenUITheme.ConfigureArmoryItemButton(button);
         int characterId = item.Id;
         button.onClick.AddListener(() => informationPopup.Show(CollectionCategory.Character, characterId, button));
-        MainMenuPressFeedback feedback = card.AddComponent<MainMenuPressFeedback>();
-        feedback.Target = card.GetComponent<RectTransform>();
         SetEquipped(selectedFrame, ribbon.GetComponent<Image>(), action.GetComponent<Image>(), equipped);
         cards.Add(button);
         card.transform.SetSiblingIndex(listIndex);

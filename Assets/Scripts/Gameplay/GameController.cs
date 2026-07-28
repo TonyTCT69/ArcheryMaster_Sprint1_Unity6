@@ -560,6 +560,9 @@ public sealed class GameController : MonoBehaviour
 
     // Correctif 14 : taille visuelle unique du Carreau de Base à toutes les étapes.
     private const float ArrowVisualScale = 1.35f;
+    // The bow family uses 256 px arrows at 100 PPU. Keep one gameplay scale
+    // for every tier and for both the loaded and launched instances.
+    private const float BowArrowVisualScale = 0.72f;
 
     // Échelles de référence des personnages avant le facteur de mise en scène.
     // GameplayLayoutSettings applique le facteur global aux références
@@ -2866,12 +2869,16 @@ public sealed class GameController : MonoBehaviour
         if (loadedBoltVisual != null)
             Destroy(loadedBoltVisual);
 
+        bool usingBowFamily =
+            save.selectedWeaponId == EvolvingEquipmentFamilies.BowFamilyId;
+        float projectileVisualScale =
+            usingBowFamily ? BowArrowVisualScale : ArrowVisualScale;
         loadedArrow = CreateSprite(
             "LoadedBolt",
             arrowSprite,
             boltMount,
             Vector3.zero,
-            Vector3.one * ArrowVisualScale,
+            Vector3.one * projectileVisualScale,
             activeWeaponVisualProfile != null
                 ? activeWeaponVisualProfile.boltSortingOrder
                 : 10

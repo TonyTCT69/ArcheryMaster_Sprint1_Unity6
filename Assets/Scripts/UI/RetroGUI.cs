@@ -210,7 +210,11 @@ public static class MainMenuButtonVisualStyle
 {
     private static Sprite slicedSprite;
 
-    public static void Apply(Button button, Image background, Text label = null)
+    public static void Apply(
+        Button button,
+        Image background,
+        Text label = null,
+        bool enablePressFeedback = true)
     {
         if (button == null || background == null)
             return;
@@ -222,7 +226,9 @@ public static class MainMenuButtonVisualStyle
         background.color = Color.white;
 
         button.targetGraphic = background;
-        button.transition = Selectable.Transition.ColorTint;
+        button.transition = enablePressFeedback
+            ? Selectable.Transition.ColorTint
+            : Selectable.Transition.None;
 
         ColorBlock colors = button.colors;
         colors.normalColor = Color.white;
@@ -234,7 +240,8 @@ public static class MainMenuButtonVisualStyle
         colors.fadeDuration = 0.08f;
         button.colors = colors;
 
-        if (button.GetComponent<MainMenuPressFeedback>() == null)
+        if (enablePressFeedback &&
+            button.GetComponent<MainMenuPressFeedback>() == null)
         {
             MainMenuPressFeedback feedback =
                 button.gameObject.AddComponent<MainMenuPressFeedback>();

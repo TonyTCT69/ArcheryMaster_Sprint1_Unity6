@@ -176,6 +176,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
                 17,FruitGardenUITheme.Cream);
             Button button=card.AddComponent<Button>();
             button.targetGraphic=card.GetComponent<Image>();
+            FruitGardenUITheme.ConfigureArmoryItemButton(button);
             string tierId=tier.Id;
             button.onClick.AddListener(()=>{
                 List<string> owned=family.Kind==EquipmentFamilyKind.Weapon
@@ -232,7 +233,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         CreateText("Status", action.transform, "PERSONNALISER", 18, FruitGardenUITheme.Cream);
         Button button = card.AddComponent<Button>();
         button.targetGraphic = card.GetComponent<Image>();
-        button.transition = Selectable.Transition.None;
+        FruitGardenUITheme.ConfigureArmoryItemButton(button);
         button.onClick.AddListener(() => informationPopup.ShowFamily(category, button));
         cards.Add(button);
     }
@@ -293,7 +294,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         GameObject card=CreateImage("Skin_Gold",content,FruitGardenUITheme.GetPanelSprite(),new Color(0.30f,0.15f,0.035f,1f));
         CreateText("Label",card.transform,"SKINS\nGOLD\n"+(selected==id?"SÉLECTIONNÉ":"SÉLECTIONNER"),22,FruitGardenUITheme.RipeGold);
         Button button=card.AddComponent<Button>();button.targetGraphic=card.GetComponent<Image>();
-        button.transition=Selectable.Transition.None;
+        FruitGardenUITheme.ConfigureArmoryItemButton(button);
         button.onClick.AddListener(()=>{string next=selected==id?"":id;bool ok=bow?AchievementSystem.SelectCrossbowSkin(save,next):AchievementSystem.SelectBoltSkin(save,next);if(!ok)return;if(GameManager.Instance!=null)GameManager.Instance.SaveGame();else SaveSystem.Save(save);PlayClick();Refresh();});
         cards.Add(button);
     }
@@ -384,10 +385,8 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         {
             Button button = cardObject.AddComponent<Button>();
             button.targetGraphic = cardObject.GetComponent<Image>();
-            button.transition = Selectable.Transition.None;
+            FruitGardenUITheme.ConfigureArmoryItemButton(button);
             button.onClick.AddListener(() => ActivateItem(item.Id));
-            MainMenuPressFeedback feedback = cardObject.AddComponent<MainMenuPressFeedback>();
-            feedback.Target = cardObject.GetComponent<RectTransform>();
             cards.Add(button);
         }
     }

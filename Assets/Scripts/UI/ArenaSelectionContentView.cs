@@ -110,7 +110,8 @@ public sealed class ArenaSelectionContentView : MonoBehaviour
         Button button = card.AddComponent<Button>();
         button.targetGraphic = frame;
         button.onClick.AddListener(() => SelectArena(arena));
-        MainMenuButtonVisualStyle.Apply(button, frame, null);
+        MainMenuButtonVisualStyle.Apply(button, frame, null, false);
+        FruitGardenUITheme.ConfigureArmoryItemButton(button);
 
         GameObject previewObject = new GameObject("Thumbnail");
         previewObject.transform.SetParent(card.transform, false);

@@ -184,7 +184,7 @@ public sealed class AvatarSelectionContentView : MonoBehaviour
         GameObject portraitObject=new GameObject("Portrait");portraitObject.transform.SetParent(card.transform,false);RawImage portrait=portraitObject.AddComponent<RawImage>();portrait.texture=ProfileAvatarSelection.LoadAchievementPortrait(id);portrait.raycastTarget=false;SetRect(portrait.rectTransform,0.12f,0.22f,0.88f,0.80f);
         AspectRatioFitter fitter=portraitObject.AddComponent<AspectRatioFitter>();fitter.aspectMode=AspectRatioFitter.AspectMode.FitInParent;fitter.aspectRatio=1f;
         Text status=CreateText("Status",card.transform,selected?"SÉLECTIONNÉ":"CHOISIR",19);status.color=selected?new Color(0.55f,1f,0.35f,1f):FruitGardenUITheme.Cream;SetRect(status.rectTransform,0.10f,0.035f,0.90f,0.17f);
-        Button button=card.AddComponent<Button>();button.targetGraphic=card.GetComponent<Image>();button.onClick.AddListener(()=>ProfileAvatarSelection.SelectAchievement(id));cards.Add(button);
+        Button button=card.AddComponent<Button>();button.targetGraphic=card.GetComponent<Image>();FruitGardenUITheme.ConfigureArmoryItemButton(button);button.onClick.AddListener(()=>ProfileAvatarSelection.SelectAchievement(id));cards.Add(button);
     }
 
     public void FocusSelectedAvatar()
@@ -227,6 +227,7 @@ public sealed class AvatarSelectionContentView : MonoBehaviour
 
         Button button = card.AddComponent<Button>();
         button.targetGraphic = card.GetComponent<Image>();
+        FruitGardenUITheme.ConfigureArmoryItemButton(button);
         int id = item.Id;
         button.onClick.AddListener(() => ProfileAvatarSelection.Select(id));
         cards.Add(button);

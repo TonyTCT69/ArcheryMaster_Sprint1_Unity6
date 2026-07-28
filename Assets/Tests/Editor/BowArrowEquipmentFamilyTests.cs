@@ -4,6 +4,7 @@ using System.Collections;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
+using UnityEngine.UI;
 
 public sealed class BowArrowEquipmentFamilyTests
 {
@@ -60,6 +61,55 @@ public sealed class BowArrowEquipmentFamilyTests
         Assert.AreEqual(Constant(families, "ArrowFamilyId"),
             Field(save, "selectedProjectileId"));
         Assert.AreEqual("arrow_common", Field(save, "selectedArrowId"));
+    }
+
+    [Test]
+    public void AllSixBowArrowsUseOneReducedGameplayScaleAndSpriteSize()
+    {
+        FieldInfo scaleField = Require("GameController").GetField(
+            "BowArrowVisualScale",
+            BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.NotNull(scaleField);
+        Assert.AreEqual(0.72f, (float)scaleField.GetRawConstantValue());
+
+        IList tiers = (IList)Field(Property(families, "Arrow"), "Tiers");
+        Assert.AreEqual(6, tiers.Count);
+        foreach (object tier in tiers)
+        {
+            string resourcePath = (string)Field(tier, "GameplayResourcePath");
+            Texture2D texture = Resources.Load<Texture2D>(
+                resourcePath.Replace("Textures/", ""));
+            Assert.NotNull(texture, resourcePath);
+            Assert.AreEqual(256, texture.width, resourcePath);
+            Assert.AreEqual(64, texture.height, resourcePath);
+        }
+    }
+
+    [Test]
+    public void ArmoryCardConfigurationRemovesTransitionWithoutChangingNavigation()
+    {
+        GameObject card = new GameObject("TestArmoryCard");
+        try
+        {
+            Button button = card.AddComponent<Button>();
+            Navigation navigation = button.navigation;
+            navigation.mode = Navigation.Mode.Explicit;
+            button.navigation = navigation;
+
+            Type theme = Require("FruitGardenUITheme");
+            MethodInfo configure = theme.GetMethod(
+                "ConfigureArmoryItemButton",
+                BindingFlags.Public | BindingFlags.Static);
+            Assert.NotNull(configure);
+            configure.Invoke(null, new object[] { button });
+
+            Assert.AreEqual(Selectable.Transition.None, button.transition);
+            Assert.AreEqual(Navigation.Mode.Explicit, button.navigation.mode);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(card);
+        }
     }
 
     private void AssertFamily(object family, string prefix)
