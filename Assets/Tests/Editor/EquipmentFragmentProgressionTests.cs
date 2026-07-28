@@ -122,6 +122,128 @@ public sealed class EquipmentFragmentProgressionTests
     }
 
     [Test]
+    public void FragmentRarityWeightsMatchRequiredDistribution()
+    {
+        var expected = new Dictionary<string, int>
+        {
+            { "Common", 25 }, { "Rare", 25 }, { "Epic", 25 },
+            { "Legendary", 15 }, { "Mythic", 7 }, { "Ancestral", 3 }
+        };
+        int total = 0;
+        foreach (KeyValuePair<string, int> entry in expected)
+        {
+            object rarity = Enum.Parse(rarityType, entry.Key);
+            int weight = (int)(float)Static(
+                serviceType, "GetRarityWeight", rarity, 1);
+            Assert.AreEqual(entry.Value, weight, entry.Key);
+            total += weight;
+        }
+        Assert.AreEqual(100, total);
+        Assert.AreEqual(expected["Common"], expected["Rare"]);
+        Assert.AreEqual(expected["Rare"], expected["Epic"]);
+        Assert.Less(expected["Legendary"], expected["Epic"]);
+        Assert.Less(expected["Mythic"], expected["Legendary"]);
+        Assert.Less(expected["Ancestral"], expected["Mythic"]);
+        Assert.IsTrue((bool)Static(
+            serviceType, "ValidateFragmentRewardTable", false));
+    }
+
+    [Test]
+    public void RewardGroupsContainExactlyTheExpectedEquipment()
+    {
+        var expected = new Dictionary<string, string[]>
+        {
+            { "Common", new[] { "bow_common", "arrow_common" } },
+            { "Rare", new[] { "bow_rare", "arrow_rare", "arrow_ice_rare" } },
+            { "Epic", new[] { "bow_epic", "arrow_epic" } },
+            { "Legendary", new[] { "bow_legendary", "arrow_legendary" } },
+            { "Mythic", new[] { "bow_mythic", "arrow_mythic" } },
+            { "Ancestral", new[] { "bow_ancestral", "arrow_ancestral" } }
+        };
+        foreach (KeyValuePair<string, string[]> entry in expected)
+        {
+            object rarity = Enum.Parse(rarityType, entry.Key);
+            var actual = new List<string>();
+            foreach (string id in (IEnumerable)Static(
+                serviceType, "GetRewardableEquipmentIds", rarity))
+                actual.Add(id);
+            CollectionAssert.AreEquivalent(entry.Value, actual, entry.Key);
+        }
+    }
+
+    [Test]
+    public void HundredThousandSeededRarityRollsMatchWeights()
+    {
+        var random = new Random(20260728);
+        var counts = new Dictionary<string, int>();
+        const int rolls = 100000;
+        for (int i = 0; i < rolls; i++)
+        {
+            object rarity = Static(serviceType, "RollFragmentRarity",
+                new Func<float>(() => (float)random.NextDouble()));
+            string name = rarity.ToString();
+            counts[name] = counts.ContainsKey(name) ? counts[name] + 1 : 1;
+        }
+        var expected = new Dictionary<string, float>
+        {
+            { "Common", .25f }, { "Rare", .25f }, { "Epic", .25f },
+            { "Legendary", .15f }, { "Mythic", .07f }, { "Ancestral", .03f }
+        };
+        foreach (KeyValuePair<string, float> entry in expected)
+            Assert.AreEqual(entry.Value, counts[entry.Key] / (float)rolls,
+                .01f, entry.Key);
+    }
+
+    [Test]
+    public void SeededSelectionIsFairInsideEveryRarityGroup()
+    {
+        foreach (string rarityName in new[]
+            { "Common", "Rare", "Epic", "Legendary", "Mythic", "Ancestral" })
+        {
+            object rarity = Enum.Parse(rarityType, rarityName);
+            var ids = new List<string>();
+            foreach (string id in (IEnumerable)Static(
+                serviceType, "GetRewardableEquipmentIds", rarity))
+                ids.Add(id);
+            var counts = new Dictionary<string, int>();
+            foreach (string id in ids) counts[id] = 0;
+            var random = new Random(1000 + Convert.ToInt32(rarity));
+            const int rolls = 60000;
+            for (int i = 0; i < rolls; i++)
+            {
+                object skin = Static(serviceType, "SelectFragmentEquipment",
+                    rarity, new Func<float>(() => (float)random.NextDouble()));
+                counts[(string)Field(skin, "FragmentEquipmentId")]++;
+            }
+            float expected = 1f / ids.Count;
+            foreach (string id in ids)
+                Assert.AreEqual(expected, counts[id] / (float)rolls, .01f, id);
+        }
+    }
+
+    [TestCase(1, "bow_common", "arrow_common")]
+    [TestCase(20, "bow_rare", "arrow_rare")]
+    [TestCase(60, "bow_common", "arrow_common")]
+    [TestCase(100, "bow_ancestral", "arrow_ancestral")]
+    public void ProfileDoesNotChangeRarityDistribution(
+        int rank, string bow, string arrow)
+    {
+        object save = EligibleSave();
+        Set(save, "playerRank", rank);
+        Set(save, "selectedWeaponSkinId", bow);
+        Set(save, "selectedProjectileSkinId", arrow);
+        foreach (string rarityName in new[]
+            { "Common", "Rare", "Epic", "Legendary", "Mythic", "Ancestral" })
+        {
+            object rarity = Enum.Parse(rarityType, rarityName);
+            Assert.Greater((float)Static(
+                serviceType, "GetRarityWeight", rarity, rank), 0f);
+            Assert.Greater(((ICollection)Static(
+                serviceType, "GetRewardableEquipmentIds", rarity)).Count, 0);
+        }
+    }
+
+    [Test]
     public void LowRankAndActiveEquipmentDoNotFilterHighRarityFragments()
     {
         object save = EligibleSave();
@@ -228,8 +350,15 @@ public sealed class EquipmentFragmentProgressionTests
 
     private static object Static(Type type, string name, params object[] args)
     {
-        MethodInfo method = type.GetMethod(
-            name, BindingFlags.Public | BindingFlags.Static);
+        MethodInfo method = null;
+        foreach (MethodInfo candidate in type.GetMethods(
+            BindingFlags.Public | BindingFlags.Static))
+            if (candidate.Name == name &&
+                candidate.GetParameters().Length == args.Length)
+            {
+                method = candidate;
+                break;
+            }
         Assert.NotNull(method, "Missing method: " + type.Name + "." + name);
         return method.Invoke(null, args);
     }

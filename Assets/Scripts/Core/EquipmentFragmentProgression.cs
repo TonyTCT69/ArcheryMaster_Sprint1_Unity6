@@ -477,6 +477,18 @@ public static class EquipmentFragmentInventory
 
 public static class EquipmentFragmentRewardService
 {
+    public static readonly IReadOnlyDictionary<CollectionRarity, int>
+        FragmentRarityWeights =
+            new Dictionary<CollectionRarity, int>
+            {
+                { CollectionRarity.Common, 25 },
+                { CollectionRarity.Rare, 25 },
+                { CollectionRarity.Epic, 25 },
+                { CollectionRarity.Legendary, 15 },
+                { CollectionRarity.Mythic, 7 },
+                { CollectionRarity.Ancestral, 3 }
+            };
+
     private struct RewardTier
     {
         public int extraRolls;
@@ -565,12 +577,19 @@ public static class EquipmentFragmentRewardService
         SaveData save, int level, CollectionRarity? forcedRarity,
         Func<float> rng, List<EquipmentFragmentReward> rewards)
     {
-        CollectionRarity rarity = forcedRarity ?? RollRarity(level, rng);
+        CollectionRarity rarity = forcedRarity ?? RollFragmentRarity(rng);
         List<EquipmentSkinDefinition> pool = Eligible(rarity);
         if (pool.Count == 0)
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Debug.LogError("Aucun fragment d'arc ou de flèche valide pour la rareté " +
+                rarity + ". Le tirage est ignoré.");
+#endif
             return;
-        int index = Mathf.Min(pool.Count - 1, Mathf.FloorToInt(rng() * pool.Count));
-        EquipmentSkinDefinition selected = pool[index];
+        }
+        EquipmentSkinDefinition selected = SelectFragmentEquipment(rarity, rng);
+        if (selected == null)
+            return;
         string rewardId = selected.FamilyKind == EquipmentFamilyKind.Projectile &&
             selected.Id == EquipmentCustomization.ArrowBaseSkinId
             ? ArrowEvolutionSystem.ProgressionId : selected.FragmentEquipmentId;
@@ -624,25 +643,86 @@ public static class EquipmentFragmentRewardService
         return ids.AsReadOnly();
     }
 
-    private static CollectionRarity RollRarity(int level, Func<float> rng)
+    public static IReadOnlyList<string> GetRewardableEquipmentIds(CollectionRarity rarity)
     {
-        float total = 0f;
-        float[] weights = new float[6];
-        for (int i = 0; i < weights.Length; i++)
+        List<EquipmentSkinDefinition> pool = Eligible(rarity);
+        List<string> ids = new List<string>(pool.Count);
+        for (int i = 0; i < pool.Count; i++)
+            ids.Add(pool[i].FragmentEquipmentId);
+        return ids.AsReadOnly();
+    }
+
+    public static CollectionRarity RollFragmentRarity(Func<float> rng)
+    {
+        if (rng == null)
+            throw new ArgumentNullException("rng");
+        int totalWeight = 0;
+        foreach (KeyValuePair<CollectionRarity, int> entry in FragmentRarityWeights)
+            if (entry.Value > 0)
+                totalWeight += entry.Value;
+        if (totalWeight <= 0)
+            throw new InvalidOperationException("La somme des poids de fragments doit être positive.");
+
+        float randomValue = Mathf.Clamp01(rng());
+        int roll = Mathf.Min(totalWeight - 1, Mathf.FloorToInt(randomValue * totalWeight));
+        int cumulative = 0;
+        foreach (KeyValuePair<CollectionRarity, int> entry in FragmentRarityWeights)
         {
-            CollectionRarity rarity = (CollectionRarity)i;
-            if (Eligible(rarity).Count > 0)
-                weights[i] = GetRarityWeight(rarity, level);
-            total += weights[i];
+            if (entry.Value <= 0)
+                continue;
+            cumulative += entry.Value;
+            if (roll < cumulative)
+                return entry.Key;
         }
-        float roll = rng() * total;
-        for (int i = 0; i < weights.Length; i++)
+        throw new InvalidOperationException("Le tirage pondéré de rareté a échoué.");
+    }
+
+    public static EquipmentSkinDefinition SelectFragmentEquipment(
+        CollectionRarity rarity, Func<float> rng)
+    {
+        if (rng == null)
+            throw new ArgumentNullException("rng");
+        List<EquipmentSkinDefinition> pool = Eligible(rarity);
+        if (pool.Count == 0)
+            return null;
+        int index = Mathf.Min(
+            pool.Count - 1, Mathf.FloorToInt(Mathf.Clamp01(rng()) * pool.Count));
+        return pool[index];
+    }
+
+    public static bool ValidateFragmentRewardTable(bool logErrors = true)
+    {
+        bool valid = true;
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (CollectionRarity rarity in Enum.GetValues(typeof(CollectionRarity)))
         {
-            roll -= weights[i];
-            if (roll <= 0f && weights[i] > 0f)
-                return (CollectionRarity)i;
+            int weight;
+            if (!FragmentRarityWeights.TryGetValue(rarity, out weight) || weight <= 0)
+            {
+                valid = false;
+                if (logErrors)
+                    Debug.LogError("Poids de fragment absent, nul ou négatif : " + rarity + ".");
+            }
+            List<EquipmentSkinDefinition> pool = Eligible(rarity);
+            if (pool.Count == 0)
+            {
+                valid = false;
+                if (logErrors)
+                    Debug.LogError("Aucun fragment valide pour la rareté " + rarity + ".");
+            }
+            for (int i = 0; i < pool.Count; i++)
+            {
+                string id = pool[i].FragmentEquipmentId;
+                if (!ids.Add(id) || id.IndexOf("crossbow", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    id.IndexOf("bolt", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    valid = false;
+                    if (logErrors)
+                        Debug.LogError("Identifiant de fragment interdit ou dupliqué : " + id + ".");
+                }
+            }
         }
-        return CollectionRarity.Common;
+        return valid;
     }
 
     private static int RollAmount(CollectionRarity rarity, Func<float> rng)
@@ -657,11 +737,8 @@ public static class EquipmentFragmentRewardService
 
     public static float GetRarityWeight(CollectionRarity rarity, int level)
     {
-        float progress = Mathf.Clamp01((level - 1) / 99f);
-        float[] low = { 65f, 23f, 8f, 3f, 0.9f, 0.1f };
-        float[] high = { 42f, 28f, 16f, 9f, 4f, 1f };
-        int index = Mathf.Clamp((int)rarity, 0, 5);
-        return Mathf.Lerp(low[index], high[index], progress);
+        int weight;
+        return FragmentRarityWeights.TryGetValue(rarity, out weight) ? weight : 0f;
     }
 
     private static void ClearSavedReward(SaveData save)
