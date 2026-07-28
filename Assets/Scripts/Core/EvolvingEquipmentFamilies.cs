@@ -38,6 +38,34 @@ public sealed class EvolvingEquipmentFamily
     public List<EvolvingEquipmentTier> Tiers;
 }
 
+public static class EquipmentRankAccess
+{
+    public static int GetRequiredRank(CollectionRarity rarity, int explicitRank = 0)
+    {
+        return CollectionRarityRankRequirement.GetRequiredRank(rarity, explicitRank);
+    }
+
+    public static bool CanUseEquipment(
+        SaveData save, CollectionRarity rarity, int explicitRank = 0)
+    {
+        return save != null &&
+            Mathf.Max(1, save.playerRank) >= GetRequiredRank(rarity, explicitRank);
+    }
+
+    public static bool CanUseEquipment(
+        SaveData save, EquipmentSkinDefinition skin)
+    {
+        return skin != null &&
+            CanUseEquipment(save, skin.Rarity, skin.RequiredRank);
+    }
+
+    public static bool CanUseEquipment(
+        SaveData save, EvolvingEquipmentTier tier)
+    {
+        return tier != null && CanUseEquipment(save, tier.Rarity);
+    }
+}
+
 /// <summary>
 /// Source de vérité des nouvelles familles. Les niveaux, fragments et coûts
 /// restent ceux d'EquipmentUpgradeSystem, comme pour le flèche.
@@ -123,6 +151,10 @@ public static class EvolvingEquipmentFamilies
         Add(save.unlockedArrowIds, ArrowCommonId);
         EnsureProgress(save, bow);
         EnsureProgress(save, arrow);
+        if (!CanUseTier(save, bow, save.selectedBowId))
+            save.selectedBowId = BowCommonId;
+        if (!CanUseTier(save, arrow, save.selectedArrowId))
+            save.selectedArrowId = ArrowCommonId;
         EnsureCompatibleSelection(save);
     }
 
@@ -152,6 +184,8 @@ public static class EvolvingEquipmentFamilies
         Sanitize(save);
         EvolvingEquipmentFamily family = FindFamilyForTier(tierId);
         if (family == null) return false;
+        EvolvingEquipmentTier tier = FindTier(family, tierId);
+        if (!EquipmentRankAccess.CanUseEquipment(save, tier)) return false;
         List<string> owned = family.Kind == EquipmentFamilyKind.Weapon
             ? save.unlockedBowIds : save.unlockedArrowIds;
         if (!owned.Contains(tierId)) return false;
@@ -201,6 +235,22 @@ public static class EvolvingEquipmentFamilies
     private static string ValidOwned(List<string> owned, string candidate, string fallback)
     {
         return owned != null && owned.Contains(candidate) ? candidate : fallback;
+    }
+
+    private static bool CanUseTier(
+        SaveData save, EvolvingEquipmentFamily family, string tierId)
+    {
+        return EquipmentRankAccess.CanUseEquipment(save, FindTier(family, tierId));
+    }
+
+    private static EvolvingEquipmentTier FindTier(
+        EvolvingEquipmentFamily family, string tierId)
+    {
+        if (family != null)
+            for (int i = 0; i < family.Tiers.Count; i++)
+                if (family.Tiers[i].Id == tierId)
+                    return family.Tiers[i];
+        return null;
     }
 
     private static void Add(List<string> list, string value)

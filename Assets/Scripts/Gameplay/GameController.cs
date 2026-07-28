@@ -414,6 +414,8 @@ public sealed class GameController : MonoBehaviour
     private bool canShoot = true;
     private float chargeStart;
     private float charge01;
+    private float currentShotPower;
+    private float lockedShotPower;
 
     // Contrôle tactile mobile :
     // - la hauteur du doigt oriente l'arc ;
@@ -422,6 +424,8 @@ public sealed class GameController : MonoBehaviour
     private Vector2 shotDragStart;
     private Vector2 shotPointerPosition;
     private float shotStartAngle;
+    private const float MinimumReleasePower = 0.04f;
+    private const float PowerDragScreenRatio = 0.42f;
 
     // Correctif 19 : le flèche suit le geste de mise en puissance.
     // Un glissement vers la gauche fait reculer le flèche dans le même sens.
@@ -472,7 +476,7 @@ public sealed class GameController : MonoBehaviour
         ReturnToIdle
     }
 
-    public bool HudUsesPowerGauge => false;
+    public bool HudUsesPowerGauge => true;
     private EvoraWeaponAnimationState evoraWeaponAnimationState;
     private float evoraWeaponAnimationStartedAt;
     private bool evoraReleaseEventPending;
@@ -557,6 +561,8 @@ public sealed class GameController : MonoBehaviour
     private int roundSummaryLevel;
 
     private const float ChargeDuration = 1.15f;
+    private const float MinPower = 9.5f;
+    private const float MaxPower = GameplayTuning.DefaultShotPower;
 
     // Correctif 14 : taille visuelle unique du Flèche de Base à toutes les étapes.
     private const float ArrowVisualScale = 1.35f;
@@ -743,6 +749,8 @@ public sealed class GameController : MonoBehaviour
     {
         charging = false;
         charge01 = 0f;
+        currentShotPower = MinPower;
+        lockedShotPower = MinPower;
         pointerWasDown = false;
         if (loadedArrow != null)
             SetEvoraWeaponAnimationState(
@@ -2967,7 +2975,9 @@ public sealed class GameController : MonoBehaviour
     {
         charging = true;
         chargeStart = Time.time;
-        charge01 = 1f;
+        charge01 = 0f;
+        currentShotPower = CalculateShotPower(charge01);
+        lockedShotPower = currentShotPower;
 
         shotDragStart =
             PointerPosition();
@@ -3002,8 +3012,10 @@ public sealed class GameController : MonoBehaviour
             shotPointerPosition
         );
 
+        UpdateCurrentShotPower();
+        UpdateLoadedArrowPullback();
         UpdateTrajectory();
-        SetTrajectoryVisible(true);
+        SetTrajectoryVisible(charge01 >= MinimumReleasePower);
         if (activeWeaponVisualProfile != null &&
             Time.unscaledTime - evoraWeaponAnimationStartedAt >=
             activeWeaponVisualProfile.aimDuration)
@@ -3048,8 +3060,16 @@ public sealed class GameController : MonoBehaviour
             shotPointerPosition
         );
 
-        charge01 = 1f;
-        Shoot();
+        UpdateCurrentShotPower();
+        UpdateLoadedArrowPullback();
+        if (charge01 >= MinimumReleasePower)
+        {
+            lockedShotPower = currentShotPower;
+            Shoot();
+            return;
+        }
+
+        CancelTouchShot();
     }
 
     private void CancelTouchShot()
@@ -3169,7 +3189,7 @@ public sealed class GameController : MonoBehaviour
         SetTrajectoryVisible(false);
 
         // V3 : arcs et flèches sont uniquement cosmétiques.
-        float power = GetFinalShotPower();
+        float power = lockedShotPower;
         LockShotAimSnapshot();
 
         SetEvoraWeaponAnimationState(EvoraWeaponAnimationState.Fire);
@@ -3277,7 +3297,9 @@ public sealed class GameController : MonoBehaviour
             loadedArrow = null;
             loadedArrowBody = null;
         }
-        charge01 = 1f;
+        charge01 = 0f;
+        currentShotPower = MinPower;
+        lockedShotPower = MinPower;
     }
 
     private void SetEvoraWeaponAnimationState(
@@ -3676,7 +3698,7 @@ public sealed class GameController : MonoBehaviour
     private void UpdateTrajectory()
     {
         // V3 : arcs et flèches sont uniquement cosmétiques.
-        float power = GetFinalShotPower();
+        float power = currentShotPower;
 
         Vector2 velocity = (Vector2)arrowSpawn.right * power;
         Vector2 start = arrowSpawn.position;
@@ -3697,9 +3719,19 @@ public sealed class GameController : MonoBehaviour
             dot.gameObject.SetActive(visible);
     }
 
-    private float GetFinalShotPower()
+    private void UpdateCurrentShotPower()
     {
-        return GameplayTuning.DefaultShotPower;
+        float requiredDrag = Mathf.Max(
+            120f, Screen.width * PowerDragScreenRatio);
+        float horizontalPull = Mathf.Max(
+            0f, shotDragStart.x - shotPointerPosition.x);
+        charge01 = Mathf.Clamp01(horizontalPull / requiredDrag);
+        currentShotPower = CalculateShotPower(charge01);
+    }
+
+    private static float CalculateShotPower(float normalizedPower)
+    {
+        return Mathf.Lerp(MinPower, MaxPower, Mathf.Clamp01(normalizedPower));
     }
 
     // Compatibilité avec ArrowController V3.

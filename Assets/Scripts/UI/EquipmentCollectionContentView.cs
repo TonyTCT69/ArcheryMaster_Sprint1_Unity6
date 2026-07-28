@@ -145,11 +145,16 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         for (int i = 0; i < family.Tiers.Count; i++)
         {
             EvolvingEquipmentTier tier = family.Tiers[i];
+            bool rankUnlocked = EquipmentRankAccess.CanUseEquipment(save, tier);
+            bool owned = (family.Kind == EquipmentFamilyKind.Weapon
+                ? save.unlockedBowIds : save.unlockedArrowIds).Contains(tier.Id);
+            bool equipped = rankUnlocked && owned && tier.Id == selected;
             GameObject card = CreateImage("Tier_" + tier.Id, content,
                 FruitGardenUITheme.GetPanelSprite(), new Color(0.72f,0.57f,0.34f,1f));
             Outline frameOutline = card.AddComponent<Outline>();
-            frameOutline.effectColor = tier.Id == selected
+            frameOutline.effectColor = equipped
                 ? FruitGardenUITheme.LeafGreen : new Color(0.31f,0.14f,0.04f,1f);
+            frameOutline.enabled = equipped;
             GameObject ribbon = CreateImage("NameRibbon", card.transform,
                 FruitGardenUITheme.GetButtonSprite(), Color.white);
             SetRect(ribbon.GetComponent<RectTransform>(),0.06f,0.84f,0.94f,0.97f);
@@ -158,7 +163,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
                 FruitGardenUITheme.GetPanelSprite(),new Color(0.16f,0.075f,0.025f,1f));
             SetRect(previewFrame.GetComponent<RectTransform>(),0.12f,0.39f,0.88f,0.81f);
             CreatePreview(previewFrame.transform,
-                Resources.Load<Texture2D>(tier.IconResourcePath),true);
+                Resources.Load<Texture2D>(tier.IconResourcePath),rankUnlocked);
             Text rarityLabel=CreateText("Rarity",card.transform,
                 CollectionManager.GetRarityLabel(tier.Rarity),16,
                 CollectionManager.GetRarityColor(tier.Rarity));
@@ -170,9 +175,13 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
                 new Color(0.30f,0.20f,0.12f,1f));
             SetRect(progress.rectTransform,0.06f,0.14f,0.94f,0.29f);
             GameObject action=CreateImage("Action",card.transform,
-                FruitGardenUITheme.GetButtonSprite(),Color.white);
-            SetRect(action.GetComponent<RectTransform>(),0.10f,0.025f,0.90f,0.13f);
-            CreateText("Status",action.transform,tier.Id==selected?"ÉQUIPÉ":"ÉQUIPER",
+                FruitGardenUITheme.GetButtonSprite(),
+                equipped ? FruitGardenUITheme.LeafGreen :
+                rankUnlocked ? Color.white : new Color(0.42f,0.39f,0.34f,1f));
+            SetRect(action.GetComponent<RectTransform>(),0.08f,0.025f,0.92f,0.145f);
+            CreateText("Status",action.transform,equipped?"ÉQUIPÉ":
+                rankUnlocked ? owned ? "ÉQUIPER" : "INDISPONIBLE" :
+                "RANG "+EquipmentRankAccess.GetRequiredRank(tier.Rarity),
                 17,FruitGardenUITheme.Cream);
             Button button=card.AddComponent<Button>();
             button.targetGraphic=card.GetComponent<Image>();

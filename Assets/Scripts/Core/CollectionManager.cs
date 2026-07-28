@@ -442,8 +442,7 @@ public sealed class CollectionManager : MonoBehaviour
 
         bool owned = (mask & (1 << id)) != 0;
         CollectionItemData item = GetItem(category, id);
-        bool rankAllowsUse = item == null || !item.RequiresCurrentRank ||
-            MeetsRankRequirement(category, id);
+        bool rankAllowsUse = CanUseEquipment(item);
         bool availableByRank = item != null && item.RequiresCurrentRank &&
             rankAllowsUse;
         return ((owned || availableByRank) && rankAllowsUse) ||
@@ -460,9 +459,8 @@ public sealed class CollectionManager : MonoBehaviour
         if (category == CollectionCategory.Target)
             return false;
 
-        return
-            GetSelectedId(category) ==
-            id;
+        return GetSelectedId(category) == id &&
+            CanUseEquipment(GetItem(category, id));
     }
 
     public int GetRequiredRank(
@@ -488,6 +486,20 @@ public sealed class CollectionManager : MonoBehaviour
         return save != null &&
             Mathf.Clamp(save.playerRank, 1, CollectionRarityRankRequirement.MaximumRank) >=
             GetRequiredRank(category, id, existingRequiredRank);
+    }
+
+    public bool CanUseEquipment(CollectionItemData item)
+    {
+        if (item == null)
+            return false;
+        if (item.Category != CollectionCategory.Bow &&
+            item.Category != CollectionCategory.Arrow &&
+            !item.RequiresCurrentRank)
+            return true;
+        GetSharedSave();
+        return save != null &&
+            EquipmentRankAccess.CanUseEquipment(
+                save, item.Rarity, item.RequiredLevel);
     }
 
     public bool CanPurchase(
@@ -523,9 +535,8 @@ public sealed class CollectionManager : MonoBehaviour
         if (category == CollectionCategory.Target)
             return false;
 
-        if (!IsUnlocked(
-                category,
-                id))
+        if (!IsUnlocked(category, id) ||
+            !CanUseEquipment(GetItem(category, id)))
         {
             return false;
         }
@@ -903,8 +914,7 @@ public sealed class CollectionManager : MonoBehaviour
         // Mythique n'est pas atteint; la possession reste intacte.
         CollectionItemData selectedBow = GetItem(
             CollectionCategory.Bow, save.selectedBow);
-        if (selectedBow != null && selectedBow.RequiresCurrentRank &&
-            !MeetsRankRequirement(CollectionCategory.Bow, selectedBow.Id))
+        if (selectedBow != null && !CanUseEquipment(selectedBow))
             save.selectedBow = 0;
 
         save.selectedArrow =
@@ -912,6 +922,10 @@ public sealed class CollectionManager : MonoBehaviour
                 CollectionCategory.Arrow,
                 save.selectedArrow
             );
+        CollectionItemData selectedArrow = GetItem(
+            CollectionCategory.Arrow, save.selectedArrow);
+        if (selectedArrow != null && !CanUseEquipment(selectedArrow))
+            save.selectedArrow = 0;
 
         // L'effet suit toujours le flèche équipé. Les IDs 0 à 3 sont conservés,
         // ce qui préserve automatiquement les anciennes sélections.

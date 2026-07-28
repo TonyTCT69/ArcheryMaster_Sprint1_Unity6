@@ -226,6 +226,7 @@ public static class EquipmentUpgradeSystem
     {
         if (save == null || skin == null ||
             (category != CollectionCategory.Bow && category != CollectionCategory.Arrow) ||
+            !EquipmentRankAccess.CanUseEquipment(save, skin) ||
             (category == CollectionCategory.Arrow &&
              skin.Id != ArrowEvolutionSystem.ProgressionId &&
              EvolvingEquipmentFamilies.FindFamilyForTier(skin.Id) == null) ||

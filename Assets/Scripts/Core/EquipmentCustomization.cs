@@ -107,13 +107,17 @@ public static class EquipmentCustomization
         if(string.IsNullOrEmpty(s.selectedWeaponSkinId))s.selectedWeaponSkinId=Legacy(bow,s.selectedBow,BowBaseSkinId);
         if(string.IsNullOrEmpty(s.selectedProjectileSkinId))s.selectedProjectileSkinId=Legacy(arrow,s.selectedArrow,ArrowBaseSkinId);
         if(!s.unlockedWeaponSkinIds.Contains(s.selectedWeaponSkinId))s.selectedWeaponSkinId=BowBaseSkinId;
+        EquipmentSkinDefinition selectedBow=GetSkin(CollectionCategory.Bow,s.selectedWeaponSkinId);
+        EquipmentSkinDefinition selectedArrow=GetSkin(CollectionCategory.Arrow,s.selectedProjectileSkinId);
+        if(!EquipmentRankAccess.CanUseEquipment(s,selectedBow))s.selectedWeaponSkinId=BowBaseSkinId;
+        if(!EquipmentRankAccess.CanUseEquipment(s,selectedArrow))s.selectedProjectileSkinId=ArrowBaseSkinId;
         if(!usesBow)s.selectedProjectileSkinId=ArrowBaseSkinId;
         s.selectedBowSkinId=s.selectedWeaponSkinId;s.selectedArrowSkinId=s.selectedProjectileSkinId;s.equipmentCustomizationVersion=2;
     }
     public static SkinActionState GetState(SaveData s,CollectionCategory c,EquipmentSkinDefinition skin)
     {
+        if(!EquipmentRankAccess.CanUseEquipment(s,skin))return SkinActionState.RankInsufficient;
         if(GetSelectedSkinId(s,c)==skin.Id)return SkinActionState.Selected;if(GetUnlockedSkinIds(s,c).Contains(skin.Id))return SkinActionState.Available;
-        if(s.playerRank<skin.RequiredRank)return SkinActionState.RankInsufficient;
         if(!EquipmentFragmentInventory.HasEnoughFragments(s,skin.FragmentEquipmentId,skin.RequiredFragments))return SkinActionState.FragmentsInsufficient;
         return s.coins<skin.CoinCost?SkinActionState.CoinsInsufficient:SkinActionState.Unlockable;
     }
@@ -124,7 +128,8 @@ public static class EquipmentCustomization
     }
     public static bool Select(SaveData s,CollectionCategory c,string id)
     {
-        if(s==null||!GetUnlockedSkinIds(s,c).Contains(id))return false;
+        EquipmentSkinDefinition skin=GetSkin(c,id);
+        if(s==null||!EquipmentRankAccess.CanUseEquipment(s,skin)||!GetUnlockedSkinIds(s,c).Contains(id))return false;
         if(c==CollectionCategory.Bow){s.selectedWeaponSkinId=id;s.selectedBowSkinId=id;}else{s.selectedProjectileSkinId=id;s.selectedArrowSkinId=id;}Persist(s);return true;
     }
     public static bool GrantRewardSkin(SaveData s,CollectionCategory c,string id) { if(s==null||GetSkin(c,id)==null)return false;Add(GetUnlockedSkinIds(s,c),id);Persist(s);return true; }

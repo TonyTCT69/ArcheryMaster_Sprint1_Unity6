@@ -259,6 +259,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
             EvolvingEquipmentFamilies.Get(evolvingFamilyId);
         EvolvingEquipmentTier tier = FindEvolvingTier(family, evolvingTierId);
         if (save == null || family == null || tier == null) return;
+        if (!EquipmentRankAccess.CanUseEquipment(save, tier)) return;
         List<string> owned = family.Kind == EquipmentFamilyKind.Weapon
             ? save.unlockedBowIds : save.unlockedArrowIds;
         if (!owned.Contains(tier.Id))
@@ -296,7 +297,9 @@ public sealed class ItemInformationPopup : MonoBehaviour
         List<string> owned = family.Kind == EquipmentFamilyKind.Weapon
             ? save.unlockedBowIds : save.unlockedArrowIds;
         bool unlocked = owned.Contains(tier.Id);
-        bool equipped = save.selectedWeaponId == EvolvingEquipmentFamilies.BowFamilyId &&
+        bool rankUnlocked = EquipmentRankAccess.CanUseEquipment(save, tier);
+        bool equipped = rankUnlocked && unlocked &&
+            save.selectedWeaponId == EvolvingEquipmentFamilies.BowFamilyId &&
             (family.Kind == EquipmentFamilyKind.Weapon
                 ? save.selectedBowId == tier.Id
                 : save.selectedProjectileId == EvolvingEquipmentFamilies.ArrowFamilyId &&
@@ -320,15 +323,18 @@ public sealed class ItemInformationPopup : MonoBehaviour
                 save.coins.ToString("N0") + " / " + cost.goldCost.ToString("N0");
         state.text = "NIVEAU " + level + " / " +
             EquipmentUpgradeSystem.MaximumLevel;
-        unlockCondition.text = unlocked
+        unlockCondition.text = !rankUnlocked
+            ? "Débloqué au rang " +
+                EquipmentRankAccess.GetRequiredRank(tier.Rarity)
+            : unlocked
             ? maximum ? "Niveau maximum" : "Objet débloqué"
             : "Objet verrouillé";
         equipLabel.text = equipped ? "ÉQUIPÉ" :
-            unlocked ? "ÉQUIPER" : "DÉBLOQUER";
-        equipButton.interactable = !equipped;
+            rankUnlocked ? unlocked ? "ÉQUIPER" : "DÉBLOQUER" : "VERROUILLÉ";
+        equipButton.interactable = rankUnlocked && !equipped;
         upgradeButton.gameObject.SetActive(true);
         upgradeLabel.text = maximum ? "NIVEAU MAXIMUM" : "AMÉLIORER";
-        upgradeButton.interactable = unlocked && !maximum &&
+        upgradeButton.interactable = rankUnlocked && unlocked && !maximum &&
             EquipmentUpgradeSystem.CanUpgrade(save, category, skin);
     }
 
