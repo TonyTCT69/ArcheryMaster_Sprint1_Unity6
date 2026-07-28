@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using UnityEngine;
 
 public enum AchievementCategory { Progression, Score, Combo, Endurance, Collection, Special }
-public enum AchievementConditionType { GamesPlayed, TotalTargetsHit, TotalFruitsHit, TotalVegetablesHit, SpecificTargetHit, BestCombo, BestScore, HighestLevel, CurrentRank, TotalExperience, SpecialTargetsHit, VictimHits, CrossbowsUnlocked, BoltsUnlocked, AvatarsUnlocked, GoldTargetsHit, GoldHealingVialsCollected }
+public enum AchievementConditionType { GamesPlayed, TotalTargetsHit, TotalFruitsHit, TotalVegetablesHit, SpecificTargetHit, BestCombo, BestScore, HighestLevel, CurrentRank, TotalExperience, SpecialTargetsHit, VictimHits, BowsUnlocked, ArrowsUnlocked, AvatarsUnlocked, GoldTargetsHit, GoldHealingVialsCollected }
 public enum AchievementRewardType { ProfileTitle, Avatar, GoldTargetFeature, GoldHealingVialFeature }
 public enum AchievementDifficulty { Easy, Medium, Hard, VeryHard, Exceptional }
-public enum AchievementFragmentType { None, Crossbow, Bolt, RandomEquipment }
+public enum AchievementFragmentType { None, Bow, Arrow, RandomEquipment }
 public enum ClaimRewardResult { Success, AchievementNotFound, ProgressNotFound, NotCompleted, AlreadyClaimed, RewardDefinitionMissing, RewardGrantFailed }
 
 [Serializable]
@@ -132,17 +132,17 @@ public static class AchievementSystem
     public static readonly RuntimeAchievementDefinition[] All =
     {
         A("best_combo_5","Première série","Atteignez un combo de 5.",AchievementCategory.Combo,AchievementConditionType.BestCombo,5,AchievementDifficulty.Easy,Reward(200)),
-        A("best_combo_10","Combo confirmé","Atteignez un combo de 10.",AchievementCategory.Combo,AchievementConditionType.BestCombo,10,AchievementDifficulty.Medium,Reward(500,4,AchievementFragmentType.Bolt,"crossbow_novice")),
+        A("best_combo_10","Combo confirmé","Atteignez un combo de 10.",AchievementCategory.Combo,AchievementConditionType.BestCombo,10,AchievementDifficulty.Medium,Reward(500,4,AchievementFragmentType.Arrow,"bow_novice")),
         A("score_1000","Premier millier","Obtenez un score de 1 000.",AchievementCategory.Score,AchievementConditionType.BestScore,1000,AchievementDifficulty.Easy,Reward(200,2,AchievementFragmentType.RandomEquipment,"","avatar_champion")),
-        A("score_10000","Maître archer","Obtenez un score de 10 000.",AchievementCategory.Score,AchievementConditionType.BestScore,10000,AchievementDifficulty.Hard,Reward(1000,6,AchievementFragmentType.Crossbow,"master_archer")),
+        A("score_10000","Maître archer","Obtenez un score de 10 000.",AchievementCategory.Score,AchievementConditionType.BestScore,10000,AchievementDifficulty.Hard,Reward(1000,6,AchievementFragmentType.Bow,"master_archer")),
         A("level_25","Aventurier","Atteignez le niveau 25 au cours d'une partie.",AchievementCategory.Progression,AchievementConditionType.HighestLevel,25,AchievementDifficulty.Medium,Reward(500,3,AchievementFragmentType.RandomEquipment,"","avatar_adventurer")),
         A("level_50","Survivant","Atteignez le niveau 50.",AchievementCategory.Endurance,AchievementConditionType.HighestLevel,50,AchievementDifficulty.VeryHard,Reward(2000,10,AchievementFragmentType.RandomEquipment,feature:AchievementRewardType.GoldTargetFeature)),
         A("rank_50","Maître du jeu","Atteignez le rang 50.",AchievementCategory.Progression,AchievementConditionType.CurrentRank,50,AchievementDifficulty.Exceptional,Reward(4000,16,AchievementFragmentType.RandomEquipment,"game_master")),
         A("gold_targets_25","Chasseur d'or","Touchez 25 cibles Gold.",AchievementCategory.Special,AchievementConditionType.GoldTargetsHit,25,AchievementDifficulty.Hard,Reward(1000,6,AchievementFragmentType.RandomEquipment,feature:AchievementRewardType.GoldHealingVialFeature)),
         A("gold_targets_100","Légende dorée","Touchez 100 cibles Gold.",AchievementCategory.Special,AchievementConditionType.GoldTargetsHit,100,AchievementDifficulty.Exceptional,Reward(4500,18,AchievementFragmentType.RandomEquipment,"golden_legend")),
-        A("gold_vials_10","Élixir de vie","Récupérez 10 fioles de soin Gold.",AchievementCategory.Special,AchievementConditionType.GoldHealingVialsCollected,10,AchievementDifficulty.VeryHard,Reward(2000,10,AchievementFragmentType.Bolt,"","avatar_alchemist")),
-        A("best_combo_20","Combo redoutable","Atteignez un combo de 20.",AchievementCategory.Combo,AchievementConditionType.BestCombo,20,AchievementDifficulty.Hard,Reward(900,7,AchievementFragmentType.Crossbow,"careful_shooter")),
-        A("best_combo_35","Combo implacable","Atteignez un combo de 35.",AchievementCategory.Combo,AchievementConditionType.BestCombo,35,AchievementDifficulty.VeryHard,Reward(1800,12,AchievementFragmentType.Bolt,"sure_eye")),
+        A("gold_vials_10","Élixir de vie","Récupérez 10 fioles de soin Gold.",AchievementCategory.Special,AchievementConditionType.GoldHealingVialsCollected,10,AchievementDifficulty.VeryHard,Reward(2000,10,AchievementFragmentType.Arrow,"","avatar_alchemist")),
+        A("best_combo_20","Combo redoutable","Atteignez un combo de 20.",AchievementCategory.Combo,AchievementConditionType.BestCombo,20,AchievementDifficulty.Hard,Reward(900,7,AchievementFragmentType.Bow,"careful_shooter")),
+        A("best_combo_35","Combo implacable","Atteignez un combo de 35.",AchievementCategory.Combo,AchievementConditionType.BestCombo,35,AchievementDifficulty.VeryHard,Reward(1800,12,AchievementFragmentType.Arrow,"sure_eye")),
         A("best_combo_50","Maître du combo","Atteignez un combo de 50.",AchievementCategory.Combo,AchievementConditionType.BestCombo,50,AchievementDifficulty.VeryHard,Reward(2500,16,AchievementFragmentType.RandomEquipment,"precision_master")),
         A("best_combo_100","Légende du combo","Atteignez un combo de 100.",AchievementCategory.Combo,AchievementConditionType.BestCombo,100,AchievementDifficulty.Exceptional,Reward(5000,25,AchievementFragmentType.RandomEquipment,"shooting_legend")),
         A("fruits_hit_50","Panier garni","Touchez 50 fruits.",AchievementCategory.Collection,AchievementConditionType.TotalFruitsHit,50,AchievementDifficulty.Easy,Reward(200,0,AchievementFragmentType.None,"fruit_picker")),
@@ -150,7 +150,7 @@ public static class AchievementSystem
         A("fruits_hit_1000","Maître fruitier","Touchez 1 000 fruits.",AchievementCategory.Collection,AchievementConditionType.TotalFruitsHit,1000,AchievementDifficulty.Hard,Reward(1000,6,AchievementFragmentType.RandomEquipment,"fruit_master")),
         A("apple_hit_25","Pommes au panier","Touchez 25 pommes.",AchievementCategory.Collection,AchievementConditionType.SpecificTargetHit,25,AchievementDifficulty.Easy,Reward(200,0,AchievementFragmentType.None,"apple_shooter"),"apple"),
         A("strawberry_hit_25","Rouge fraise","Touchez 25 fraises.",AchievementCategory.Collection,AchievementConditionType.SpecificTargetHit,25,AchievementDifficulty.Easy,Reward(200,0,AchievementFragmentType.None,"strawberry_shooter"),"strawberry"),
-        A("dragon_fruit_hit_25","Écailles exotiques","Touchez 25 fruits du dragon.",AchievementCategory.Collection,AchievementConditionType.SpecificTargetHit,25,AchievementDifficulty.Hard,Reward(900,5,AchievementFragmentType.Crossbow,"dragon_fruit_hunter"),"dragon_fruit"),
+        A("dragon_fruit_hit_25","Écailles exotiques","Touchez 25 fruits du dragon.",AchievementCategory.Collection,AchievementConditionType.SpecificTargetHit,25,AchievementDifficulty.Hard,Reward(900,5,AchievementFragmentType.Bow,"dragon_fruit_hunter"),"dragon_fruit"),
         A("vegetables_hit_50","Potager précis","Touchez 50 légumes.",AchievementCategory.Collection,AchievementConditionType.TotalVegetablesHit,50,AchievementDifficulty.Easy,Reward(200,0,AchievementFragmentType.None,"garden_shooter")),
         A("vegetables_hit_250","Récolte experte","Touchez 250 légumes.",AchievementCategory.Collection,AchievementConditionType.TotalVegetablesHit,250,AchievementDifficulty.Medium,Reward(500,3,AchievementFragmentType.RandomEquipment,"garden_expert")),
         A("vegetables_hit_1000","Maître maraîcher","Touchez 1 000 légumes.",AchievementCategory.Collection,AchievementConditionType.TotalVegetablesHit,1000,AchievementDifficulty.Hard,Reward(1000,6,AchievementFragmentType.RandomEquipment,"garden_master")),
@@ -244,8 +244,8 @@ public static class AchievementSystem
     public static bool ValidateSelectedTitle(SaveData save){EnsureCollections(save);if(save==null||string.IsNullOrEmpty(save.selectedProfileTitleId))return true;if(IsKnownTitle(save.selectedProfileTitleId)&&save.unlockedProfileTitleIds.Contains(save.selectedProfileTitleId))return true;save.selectedProfileTitleId="";return false;}
     public static string GetTitleDisplayName(string id){if(string.IsNullOrEmpty(id))return"Aucun titre";return TitleName(id);}
     public static List<string> GetUnlockedTitleIds(SaveData save){EnsureCollections(save);var result=new List<string>();if(save==null)return result;for(int i=0;i<All.Length;i++){string id=All[i].Rewards[0].titleId;if(!string.IsNullOrEmpty(id)&&save.unlockedProfileTitleIds.Contains(id)&&!result.Contains(id))result.Add(id);}return result;}
-    public static bool SelectCrossbowSkin(SaveData save,string id){EnsureCollections(save);if(string.IsNullOrEmpty(id)||save.unlockedCrossbowSkinIds.Contains(id)){save.selectedCrossbowSkinId=id??"";return true;}return false;}
-    public static bool SelectBoltSkin(SaveData save,string id){EnsureCollections(save);if(string.IsNullOrEmpty(id)||save.unlockedBoltSkinIds.Contains(id)){save.selectedBoltSkinId=id??"";return true;}return false;}
+    public static bool SelectBowSkin(SaveData save,string id){EnsureCollections(save);if(string.IsNullOrEmpty(id)||save.unlockedBowSkinIds.Contains(id)){save.selectedBowSkinId=id??"";return true;}return false;}
+    public static bool SelectArrowSkin(SaveData save,string id){EnsureCollections(save);if(string.IsNullOrEmpty(id)||save.unlockedArrowSkinIds.Contains(id)){save.selectedArrowSkinId=id??"";return true;}return false;}
 
     public static bool ValidateRewardCatalog(bool logErrors=true)
     {
@@ -311,38 +311,29 @@ public static class AchievementSystem
     private static void GrantFragments(SaveData save,AchievementFragmentType type,int amount,string achievementId)
     {
         if(type==AchievementFragmentType.RandomEquipment)
-            type=(StableHash(achievementId)&1)==0?AchievementFragmentType.Crossbow:AchievementFragmentType.Bolt;
-        if(type==AchievementFragmentType.Bolt)
+            type=(StableHash(achievementId)&1)==0?AchievementFragmentType.Bow:AchievementFragmentType.Arrow;
+        if(type==AchievementFragmentType.Arrow)
         {
-            EquipmentFragmentInventory.AddFragments(save,BoltEvolutionSystem.ProgressionId,amount);
+            EquipmentFragmentInventory.AddFragments(save,ArrowEvolutionSystem.ProgressionId,amount);
             return;
         }
-        if(type!=AchievementFragmentType.Crossbow)return;
-        var family=EquipmentCustomization.GetFamily(CollectionCategory.Bow);
-        EquipmentSkinDefinition selected=null;int fewest=int.MaxValue;
-        if(family!=null&&family.Skins!=null)
-            for(int i=0;i<family.Skins.Count;i++)
-            {
-                var skin=family.Skins[i];
-                if(skin==null||skin.Id=="gold_crossbow"||string.IsNullOrEmpty(skin.FragmentEquipmentId))continue;
-                int owned=EquipmentFragmentInventory.GetFragments(save,skin.FragmentEquipmentId);
-                if(owned<fewest){fewest=owned;selected=skin;}
-            }
-        if(selected!=null)EquipmentFragmentInventory.AddFragments(save,selected.FragmentEquipmentId,amount);
+        if(type!=AchievementFragmentType.Bow)return;
+        EquipmentFragmentInventory.AddFragments(
+            save,EvolvingEquipmentFamilies.BowCommonId,amount);
     }
 
     private static int StableHash(string value){unchecked{int hash=17;for(int i=0;i<(value?.Length??0);i++)hash=hash*31+value[i];return hash;}}
     public static string GetFragmentRewardLabel(string achievementId,AchievementFragmentType type)
     {
         if(type==AchievementFragmentType.RandomEquipment)
-            type=(StableHash(achievementId)&1)==0?AchievementFragmentType.Crossbow:AchievementFragmentType.Bolt;
-        return type==AchievementFragmentType.Bolt?"Fragments de carreau":"Fragments d'arbalète";
+            type=(StableHash(achievementId)&1)==0?AchievementFragmentType.Bow:AchievementFragmentType.Arrow;
+        return type==AchievementFragmentType.Arrow?"Fragments de flèche":"Fragments d'arc";
     }
-    private static string TitleName(string id){switch(id){case"crossbow_novice":return"Novice de l'arbalète";case"master_archer":return"Maître archer";case"game_master":return"Maître du jeu";case"golden_legend":return"Légende dorée";case"careful_shooter":return"Tireur appliqué";case"sure_eye":return"Œil sûr";case"precision_master":return"Maître du combo";case"shooting_legend":return"Légende du combo";case"fruit_picker":return"Cueilleur";case"orchard_guardian":return"Gardien du verger";case"fruit_master":return"Maître fruitier";case"apple_shooter":return"Tireur de pommes";case"strawberry_shooter":return"Rouge fraise";case"dragon_fruit_hunter":return"Chasseur de dragons";case"garden_shooter":return"Tireur du potager";case"garden_expert":return"Expert du potager";case"garden_master":return"Maître maraîcher";case"carrot_shooter":return"Tireur de carottes";case"oops":return"Oups...";case"worrying_shooter":return"Tireur inquiétant";case"clumsy_shooter":return"Tireur maladroit";case"public_danger":return"Danger public";case"range_regular":return"Habitué du pas de tir";default:return id;}}
+    private static string TitleName(string id){switch(id){case"bow_novice":return"Novice de l'arc";case"master_archer":return"Maître archer";case"game_master":return"Maître du jeu";case"golden_legend":return"Légende dorée";case"careful_shooter":return"Tireur appliqué";case"sure_eye":return"Œil sûr";case"precision_master":return"Maître du combo";case"shooting_legend":return"Légende du combo";case"fruit_picker":return"Cueilleur";case"orchard_guardian":return"Gardien du verger";case"fruit_master":return"Maître fruitier";case"apple_shooter":return"Tireur de pommes";case"strawberry_shooter":return"Rouge fraise";case"dragon_fruit_hunter":return"Chasseur de dragons";case"garden_shooter":return"Tireur du potager";case"garden_expert":return"Expert du potager";case"garden_master":return"Maître maraîcher";case"carrot_shooter":return"Tireur de carottes";case"oops":return"Oups...";case"worrying_shooter":return"Tireur inquiétant";case"clumsy_shooter":return"Tireur maladroit";case"public_danger":return"Danger public";case"range_regular":return"Habitué du pas de tir";default:return id;}}
     private static string AvatarName(string id){switch(id){case"avatar_hawk":return"Œil de faucon";case"avatar_champion":return"Champion";case"avatar_adventurer":return"Aventurier";case"avatar_alchemist":return"Alchimiste";default:return id;}}
     private static RuntimeAchievementDefinition FindDefinition(string id){for(int i=0;i<All.Length;i++)if(All[i].Id==id)return All[i];return null;}
-    private static long GetOfficialValue(SaveData s,RuntimeAchievementDefinition d){switch(d.Condition){case AchievementConditionType.GamesPlayed:return s.totalGames;case AchievementConditionType.TotalTargetsHit:return s.totalHits;case AchievementConditionType.TotalFruitsHit:return s.totalFruitsHit;case AchievementConditionType.TotalVegetablesHit:return s.totalVegetablesHit;case AchievementConditionType.SpecificTargetHit:if(s.targetHitCountsById!=null)foreach(var e in s.targetHitCountsById)if(e!=null&&e.targetId==d.SubjectId)return e.count;return 0;case AchievementConditionType.VictimHits:return s.totalVictimHits;case AchievementConditionType.BestCombo:return s.bestCombo;case AchievementConditionType.BestScore:return s.bestScore;case AchievementConditionType.HighestLevel:return s.highestLevel;case AchievementConditionType.CurrentRank:return s.playerRank;case AchievementConditionType.TotalExperience:return s.totalEarnedExperience;case AchievementConditionType.CrossbowsUnlocked:return CountBits(s.unlockedBowsMask);case AchievementConditionType.BoltsUnlocked:return CountBits(s.unlockedArrowsMask);case AchievementConditionType.GoldTargetsHit:return s.goldTargetsHit;case AchievementConditionType.GoldHealingVialsCollected:return s.goldHealingVialsCollected;default:return 0;}}
-    private static void EnsureCollections(SaveData s){if(s==null)return;if(s.achievementProgress==null)s.achievementProgress=new List<AchievementProgressData>();if(s.unlockedProfileTitleIds==null)s.unlockedProfileTitleIds=new List<string>();if(s.unlockedAchievementAvatarIds==null)s.unlockedAchievementAvatarIds=new List<string>();if(s.unlockedCrossbowSkinIds==null)s.unlockedCrossbowSkinIds=new List<string>();if(s.unlockedBoltSkinIds==null)s.unlockedBoltSkinIds=new List<string>();if(s.equipmentFragments==null)s.equipmentFragments=new List<EquipmentFragmentEntry>();}
+    private static long GetOfficialValue(SaveData s,RuntimeAchievementDefinition d){switch(d.Condition){case AchievementConditionType.GamesPlayed:return s.totalGames;case AchievementConditionType.TotalTargetsHit:return s.totalHits;case AchievementConditionType.TotalFruitsHit:return s.totalFruitsHit;case AchievementConditionType.TotalVegetablesHit:return s.totalVegetablesHit;case AchievementConditionType.SpecificTargetHit:if(s.targetHitCountsById!=null)foreach(var e in s.targetHitCountsById)if(e!=null&&e.targetId==d.SubjectId)return e.count;return 0;case AchievementConditionType.VictimHits:return s.totalVictimHits;case AchievementConditionType.BestCombo:return s.bestCombo;case AchievementConditionType.BestScore:return s.bestScore;case AchievementConditionType.HighestLevel:return s.highestLevel;case AchievementConditionType.CurrentRank:return s.playerRank;case AchievementConditionType.TotalExperience:return s.totalEarnedExperience;case AchievementConditionType.BowsUnlocked:return CountBits(s.unlockedBowsMask);case AchievementConditionType.ArrowsUnlocked:return CountBits(s.unlockedArrowsMask);case AchievementConditionType.GoldTargetsHit:return s.goldTargetsHit;case AchievementConditionType.GoldHealingVialsCollected:return s.goldHealingVialsCollected;default:return 0;}}
+    private static void EnsureCollections(SaveData s){if(s==null)return;if(s.achievementProgress==null)s.achievementProgress=new List<AchievementProgressData>();if(s.unlockedProfileTitleIds==null)s.unlockedProfileTitleIds=new List<string>();if(s.unlockedAchievementAvatarIds==null)s.unlockedAchievementAvatarIds=new List<string>();if(s.unlockedBowSkinIds==null)s.unlockedBowSkinIds=new List<string>();if(s.unlockedArrowSkinIds==null)s.unlockedArrowSkinIds=new List<string>();if(s.equipmentFragments==null)s.equipmentFragments=new List<EquipmentFragmentEntry>();}
     private static AchievementProgressData Find(SaveData s,string id){for(int i=0;i<s.achievementProgress.Count;i++)if(s.achievementProgress[i]!=null&&s.achievementProgress[i].achievementId==id)return s.achievementProgress[i];return null;}
     private static AchievementProgressData Add(SaveData s,string id){var p=new AchievementProgressData{achievementId=id};s.achievementProgress.Add(p);return p;}
     private static void AddUnique(List<string> list,string id){if(!list.Contains(id))list.Add(id);}

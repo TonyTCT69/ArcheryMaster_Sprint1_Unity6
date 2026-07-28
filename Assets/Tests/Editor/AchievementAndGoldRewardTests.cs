@@ -22,13 +22,13 @@ public sealed class AchievementAndGoldRewardTests
     { object save=Activator.CreateInstance(saveType);MethodInfo claim=achievementType.GetMethod("TryClaimReward");Assert.AreEqual("NotCompleted",claim.Invoke(null,new[]{save,(object)"best_combo_5"}).ToString());saveType.GetField("bestCombo").SetValue(save,5);Sync(save);Assert.AreEqual("Success",claim.Invoke(null,new[]{save,(object)"best_combo_5"}).ToString());Assert.AreEqual("AlreadyClaimed",claim.Invoke(null,new[]{save,(object)"best_combo_5"}).ToString()); }
 
     [Test] public void OwnedRewardIsIdempotentAndFinalizesClaim()
-    { object save=Activator.CreateInstance(saveType);saveType.GetField("bestCombo").SetValue(save,10);Sync(save);IList titles=(IList)saveType.GetField("unlockedProfileTitleIds").GetValue(save);titles.Add("crossbow_novice");Assert.AreEqual("Success",achievementType.GetMethod("TryClaimReward").Invoke(null,new[]{save,(object)"best_combo_10"}).ToString());Assert.AreEqual(1,titles.Count); }
+    { object save=Activator.CreateInstance(saveType);saveType.GetField("bestCombo").SetValue(save,10);Sync(save);IList titles=(IList)saveType.GetField("unlockedProfileTitleIds").GetValue(save);titles.Add("bow_novice");Assert.AreEqual("Success",achievementType.GetMethod("TryClaimReward").Invoke(null,new[]{save,(object)"best_combo_10"}).ToString());Assert.AreEqual(1,titles.Count); }
 
     [Test] public void InconsistentClaimRestoresRewardWithoutChangingClaimOrSelection()
     { object save=Activator.CreateInstance(saveType);saveType.GetField("bestScore").SetValue(save,1000);Sync(save);IList progress=(IList)saveType.GetField("achievementProgress").GetValue(save);object item=Find(progress,"score_1000");item.GetType().GetField("isRewardClaimed").SetValue(item,true);Assert.IsTrue((bool)achievementType.GetMethod("RepairClaimedRewardState").Invoke(null,new[]{save}));Assert.IsTrue((bool)item.GetType().GetField("isRewardClaimed").GetValue(item));Assert.Contains("avatar_champion",(IList)saveType.GetField("unlockedAchievementAvatarIds").GetValue(save));Assert.AreEqual(-1,saveType.GetField("selectedAvatarId").GetValue(save));Assert.IsFalse((bool)achievementType.GetMethod("RepairClaimedRewardState").Invoke(null,new[]{save})); }
 
     [Test] public void ClaimedTitleIsRestoredAndUnclaimedTitleIsNotGranted()
-    { object save=Activator.CreateInstance(saveType);saveType.GetField("bestCombo").SetValue(save,10);Sync(save);IList progress=(IList)saveType.GetField("achievementProgress").GetValue(save);object item=Find(progress,"best_combo_10");Assert.IsFalse((bool)achievementType.GetMethod("RepairClaimedRewardState").Invoke(null,new[]{save}));Assert.IsFalse(((IList)saveType.GetField("unlockedProfileTitleIds").GetValue(save)).Contains("crossbow_novice"));item.GetType().GetField("isRewardClaimed").SetValue(item,true);Assert.IsTrue((bool)achievementType.GetMethod("RepairClaimedRewardState").Invoke(null,new[]{save}));Assert.Contains("crossbow_novice",(IList)saveType.GetField("unlockedProfileTitleIds").GetValue(save));Assert.AreEqual("",saveType.GetField("selectedProfileTitleId").GetValue(save)); }
+    { object save=Activator.CreateInstance(saveType);saveType.GetField("bestCombo").SetValue(save,10);Sync(save);IList progress=(IList)saveType.GetField("achievementProgress").GetValue(save);object item=Find(progress,"best_combo_10");Assert.IsFalse((bool)achievementType.GetMethod("RepairClaimedRewardState").Invoke(null,new[]{save}));Assert.IsFalse(((IList)saveType.GetField("unlockedProfileTitleIds").GetValue(save)).Contains("bow_novice"));item.GetType().GetField("isRewardClaimed").SetValue(item,true);Assert.IsTrue((bool)achievementType.GetMethod("RepairClaimedRewardState").Invoke(null,new[]{save}));Assert.Contains("bow_novice",(IList)saveType.GetField("unlockedProfileTitleIds").GetValue(save));Assert.AreEqual("",saveType.GetField("selectedProfileTitleId").GetValue(save)); }
 
     [Test] public void AchievementAvatarSelectionSurvivesSanitization()
     { object save=Activator.CreateInstance(saveType);((IList)saveType.GetField("unlockedAchievementAvatarIds").GetValue(save)).Add("avatar_hawk");saveType.GetField("selectedAvatarId").SetValue(save,-1001);saveType.GetMethod("SanitizeForV4").Invoke(save,null);Assert.AreEqual(-1001,saveType.GetField("selectedAvatarId").GetValue(save));saveType.GetField("selectedAvatarId").SetValue(save,-1002);saveType.GetMethod("SanitizeForV4").Invoke(save,null);Assert.AreEqual(saveType.GetField("selectedArcherSkin").GetValue(save),saveType.GetField("selectedAvatarId").GetValue(save)); }
@@ -45,21 +45,21 @@ public sealed class AchievementAndGoldRewardTests
             old.GetType().GetField("isCompleted").SetValue(old,true);
             progress.Add(old);
         }
-        ((IList)saveType.GetField("unlockedBoltSkinIds").GetValue(save)).Add("gold_bolt");
-        ((IList)saveType.GetField("unlockedCrossbowSkinIds").GetValue(save)).Add("gold_crossbow");
+        ((IList)saveType.GetField("unlockedArrowSkinIds").GetValue(save)).Add("gold_arrow");
+        ((IList)saveType.GetField("unlockedBowSkinIds").GetValue(save)).Add("gold_bow");
         Sync(save);
         Assert.AreEqual("AchievementNotFound",achievementType.GetMethod("TryClaimReward").Invoke(null,new[]{save,(object)"combo_10"}).ToString());
         Assert.AreEqual("AchievementNotFound",achievementType.GetMethod("TryClaimReward").Invoke(null,new[]{save,(object)"accuracy_90"}).ToString());
         Assert.AreEqual("AchievementNotFound",achievementType.GetMethod("TryClaimReward").Invoke(null,new[]{save,(object)"score_50000"}).ToString());
-        Assert.Contains("gold_bolt",(IList)saveType.GetField("unlockedBoltSkinIds").GetValue(save));
-        Assert.Contains("gold_crossbow",(IList)saveType.GetField("unlockedCrossbowSkinIds").GetValue(save));
+        Assert.Contains("gold_arrow",(IList)saveType.GetField("unlockedArrowSkinIds").GetValue(save));
+        Assert.Contains("gold_bow",(IList)saveType.GetField("unlockedBowSkinIds").GetValue(save));
     }
 
     [Test] public void EveryRewardTypeCanBeClaimed()
     { object save=Activator.CreateInstance(saveType);saveType.GetField("bestCombo").SetValue(save,10);saveType.GetField("bestScore").SetValue(save,1000);saveType.GetField("highestLevel").SetValue(save,50);saveType.GetField("goldTargetsHit").SetValue(save,25L);Sync(save);MethodInfo claim=achievementType.GetMethod("TryClaimReward");foreach(string id in new[]{"best_combo_5","best_combo_10","score_1000","level_50","gold_targets_25"})Assert.AreEqual("Success",claim.Invoke(null,new[]{save,(object)id}).ToString(),id);Assert.IsTrue((bool)saveType.GetField("goldTargetFeatureUnlocked").GetValue(save));Assert.IsTrue((bool)saveType.GetField("goldHealingVialFeatureUnlocked").GetValue(save)); }
 
     [Test] public void TitleSelectionSupportsNoneAndRejectsInvalidSavedTitle()
-    { object save=Activator.CreateInstance(saveType);IList unlocked=(IList)saveType.GetField("unlockedProfileTitleIds").GetValue(save);unlocked.Add("crossbow_novice");Assert.IsTrue((bool)achievementType.GetMethod("SelectTitle").Invoke(null,new[]{save,(object)"crossbow_novice"}));Assert.AreEqual("crossbow_novice",saveType.GetField("selectedProfileTitleId").GetValue(save));Assert.IsTrue((bool)achievementType.GetMethod("SelectTitle").Invoke(null,new[]{save,(object)""}));Assert.AreEqual("",saveType.GetField("selectedProfileTitleId").GetValue(save));saveType.GetField("selectedProfileTitleId").SetValue(save,"missing");Assert.IsFalse((bool)achievementType.GetMethod("ValidateSelectedTitle").Invoke(null,new[]{save}));Assert.AreEqual("",saveType.GetField("selectedProfileTitleId").GetValue(save)); }
+    { object save=Activator.CreateInstance(saveType);IList unlocked=(IList)saveType.GetField("unlockedProfileTitleIds").GetValue(save);unlocked.Add("bow_novice");Assert.IsTrue((bool)achievementType.GetMethod("SelectTitle").Invoke(null,new[]{save,(object)"bow_novice"}));Assert.AreEqual("bow_novice",saveType.GetField("selectedProfileTitleId").GetValue(save));Assert.IsTrue((bool)achievementType.GetMethod("SelectTitle").Invoke(null,new[]{save,(object)""}));Assert.AreEqual("",saveType.GetField("selectedProfileTitleId").GetValue(save));saveType.GetField("selectedProfileTitleId").SetValue(save,"missing");Assert.IsFalse((bool)achievementType.GetMethod("ValidateSelectedTitle").Invoke(null,new[]{save}));Assert.AreEqual("",saveType.GetField("selectedProfileTitleId").GetValue(save)); }
 
     [Test] public void SelectedTitleAndNoneSurviveSaveReload()
     {
@@ -69,11 +69,11 @@ public sealed class AchievementAndGoldRewardTests
         {
             Type saveSystem=Require("SaveSystem");object save=Activator.CreateInstance(saveType);
             IList unlocked=(IList)saveType.GetField("unlockedProfileTitleIds").GetValue(save);
-            unlocked.Add("crossbow_novice");
-            saveType.GetField("selectedProfileTitleId").SetValue(save,"crossbow_novice");
+            unlocked.Add("bow_novice");
+            saveType.GetField("selectedProfileTitleId").SetValue(save,"bow_novice");
             saveSystem.GetMethod("Save").Invoke(null,new[]{save});
             object loaded=saveSystem.GetMethod("Load").Invoke(null,null);
-            Assert.AreEqual("crossbow_novice",saveType.GetField("selectedProfileTitleId").GetValue(loaded));
+            Assert.AreEqual("bow_novice",saveType.GetField("selectedProfileTitleId").GetValue(loaded));
             saveType.GetField("selectedProfileTitleId").SetValue(loaded,"");
             saveSystem.GetMethod("Save").Invoke(null,new[]{loaded});
             object loadedNone=saveSystem.GetMethod("Load").Invoke(null,null);
@@ -106,7 +106,7 @@ public sealed class AchievementAndGoldRewardTests
         Assert.AreEqual(thresholds.Length,found);
     }
 
-    [Test] public void ComboRewardCreditsGoldAndSingleBoltProgressionWithoutUnlockingEquipment()
+    [Test] public void ComboRewardCreditsGoldAndSingleArrowProgressionWithoutUnlockingEquipment()
     {
         object save=Activator.CreateInstance(saveType);
         saveType.GetField("bestCombo").SetValue(save,10);Sync(save);
@@ -114,11 +114,11 @@ public sealed class AchievementAndGoldRewardTests
         Assert.AreEqual("Success",achievementType.GetMethod("TryClaimReward").Invoke(null,new[]{save,(object)"best_combo_10"}).ToString());
         Assert.AreEqual(before+500,saveType.GetField("coins").GetValue(save));
         Type inventory=Require("EquipmentFragmentInventory");
-        Type evolution=Require("BoltEvolutionSystem");
-        string boltId=(string)evolution.GetField("ProgressionId").GetValue(null);
-        Assert.AreEqual(4,inventory.GetMethod("GetFragments").Invoke(null,new[]{save,(object)boltId}));
-        Assert.AreEqual(0,((IList)saveType.GetField("unlockedBoltSkinIds").GetValue(save)).Count);
-        Assert.AreEqual(0,((IList)saveType.GetField("unlockedCrossbowSkinIds").GetValue(save)).Count);
+        Type evolution=Require("ArrowEvolutionSystem");
+        string arrowId=(string)evolution.GetField("ProgressionId").GetValue(null);
+        Assert.AreEqual(4,inventory.GetMethod("GetFragments").Invoke(null,new[]{save,(object)arrowId}));
+        Assert.AreEqual(0,((IList)saveType.GetField("unlockedArrowSkinIds").GetValue(save)).Count);
+        Assert.AreEqual(0,((IList)saveType.GetField("unlockedBowSkinIds").GetValue(save)).Count);
     }
 
     [Test] public void EveryDefinedRewardHasAVisual()
@@ -127,8 +127,8 @@ public sealed class AchievementAndGoldRewardTests
     [Test] public void AchievementFragmentLabelsNeverExposeEquipmentNames()
     {
         MethodInfo label=achievementType.GetMethod("GetFragmentRewardLabel");
-        Assert.AreEqual("Fragments de carreau",label.Invoke(null,new object[]{"bolt",Enum.Parse(Require("AchievementFragmentType"),"Bolt")}));
-        Assert.AreEqual("Fragments d'arbalète",label.Invoke(null,new object[]{"crossbow",Enum.Parse(Require("AchievementFragmentType"),"Crossbow")}));
+        Assert.AreEqual("Fragments de flèche",label.Invoke(null,new object[]{"arrow",Enum.Parse(Require("AchievementFragmentType"),"Arrow")}));
+        Assert.AreEqual("Fragments d'arc",label.Invoke(null,new object[]{"bow",Enum.Parse(Require("AchievementFragmentType"),"Bow")}));
         Array all=(Array)achievementType.GetField("All").GetValue(null);
         foreach(object definition in all)
         {
@@ -154,9 +154,9 @@ public sealed class AchievementAndGoldRewardTests
     {
         object save=Activator.CreateInstance(saveType);
         IList titles=(IList)saveType.GetField("unlockedProfileTitleIds").GetValue(save);
-        titles.Add("crossbow_novice");titles.Add("crossbow_novice");titles.Add("missing");
+        titles.Add("bow_novice");titles.Add("bow_novice");titles.Add("missing");
         IList result=(IList)achievementType.GetMethod("GetUnlockedTitleIds").Invoke(null,new[]{save});
-        Assert.AreEqual(1,result.Count);Assert.AreEqual("crossbow_novice",result[0]);
+        Assert.AreEqual(1,result.Count);Assert.AreEqual("bow_novice",result[0]);
     }
 
     [Test] public void PermanentGoldRewardsRepairSpecialTargetUnlocks()

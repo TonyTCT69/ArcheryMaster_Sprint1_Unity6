@@ -235,7 +235,7 @@ public static class ChestSystem
                     1 << index;
 
                 reward.BonusText =
-                    "NOUVELLE ARBALÈTE DÉBLOQUÉE";
+                    "NOUVELLE ARC DÉBLOQUÉE";
 
                 return true;
 
@@ -254,7 +254,7 @@ public static class ChestSystem
                     1 << index;
 
                 reward.BonusText =
-                    "NOUVEAU CARREAU DÉBLOQUÉ";
+                    "NOUVEAU FLÈCHE DÉBLOQUÉ";
 
                 return true;
 

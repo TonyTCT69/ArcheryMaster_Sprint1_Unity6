@@ -155,10 +155,10 @@ public sealed class ItemInformationPopup : MonoBehaviour
         skinIndex = 0;
         for (int i = 0; i < displayedSkins.Count; i++)
             if (displayedSkins[i].Id == selected) skinIndex = i;
-        bool singleBolt = category == CollectionCategory.Arrow;
-        previousButton.gameObject.SetActive(!singleBolt);
-        nextButton.gameObject.SetActive(!singleBolt);
-        upgradeButton.gameObject.SetActive(singleBolt);
+        bool singleArrow = category == CollectionCategory.Arrow;
+        previousButton.gameObject.SetActive(!singleArrow);
+        nextButton.gameObject.SetActive(!singleArrow);
+        upgradeButton.gameObject.SetActive(singleArrow);
         RefreshCustomization();
         root.SetActive(true);
         root.transform.SetAsLastSibling();
@@ -205,7 +205,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
         {
             if (category == CollectionCategory.Arrow)
             {
-                EquipBolt();
+                EquipArrow();
                 return;
             }
             ActOnSkin();
@@ -221,17 +221,17 @@ public sealed class ItemInformationPopup : MonoBehaviour
         Select(returnButton);
     }
 
-    private void EquipBolt()
+    private void EquipArrow()
     {
         SaveData save = CurrentSave();
         if (save == null) return;
         EquipmentCustomization.Select(
-            save, CollectionCategory.Arrow, BoltEvolutionSystem.ProgressionId);
+            save, CollectionCategory.Arrow, ArrowEvolutionSystem.ProgressionId);
         RefreshCustomization();
         refreshMenu?.Invoke();
     }
 
-    private void UpgradeBolt()
+    private void UpgradeArrow()
     {
         if (evolvingMode)
         {
@@ -241,12 +241,12 @@ public sealed class ItemInformationPopup : MonoBehaviour
         if (!customizationMode || category != CollectionCategory.Arrow ||
             transactionBusy) return;
         SaveData save = CurrentSave();
-        EquipmentSkinDefinition bolt = EquipmentCustomization.GetSkin(
-            CollectionCategory.Arrow, BoltEvolutionSystem.ProgressionId);
-        if (save == null || bolt == null) return;
+        EquipmentSkinDefinition arrow = EquipmentCustomization.GetSkin(
+            CollectionCategory.Arrow, ArrowEvolutionSystem.ProgressionId);
+        if (save == null || arrow == null) return;
         transactionBusy = true;
         EquipmentUpgradeSystem.TryUpgrade(
-            save, CollectionCategory.Arrow, bolt);
+            save, CollectionCategory.Arrow, arrow);
         transactionBusy = false;
         RefreshCustomization();
         refreshMenu?.Invoke();
@@ -419,7 +419,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
         skinIndex=Mathf.Clamp(skinIndex,0,displayedSkins.Count-1);
         EquipmentSkinDefinition skin = displayedSkins[skinIndex];
         EquipmentSkinDefinition visualSkin = category == CollectionCategory.Arrow
-            ? BoltEvolutionSystem.GetVisualSkin(save, skin.Id) : skin;
+            ? ArrowEvolutionSystem.GetVisualSkin(save, skin.Id) : skin;
         SkinActionState actionState = EquipmentCustomization.GetState(save, category, skin);
         itemName.text = family.DisplayName + " - " + visualSkin.DisplayName;
         icon.texture = Resources.Load<Texture2D>(visualSkin.ResourcePath);
@@ -442,14 +442,14 @@ public sealed class ItemInformationPopup : MonoBehaviour
                 category, visualSkin.Rarity, upgradeLevel,
                 Mathf.Min(EquipmentUpgradeSystem.MaximumLevel, upgradeLevel + 1));
         if (category == CollectionCategory.Arrow &&
-            BoltEvolutionSystem.IsEvolutionProgression(skin.Id) && !maximum)
+            ArrowEvolutionSystem.IsEvolutionProgression(skin.Id) && !maximum)
         {
-            BoltEvolutionTier currentTier = BoltEvolutionSystem.GetTier(upgradeLevel);
-            BoltEvolutionTier nextTier = BoltEvolutionSystem.GetTier(upgradeLevel + 1);
-            if (currentTier.visualBoltId != nextTier.visualBoltId)
+            ArrowEvolutionTier currentTier = ArrowEvolutionSystem.GetTier(upgradeLevel);
+            ArrowEvolutionTier nextTier = ArrowEvolutionSystem.GetTier(upgradeLevel + 1);
+            if (currentTier.visualArrowId != nextTier.visualArrowId)
             {
                 EquipmentSkinDefinition nextVisual =
-                    BoltEvolutionSystem.GetVisualSkin(skin.Id, upgradeLevel + 1);
+                    ArrowEvolutionSystem.GetVisualSkin(skin.Id, upgradeLevel + 1);
                 description.text += "\n\nProchaine amélioration :\nNiveau " +
                     (upgradeLevel + 1) + "\n" +
                     CollectionManager.GetRarityLabel(nextVisual.Rarity) + "\n" +
@@ -493,13 +493,13 @@ public sealed class ItemInformationPopup : MonoBehaviour
         if (selectedCategory == CollectionCategory.Bow)
         {
             int currentScore = Mathf.RoundToInt(
-                EquipmentUpgradeSystem.GetCrossbowScoreBonus(currentLevel) * 100f);
+                EquipmentUpgradeSystem.GetBowScoreBonus(currentLevel) * 100f);
             int nextScore = Mathf.RoundToInt(
-                EquipmentUpgradeSystem.GetCrossbowScoreBonus(nextLevel) * 100f);
+                EquipmentUpgradeSystem.GetBowScoreBonus(nextLevel) * 100f);
             int currentGold = Mathf.RoundToInt(
-                EquipmentUpgradeSystem.GetCrossbowGoldBonus(currentLevel) * 100f);
+                EquipmentUpgradeSystem.GetBowGoldBonus(currentLevel) * 100f);
             int nextGold = Mathf.RoundToInt(
-                EquipmentUpgradeSystem.GetCrossbowGoldBonus(nextLevel) * 100f);
+                EquipmentUpgradeSystem.GetBowGoldBonus(nextLevel) * 100f);
             return "Bonus de score : +" + currentScore + " % -> +" + nextScore +
                 " %\nBonus de pièces : +" + currentGold + " % -> +" + nextGold +
                 " %";
@@ -508,13 +508,13 @@ public sealed class ItemInformationPopup : MonoBehaviour
         ProjectileRarityBonuses baseBonuses =
             EquipmentRarityBonusTable.GetProjectileBonuses((int)selectedRarity);
         int currentExperience = Mathf.RoundToInt((baseBonuses.experienceBonus +
-            EquipmentUpgradeSystem.GetBoltExperienceBonus(currentLevel)) * 100f);
+            EquipmentUpgradeSystem.GetArrowExperienceBonus(currentLevel)) * 100f);
         int nextExperience = Mathf.RoundToInt((baseBonuses.experienceBonus +
-            EquipmentUpgradeSystem.GetBoltExperienceBonus(nextLevel)) * 100f);
+            EquipmentUpgradeSystem.GetArrowExperienceBonus(nextLevel)) * 100f);
         int currentGoldBonus = Mathf.RoundToInt((baseBonuses.goldBonus +
-            EquipmentUpgradeSystem.GetBoltGoldBonus(currentLevel)) * 100f);
+            EquipmentUpgradeSystem.GetArrowGoldBonus(currentLevel)) * 100f);
         int nextGoldBonus = Mathf.RoundToInt((baseBonuses.goldBonus +
-            EquipmentUpgradeSystem.GetBoltGoldBonus(nextLevel)) * 100f);
+            EquipmentUpgradeSystem.GetArrowGoldBonus(nextLevel)) * 100f);
         return "Bonus d'EXP : +" + currentExperience + " % -> +" +
             nextExperience + " %\nBonus de pièces : +" + currentGoldBonus +
             " % -> +" + nextGoldBonus + " %";
@@ -591,7 +591,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
         equipButton = CreateButton("PrimaryButton", footer.transform, out equipLabel, Equip);
         SetRect(equipButton.GetComponent<RectTransform>(), 0.02f, 0f, 0.32f, 1f);
         upgradeButton = CreateButton(
-            "UpgradeButton", footer.transform, out upgradeLabel, UpgradeBolt);
+            "UpgradeButton", footer.transform, out upgradeLabel, UpgradeArrow);
         upgradeLabel.text = "AMÉLIORER";
         SetRect(upgradeButton.GetComponent<RectTransform>(), 0.34f, 0f, 0.64f, 1f);
         upgradeButton.gameObject.SetActive(false);

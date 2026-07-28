@@ -414,7 +414,7 @@ public sealed class CollectionManager : MonoBehaviour
                 return save.selectedArrow;
 
             case CollectionCategory.Effect:
-                // Effet de carreau actuellement équipé.
+                // Effet de flèche actuellement équipé.
                 return save.selectedEffect;
 
             case CollectionCategory.Target:
@@ -898,8 +898,8 @@ public sealed class CollectionManager : MonoBehaviour
                 save.selectedBow
             );
 
-        // Une ancienne sauvegarde peut encore avoir l'arbalète d'id 2 équipée.
-        // Elle revient uniquement à l'arbalète de base si son nouveau rang
+        // Une ancienne sauvegarde peut encore avoir l'arc d'id 2 équipée.
+        // Elle revient uniquement à l'arc de base si son nouveau rang
         // Mythique n'est pas atteint; la possession reste intacte.
         CollectionItemData selectedBow = GetItem(
             CollectionCategory.Bow, save.selectedBow);
@@ -913,7 +913,7 @@ public sealed class CollectionManager : MonoBehaviour
                 save.selectedArrow
             );
 
-        // L'effet suit toujours le carreau équipé. Les IDs 0 à 3 sont conservés,
+        // L'effet suit toujours le flèche équipé. Les IDs 0 à 3 sont conservés,
         // ce qui préserve automatiquement les anciennes sélections.
         save.selectedEffect = GetEffectIdForArrow(save.selectedArrow);
 
@@ -928,7 +928,7 @@ public sealed class CollectionManager : MonoBehaviour
 
     private void RefreshArrowRankUnlocks()
     {
-        // Les bits déjà acquis restent intacts. Les nouveaux carreaux deviennent
+        // Les bits déjà acquis restent intacts. Les nouveaux flèches deviennent
         // disponibles dès que le rang partagé atteint le seuil de leur rareté.
         IReadOnlyList<CollectionItemData> arrows = GetItems(CollectionCategory.Arrow);
         for (int i = 0; i < arrows.Count; i++)
@@ -980,7 +980,7 @@ public sealed class CollectionManager : MonoBehaviour
                     save.unlockedArrowsMask;
 
             case CollectionCategory.Effect:
-                // Effets de carreau débloqués.
+                // Effets de flèche débloqués.
                 return save.unlockedEffectsMask;
 
             case CollectionCategory.Target:
@@ -1371,7 +1371,7 @@ public sealed class CollectionManager : MonoBehaviour
 
     public int GetEffectIdForArrow(int arrowId)
     {
-        // Les IDs persistants des carreaux et de leurs effets sont identiques.
+        // Les IDs persistants des flèches et de leurs effets sont identiques.
         return Mathf.Clamp(arrowId, 0, 5);
     }
 
@@ -1436,41 +1436,41 @@ public sealed class CollectionManager : MonoBehaviour
             {
                 new CollectionItemData(
                     0,
-                    "ARBALÈTE DE BASE",
+                    "ARC DE BASE",
                     CollectionCategory.Bow,
                     CollectionRarity.Common,
                     0,
                     1,
-                    "Textures/Collection/Crossbows/crossbow_base"
+                    "Textures/Equipment/Icons/icon_bow_common"
                 ),
                 new CollectionItemData(
                     1,
-                    "ARBALÈTE ROYALE",
+                    "ARC ROYALE",
                     CollectionCategory.Bow,
                     CollectionRarity.Rare,
                     350,
                     10,
-                    "Textures/Collection/Crossbows/crossbow_royal"
+                    "Textures/Equipment/Icons/icon_bow_epic"
                 ),
                 new CollectionItemData(
                     2,
-                    "ARBALÈTE DU PHÉNIX",
+                    "ARC DU PHÉNIX",
                     CollectionCategory.Bow,
                     CollectionRarity.Mythic,
                     750,
                     80,
-                    "Textures/Collection/Crossbows/crossbow_frost",
+                    "Textures/Equipment/Icons/icon_bow_mythic",
                     gameplayHorizontalOffsetPixels: 70f,
                     requiresCurrentRank: true
                 ),
                 new CollectionItemData(
                     3,
-                    "ARBALÈTE DU DRAGON",
+                    "ARC DU DRAGON",
                     CollectionCategory.Bow,
                     CollectionRarity.Legendary,
                     1500,
                     50,
-                    "Textures/Collection/Crossbows/crossbow_dragon"
+                    "Textures/Equipment/Icons/icon_bow_legendary"
                 )
             };
 
@@ -1481,47 +1481,47 @@ public sealed class CollectionManager : MonoBehaviour
             {
                 new CollectionItemData(
                     0,
-                    "CARREAU DE BASE",
+                    "FLÈCHE DE BASE",
                     CollectionCategory.Arrow,
                     CollectionRarity.Common,
                     0,
                     1,
                     "Textures/Gameplay/Arrows/arrow_0",
-                    description: "Un carreau simple et fiable, sans effet particulier."
+                    description: "Un flèche simple et fiable, sans effet particulier."
                 ),
                 new CollectionItemData(
                     1,
-                    "CARREAU DU PHÉNIX",
+                    "FLÈCHE DU PHÉNIX",
                     CollectionCategory.Arrow,
                     CollectionRarity.Mythic,
                     250,
                     80,
                     "Textures/Gameplay/Arrows/arrow_1",
-                    description: "Un carreau mythique enveloppé des flammes renaissantes du phénix."
+                    description: "Un flèche mythique enveloppé des flammes renaissantes du phénix."
                 ),
                 new CollectionItemData(
                     2,
-                    "CARREAU ROYAL",
+                    "FLÈCHE ROYAL",
                     CollectionCategory.Arrow,
                     CollectionRarity.Epic,
                     500,
                     40,
                     "Textures/Gameplay/Arrows/arrow_2",
-                    description: "Un carreau noble dont chaque impact porte la marque de la couronne."
+                    description: "Un flèche noble dont chaque impact porte la marque de la couronne."
                 ),
                 new CollectionItemData(
                     3,
-                    "CARREAU DE CHASSE",
+                    "FLÈCHE DE CHASSE",
                     CollectionCategory.Arrow,
                     CollectionRarity.Rare,
                     900,
                     20,
                     "Textures/Gameplay/Arrows/arrow_3",
-                    description: "Un carreau discret conçu pour les tireurs précis."
+                    description: "Un flèche discret conçu pour les tireurs précis."
                 ),
                 new CollectionItemData(
                     4,
-                    "CARREAU ÉCAILLE DE DRAGON",
+                    "FLÈCHE ÉCAILLE DE DRAGON",
                     CollectionCategory.Arrow,
                     CollectionRarity.Legendary,
                     0,
@@ -1531,13 +1531,13 @@ public sealed class CollectionManager : MonoBehaviour
                 ),
                 new CollectionItemData(
                     5,
-                    "CARREAU DIVIN",
+                    "FLÈCHE DIVIN",
                     CollectionCategory.Arrow,
                     CollectionRarity.Ancestral,
                     0,
                     100,
                     "Textures/Gameplay/Arrows/arrow_6",
-                    description: "Un carreau ancestral chargé d’une puissance céleste."
+                    description: "Un flèche ancestral chargé d’une puissance céleste."
                 )
             };
 

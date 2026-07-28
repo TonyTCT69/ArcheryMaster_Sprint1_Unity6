@@ -7,7 +7,7 @@ using UnityEngine.UI;
 [DefaultExecutionOrder(-5050)]
 public sealed class CharacterEquipmentMenuController : MonoBehaviour
 {
-    private enum MainTab { Characters = 0, Arenas = 1, Crossbows = 2, Bolts = 3, Targets = 4 }
+    private enum MainTab { Characters = 0, Arenas = 1, Bows = 2, Arrows = 3, Targets = 4 }
     private enum TargetTab { Fruits, Vegetables, Mixed }
 
     public static CharacterEquipmentMenuController Instance { get; private set; }
@@ -27,8 +27,8 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
     private ItemInformationPopup itemInformationPopup;
     private CharacterSelectionContentView charactersView;
     private ArenaSelectionContentView arenasView;
-    private EquipmentCollectionContentView crossbowsView;
-    private EquipmentCollectionContentView boltsView;
+    private EquipmentCollectionContentView bowsView;
+    private EquipmentCollectionContentView arrowsView;
     private readonly List<EquipmentCollectionContentView> targetViews = new List<EquipmentCollectionContentView>();
     private GameObject returnSelection;
     private Rect lastSafeArea = new Rect(-1f, -1f, -1f, -1f);
@@ -202,7 +202,7 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
         layout.childForceExpandWidth = true;
         layout.childForceExpandHeight = true;
 
-        string[] names = { "CharactersTab", "ArenasTab", "CrossbowsTab", "BoltsTab", "TargetsTab" };
+        string[] names = { "CharactersTab", "ArenasTab", "BowsTab", "ArrowsTab", "TargetsTab" };
         string[] labels = { "Personnages", "Arènes", "Armes", "Projectiles", "Cibles" };
         for (int i = 0; i < labels.Length; i++)
         {
@@ -234,8 +234,8 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
 
         mainContents.Add(CreateEmptyContent("CharactersContent", areaRect));
         mainContents.Add(CreateEmptyContent("ArenaPanel", areaRect));
-        mainContents.Add(CreateEmptyContent("CrossbowsContent", areaRect));
-        mainContents.Add(CreateEmptyContent("BoltsContent", areaRect));
+        mainContents.Add(CreateEmptyContent("BowsContent", areaRect));
+        mainContents.Add(CreateEmptyContent("ArrowsContent", areaRect));
 
         GameObject targets = CreateImage("TargetsContent", areaRect, FruitGardenUITheme.GetPanelSprite(), new Color(0.76f, 0.72f, 0.64f, 1f));
         StretchInset(targets.GetComponent<RectTransform>(), 8f);
@@ -275,25 +275,21 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
         arenasView = arenasContent.AddComponent<ArenaSelectionContentView>();
         arenasView.Initialize(mainButtons[(int)MainTab.Arenas], closeButton);
 
-        GameObject crossbowsContent = mainContents[(int)MainTab.Crossbows];
-        Transform crossbowsPlaceholder = crossbowsContent.transform.Find("Viewport");
-        if (crossbowsPlaceholder != null)
-            Destroy(crossbowsPlaceholder.gameObject);
-        crossbowsView = crossbowsContent.AddComponent<EquipmentCollectionContentView>();
-        crossbowsView.Initialize(CollectionCategory.Bow, mainButtons[(int)MainTab.Crossbows], closeButton, itemInformationPopup);
-        CreateFamilySwitch(crossbowsContent.transform, "Arbalètes", "Arcs",
-            () => crossbowsView.SetEvolvingFamily(null),
-            () => crossbowsView.SetEvolvingFamily(EvolvingEquipmentFamilies.BowFamilyId));
+        GameObject bowsContent = mainContents[(int)MainTab.Bows];
+        Transform bowsPlaceholder = bowsContent.transform.Find("Viewport");
+        if (bowsPlaceholder != null)
+            Destroy(bowsPlaceholder.gameObject);
+        bowsView = bowsContent.AddComponent<EquipmentCollectionContentView>();
+        bowsView.Initialize(CollectionCategory.Bow, mainButtons[(int)MainTab.Bows], closeButton, itemInformationPopup);
+        bowsView.SetEvolvingFamily(EvolvingEquipmentFamilies.BowFamilyId);
 
-        GameObject boltsContent = mainContents[(int)MainTab.Bolts];
-        Transform boltsPlaceholder = boltsContent.transform.Find("Viewport");
-        if (boltsPlaceholder != null)
-            Destroy(boltsPlaceholder.gameObject);
-        boltsView = boltsContent.AddComponent<EquipmentCollectionContentView>();
-        boltsView.Initialize(CollectionCategory.Arrow, mainButtons[(int)MainTab.Bolts], closeButton, itemInformationPopup);
-        CreateFamilySwitch(boltsContent.transform, "Carreaux", "Flèches",
-            () => boltsView.SetEvolvingFamily(null),
-            () => boltsView.SetEvolvingFamily(EvolvingEquipmentFamilies.ArrowFamilyId));
+        GameObject arrowsContent = mainContents[(int)MainTab.Arrows];
+        Transform arrowsPlaceholder = arrowsContent.transform.Find("Viewport");
+        if (arrowsPlaceholder != null)
+            Destroy(arrowsPlaceholder.gameObject);
+        arrowsView = arrowsContent.AddComponent<EquipmentCollectionContentView>();
+        arrowsView.Initialize(CollectionCategory.Arrow, mainButtons[(int)MainTab.Arrows], closeButton, itemInformationPopup);
+        arrowsView.SetEvolvingFamily(EvolvingEquipmentFamilies.ArrowFamilyId);
 
         TargetSelectionMode[] modes =
         {
@@ -312,23 +308,6 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
         }
     }
 
-    private void CreateFamilySwitch(Transform parent, string firstLabel,
-        string secondLabel, UnityEngine.Events.UnityAction first,
-        UnityEngine.Events.UnityAction second)
-    {
-        GameObject row=new GameObject("EquipmentFamilyTabs");
-        row.transform.SetParent(parent,false);
-        RectTransform rect=row.AddComponent<RectTransform>();
-        rect.anchorMin=new Vector2(0.5f,1f);rect.anchorMax=new Vector2(0.5f,1f);
-        rect.pivot=new Vector2(0.5f,1f);rect.anchoredPosition=new Vector2(0f,-8f);
-        rect.sizeDelta=new Vector2(720f,58f);
-        HorizontalLayoutGroup layout=row.AddComponent<HorizontalLayoutGroup>();
-        layout.spacing=12f;layout.childControlWidth=true;layout.childControlHeight=true;
-        layout.childForceExpandWidth=true;layout.childForceExpandHeight=true;
-        CreateButton("ExistingFamilyTab",row.transform,firstLabel,22,first);
-        CreateButton("EvolvingFamilyTab",row.transform,secondLabel,22,second);
-        row.transform.SetAsLastSibling();
-    }
 
     private void CreateTargetTabs(Transform targets)
     {
@@ -384,14 +363,14 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
             RestoreSelectedTargetTab();
         Refresh();
         PlayClick();
-        if (tab == MainTab.Crossbows && crossbowsView != null)
-            crossbowsView.FocusFirstCard();
+        if (tab == MainTab.Bows && bowsView != null)
+            bowsView.FocusFirstCard();
         else if (tab == MainTab.Characters && charactersView != null)
             charactersView.FocusSelectedCard();
         else if (tab == MainTab.Arenas && arenasView != null)
             arenasView.FocusFirstCard();
-        else if (tab == MainTab.Bolts && boltsView != null)
-            boltsView.FocusFirstCard();
+        else if (tab == MainTab.Arrows && arrowsView != null)
+            arrowsView.FocusFirstCard();
         else if (tab == MainTab.Targets && (int)currentTargetTab < targetViews.Count)
             targetViews[(int)currentTargetTab].FocusFirstCard();
     }
@@ -454,10 +433,10 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
             charactersView.Refresh();
         else if (currentMainTab == MainTab.Arenas && arenasView != null)
             arenasView.Refresh();
-        else if (currentMainTab == MainTab.Crossbows && crossbowsView != null)
-            crossbowsView.Refresh();
-        else if (currentMainTab == MainTab.Bolts && boltsView != null)
-            boltsView.Refresh();
+        else if (currentMainTab == MainTab.Bows && bowsView != null)
+            bowsView.Refresh();
+        else if (currentMainTab == MainTab.Arrows && arrowsView != null)
+            arrowsView.Refresh();
         else if (currentMainTab == MainTab.Targets && (int)currentTargetTab < targetViews.Count)
             targetViews[(int)currentTargetTab].Refresh();
     }

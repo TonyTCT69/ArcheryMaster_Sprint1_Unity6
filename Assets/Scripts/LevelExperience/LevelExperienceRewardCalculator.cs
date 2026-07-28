@@ -20,7 +20,7 @@ public sealed class LevelExperienceRewardContext
 {
     public int CharacterExperienceBonus;
     public int SpecialTargetExperienceBonus;
-    public float BoltExperiencePercentBonus;
+    public float ArrowExperiencePercentBonus;
 }
 
 public sealed class CompletedLevelExperienceRewardTracker
@@ -56,13 +56,13 @@ public static class LevelExperienceRewardCalculator
             BaseExperiencePerCompletedLevel,
             SanitizeBonus(context.CharacterExperienceBonus) +
             SanitizeBonus(context.SpecialTargetExperienceBonus),
-            context.BoltExperiencePercentBonus);
+            context.ArrowExperiencePercentBonus);
     }
 
     public static int Calculate(
         int characterExperienceBonus,
-        int crossbowExperienceBonus,
-        int boltExperienceBonus,
+        int bowExperienceBonus,
+        int arrowExperienceBonus,
         int targetExperienceBonus)
     {
         long total = BaseExperiencePerCompletedLevel;

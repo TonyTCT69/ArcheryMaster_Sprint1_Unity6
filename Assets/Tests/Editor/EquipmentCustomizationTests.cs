@@ -20,17 +20,19 @@ public sealed class EquipmentCustomizationTests
     {
         object save = NewSave();
         Migrate(save);
-        CollectionAssert.Contains(List(save, "unlockedWeaponSkinIds"), "weapon_skin_crossbow_base");
-        CollectionAssert.Contains(List(save, "unlockedProjectileSkinIds"), "projectile_skin_bolt_base");
-        Assert.AreEqual("weapon_skin_crossbow_base", Field(save, "selectedWeaponSkinId"));
-        Assert.AreEqual("projectile_skin_bolt_base", Field(save, "selectedProjectileSkinId"));
+        CollectionAssert.Contains(List(save, "unlockedWeaponSkinIds"), "bow_common");
+        CollectionAssert.Contains(List(save, "unlockedProjectileSkinIds"), "arrow_common");
+        Assert.AreEqual("bow_common", Field(save, "selectedWeaponSkinId"));
+        Assert.AreEqual("arrow_common", Field(save, "selectedProjectileSkinId"));
     }
 
-    [TestCase(0, "weapon_skin_crossbow_base")]
-    [TestCase(1, "weapon_skin_crossbow_royal")]
-    [TestCase(2, "weapon_skin_crossbow_phoenix")]
-    [TestCase(3, "weapon_skin_crossbow_dragon")]
-    public void LegacyCrossbowSelectionMigrates(int legacyId, string expected)
+    [TestCase(0, "bow_common")]
+    [TestCase(1, "bow_rare")]
+    [TestCase(2, "bow_epic")]
+    [TestCase(3, "bow_legendary")]
+    [TestCase(4, "bow_mythic")]
+    [TestCase(5, "bow_ancestral")]
+    public void LegacyBowSelectionMigrates(int legacyId, string expected)
     {
         object save = NewSave();
         Set(save, "selectedBow", legacyId); Set(save, "unlockedBowsMask", 1 << legacyId);
@@ -39,13 +41,13 @@ public sealed class EquipmentCustomizationTests
         CollectionAssert.Contains(List(save, "unlockedWeaponSkinIds"), expected);
     }
 
-    [TestCase(0, "projectile_skin_bolt_base")]
-    [TestCase(1, "projectile_skin_bolt_base")]
-    [TestCase(2, "projectile_skin_bolt_base")]
-    [TestCase(3, "projectile_skin_bolt_base")]
-    [TestCase(4, "projectile_skin_bolt_base")]
-    [TestCase(5, "projectile_skin_bolt_base")]
-    public void LegacyBoltSelectionMigrates(int legacyId, string expected)
+    [TestCase(0, "arrow_common")]
+    [TestCase(1, "arrow_rare")]
+    [TestCase(2, "arrow_epic")]
+    [TestCase(3, "arrow_legendary")]
+    [TestCase(4, "arrow_mythic")]
+    [TestCase(5, "arrow_ancestral")]
+    public void LegacyArrowSelectionMigrates(int legacyId, string expected)
     {
         object save = NewSave();
         Set(save, "selectedArrow", legacyId); Set(save, "unlockedArrowsMask", 1 << legacyId);
@@ -70,7 +72,7 @@ public sealed class EquipmentCustomizationTests
     {
         object save = NewSave(); Migrate(save);
         object bow = Enum.Parse(categoryType, "Bow");
-        Assert.IsFalse((bool)Method("Select").Invoke(null, new[] { save, bow, (object)"weapon_skin_crossbow_dragon" }));
+        Assert.IsFalse((bool)Method("Select").Invoke(null, new[] { save, bow, (object)"bow_legendary" }));
     }
 
     [Test]
@@ -78,12 +80,12 @@ public sealed class EquipmentCustomizationTests
     {
         object bow = Method("GetFamily").Invoke(null, new[] { Enum.Parse(categoryType, "Bow") });
         object arrow = Method("GetFamily").Invoke(null, new[] { Enum.Parse(categoryType, "Arrow") });
-        Assert.AreEqual("projectile_bolt", Field(bow, "CompatibleFamilyId"));
-        Assert.AreEqual("weapon_crossbow", Field(arrow, "CompatibleFamilyId"));
+        Assert.AreEqual("projectile_arrow", Field(bow, "CompatibleFamilyId"));
+        Assert.AreEqual("weapon_bow", Field(arrow, "CompatibleFamilyId"));
     }
 
-    [TestCase("Bow", "Common,Rare,Legendary,Legendary,Mythic")]
-    [TestCase("Arrow", "Common")]
+    [TestCase("Bow", "Common,Rare,Epic,Legendary,Mythic,Ancestral")]
+    [TestCase("Arrow", "Common,Rare,Epic,Legendary,Mythic,Ancestral")]
     public void ArmorySkinCatalogsUseOfficialRarityOrder(
         string category,
         string expected)

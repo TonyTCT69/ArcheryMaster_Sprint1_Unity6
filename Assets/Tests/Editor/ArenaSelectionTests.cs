@@ -128,8 +128,8 @@ public sealed class ArenaSelectionTests
         Type tab = controller.GetNestedType("MainTab", BindingFlags.NonPublic);
         Assert.AreEqual(0, (int)Enum.Parse(tab, "Characters"));
         Assert.AreEqual(1, (int)Enum.Parse(tab, "Arenas"));
-        Assert.AreEqual(2, (int)Enum.Parse(tab, "Crossbows"));
-        Assert.AreEqual(3, (int)Enum.Parse(tab, "Bolts"));
+        Assert.AreEqual(2, (int)Enum.Parse(tab, "Bows"));
+        Assert.AreEqual(3, (int)Enum.Parse(tab, "Arrows"));
         Assert.AreEqual(4, (int)Enum.Parse(tab, "Targets"));
     }
 

@@ -852,32 +852,32 @@ public sealed class RewardManager : MonoBehaviour
         // Les identifiants 10 à 15 évitent de réutiliser les anciens bits de
         // récompenses et préservent les sauvegardes déjà existantes.
         rewards.Add(new RewardDefinition(
-            10, "CARREAU DU PHÉNIX", "Atteindre le rang 80.",
+            10, "FLÈCHE DU PHÉNIX", "Atteindre le rang 80.",
             RewardSource.Progression, RewardStatistic.PlayerRank, 80,
             CollectionCategory.Arrow, 1, 20));
 
         rewards.Add(new RewardDefinition(
-            11, "ARBALÈTE ROYALE", "Atteindre le rang 5.",
+            11, "ARC ROYALE", "Atteindre le rang 5.",
             RewardSource.Progression, RewardStatistic.PlayerRank, 5,
             CollectionCategory.Bow, 1, 25));
 
         rewards.Add(new RewardDefinition(
-            12, "CARREAU ROYAL", "Atteindre le rang 40.",
+            12, "FLÈCHE ROYAL", "Atteindre le rang 40.",
             RewardSource.Progression, RewardStatistic.PlayerRank, 40,
             CollectionCategory.Arrow, 2, 35));
 
         rewards.Add(new RewardDefinition(
-            13, "ARBALÈTE DU PHÉNIX", "Atteindre le rang 80.",
+            13, "ARC DU PHÉNIX", "Atteindre le rang 80.",
             RewardSource.Progression, RewardStatistic.PlayerRank, 80,
             CollectionCategory.Bow, 2, 35));
 
         rewards.Add(new RewardDefinition(
-            14, "CARREAU DE CHASSE", "Atteindre le rang 20.",
+            14, "FLÈCHE DE CHASSE", "Atteindre le rang 20.",
             RewardSource.Progression, RewardStatistic.PlayerRank, 20,
             CollectionCategory.Arrow, 3, 40));
 
         rewards.Add(new RewardDefinition(
-            15, "ARBALÈTE DU DRAGON", "Obtenir un score de 25 000.",
+            15, "ARC DU DRAGON", "Obtenir un score de 25 000.",
             RewardSource.Progression, RewardStatistic.BestScore, 25000,
             CollectionCategory.Bow, 3, 60));
 

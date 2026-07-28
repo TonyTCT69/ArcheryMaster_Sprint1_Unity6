@@ -7,8 +7,8 @@ using UnityEngine.UI;
 public sealed class EquipmentCollectionContentView : MonoBehaviour
 {
     private static readonly Vector2 ArmoryCardSize = new Vector2(264f, 364f);
-    private static readonly Vector2 CrossbowIconSize = new Vector2(164f, 164f);
-    private static readonly Vector2 BoltIconSize = new Vector2(200f, 80f);
+    private static readonly Vector2 BowIconSize = new Vector2(164f, 164f);
+    private static readonly Vector2 ArrowIconSize = new Vector2(200f, 80f);
     private static readonly Vector2 TargetIconSize = new Vector2(152f, 152f);
 
     private CollectionCategory category;
@@ -192,7 +192,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         string selectedId = EquipmentCustomization.GetSelectedSkinId(save, category);
         EquipmentSkinDefinition skin = EquipmentCustomization.GetSkin(category, selectedId) ?? family.Skins[0];
         EquipmentSkinDefinition visualSkin = category == CollectionCategory.Arrow
-            ? BoltEvolutionSystem.GetVisualSkin(save, skin.Id) : skin;
+            ? ArrowEvolutionSystem.GetVisualSkin(save, skin.Id) : skin;
         GameObject card = CreateImage("Family_" + family.Id, content, FruitGardenUITheme.GetPanelSprite(), new Color(0.72f, 0.57f, 0.34f, 1f));
         card.AddComponent<Outline>().effectColor = new Color(0.31f, 0.14f, 0.04f, 1f);
         GameObject ribbon = CreateImage("NameRibbon", card.transform, FruitGardenUITheme.GetButtonSprite(), new Color(0.35f, 0.16f, 0.05f, 1f));
@@ -270,15 +270,15 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         SaveData save=GameManager.Instance!=null?GameManager.Instance.GetSharedSave():SaveSystem.Load();
         if(save==null)return;
         bool bow=category==CollectionCategory.Bow;
-        string id=bow?"gold_crossbow":"gold_bolt";
-        List<string> unlocked=bow?save.unlockedCrossbowSkinIds:save.unlockedBoltSkinIds;
+        string id=bow?"gold_bow":"gold_arrow";
+        List<string> unlocked=bow?save.unlockedBowSkinIds:save.unlockedArrowSkinIds;
         if(unlocked==null||!unlocked.Contains(id))return;
-        string selected=bow?save.selectedCrossbowSkinId:save.selectedBoltSkinId;
+        string selected=bow?save.selectedBowSkinId:save.selectedArrowSkinId;
         GameObject card=CreateImage("Skin_Gold",content,FruitGardenUITheme.GetPanelSprite(),new Color(0.30f,0.15f,0.035f,1f));
         CreateText("Label",card.transform,"SKINS\nGOLD\n"+(selected==id?"SÉLECTIONNÉ":"SÉLECTIONNER"),22,FruitGardenUITheme.RipeGold);
         Button button=card.AddComponent<Button>();button.targetGraphic=card.GetComponent<Image>();
         FruitGardenUITheme.ConfigureArmoryItemButton(button);
-        button.onClick.AddListener(()=>{string next=selected==id?"":id;bool ok=bow?AchievementSystem.SelectCrossbowSkin(save,next):AchievementSystem.SelectBoltSkin(save,next);if(!ok)return;if(GameManager.Instance!=null)GameManager.Instance.SaveGame();else SaveSystem.Save(save);PlayClick();Refresh();});
+        button.onClick.AddListener(()=>{string next=selected==id?"":id;bool ok=bow?AchievementSystem.SelectBowSkin(save,next):AchievementSystem.SelectArrowSkin(save,next);if(!ok)return;if(GameManager.Instance!=null)GameManager.Instance.SaveGame();else SaveSystem.Save(save);PlayClick();Refresh();});
         cards.Add(button);
     }
 
@@ -325,7 +325,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
 
         if (category == CollectionCategory.Arrow)
         {
-            Text effect = CreateText("BoltEffect", cardObject.transform, "EFFET : " + GetArrowEffectName(item.Id), 16,
+            Text effect = CreateText("ArrowEffect", cardObject.transform, "EFFET : " + GetArrowEffectName(item.Id), 16,
                 new Color(0.14f, 0.31f, 0.43f, 1f));
             SetRect(effect.rectTransform, 0.07f, 0.36f, 0.93f, 0.45f);
         }
@@ -509,8 +509,8 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         RectTransform rect = image.rectTransform;
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
         rect.sizeDelta = category == CollectionCategory.Bow
-            ? CrossbowIconSize
-            : filtersTargets ? TargetIconSize : BoltIconSize;
+            ? BowIconSize
+            : filtersTargets ? TargetIconSize : ArrowIconSize;
         AspectRatioFitter fitter = go.AddComponent<AspectRatioFitter>();
         fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
         if (texture != null)

@@ -82,21 +82,21 @@ public sealed class GameplayLayoutSettingsTests
     }
 
     [Test]
-    public void FirePointIsAlignedWithCrossbowRail()
+    public void FirePointIsAlignedWithBowRail()
     {
         PropertyInfo property = settingsType.GetProperty("FirePointOffset");
         Assert.That((Vector2)property.GetValue(settings), Is.EqualTo(new Vector2(0.62f, 0.08f)));
     }
 
     [Test]
-    public void EvoraBoltMountAndSpawnPointShareTheHorizontalRail()
+    public void EvoraArrowMountAndSpawnPointShareTheHorizontalRail()
     {
         object profile = settingsType
             .GetMethod("GetWeaponVisualProfile")
             .Invoke(settings, new object[] { 1 });
         Type profileType = profile.GetType();
         Vector2 mount = (Vector2)profileType
-            .GetField("loadedBoltOffset")
+            .GetField("loadedArrowOffset")
             .GetValue(profile);
         Vector2 spawn = (Vector2)profileType
             .GetField("muzzleOffset")
@@ -105,11 +105,11 @@ public sealed class GameplayLayoutSettingsTests
         Assert.That(mount, Is.EqualTo(new Vector2(0.0245f, 0.0509f)));
         Assert.That(spawn, Is.EqualTo(new Vector2(0.6755f, -0.0059f)));
         Assert.That(mount + spawn, Is.EqualTo(new Vector2(0.70f, 0.045f)));
-        Assert.IsNull(profileType.GetField("loadedBoltRotation"));
+        Assert.IsNull(profileType.GetField("loadedArrowRotation"));
     }
 
     [Test]
-    public void RowanProfileKeepsBodyStableAndAlignsBoltWithMuzzle()
+    public void RowanProfileKeepsBodyStableAndAlignsArrowWithMuzzle()
     {
         object profile = settingsType
             .GetMethod("GetWeaponVisualProfile")
@@ -119,7 +119,7 @@ public sealed class GameplayLayoutSettingsTests
         Vector2 bodyOffset = (Vector2)profileType
             .GetField("aimBodyOffset").GetValue(profile);
         Vector2 mount = (Vector2)profileType
-            .GetField("loadedBoltOffset").GetValue(profile);
+            .GetField("loadedArrowOffset").GetValue(profile);
         Vector2 muzzle = (Vector2)profileType
             .GetField("muzzleOffset").GetValue(profile);
 

@@ -31,11 +31,11 @@ public static class ArrowEffectSelection
                         selected = i;
             }
             if (save != null &&
-                BoltEvolutionSystem.IsEvolutionProgression(
+                ArrowEvolutionSystem.IsEvolutionProgression(
                     save.selectedProjectileSkinId))
             {
                 EquipmentSkinDefinition visual =
-                    BoltEvolutionSystem.GetVisualSkin(
+                    ArrowEvolutionSystem.GetVisualSkin(
                         save, save.selectedProjectileSkinId);
                 if (visual != null && visual.LegacyId >= 0)
                     selected = visual.LegacyId;

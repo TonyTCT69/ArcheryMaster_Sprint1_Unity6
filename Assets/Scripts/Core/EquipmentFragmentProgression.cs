@@ -32,68 +32,61 @@ public struct UpgradeCost
 }
 
 [Serializable]
-public sealed class BoltEvolutionTier
+public sealed class ArrowEvolutionTier
 {
     public int minimumLevel;
     public int maximumLevel;
     public CollectionRarity rarity;
-    public string visualBoltId;
+    public string visualArrowId;
 
-    public BoltEvolutionTier(
+    public ArrowEvolutionTier(
         int minimum, int maximum, CollectionRarity tierRarity, string skinId)
     {
         minimumLevel = minimum;
         maximumLevel = maximum;
         rarity = tierRarity;
-        visualBoltId = skinId;
+        visualArrowId = skinId;
     }
 }
 
-public static class BoltEvolutionSystem
+public static class ArrowEvolutionSystem
 {
-    public const string ProgressionId = EquipmentCustomization.BoltBaseSkinId;
+    public const string ProgressionId = EquipmentCustomization.ArrowBaseSkinId;
     private const int MigrationVersion = 1;
-    private static readonly string[] legacyBoltIds =
+    private static readonly string[] legacyArrowIds = new string[0];
+    private static readonly ArrowEvolutionTier[] tiers =
     {
-        "projectile_skin_bolt_hunting",
-        "projectile_skin_bolt_royal",
-        "projectile_skin_bolt_dragon_scale",
-        "projectile_skin_bolt_phoenix",
-        "projectile_skin_bolt_divine"
-    };
-    private static readonly BoltEvolutionTier[] tiers =
-    {
-        new BoltEvolutionTier(1, 3, CollectionRarity.Common,
-            EquipmentCustomization.BoltBaseSkinId),
-        new BoltEvolutionTier(4, 7, CollectionRarity.Rare,
-            "projectile_skin_bolt_hunting"),
-        new BoltEvolutionTier(8, 11, CollectionRarity.Epic,
-            "projectile_skin_bolt_royal"),
-        new BoltEvolutionTier(12, 15, CollectionRarity.Legendary,
-            "projectile_skin_bolt_dragon_scale"),
-        new BoltEvolutionTier(16, 19, CollectionRarity.Mythic,
-            "projectile_skin_bolt_phoenix"),
-        new BoltEvolutionTier(20, 20, CollectionRarity.Ancestral,
-            "projectile_skin_bolt_divine")
+        new ArrowEvolutionTier(1, 3, CollectionRarity.Common,
+            EquipmentCustomization.ArrowBaseSkinId),
+        new ArrowEvolutionTier(4, 7, CollectionRarity.Rare,
+            "arrow_rare"),
+        new ArrowEvolutionTier(8, 11, CollectionRarity.Epic,
+            "arrow_epic"),
+        new ArrowEvolutionTier(12, 15, CollectionRarity.Legendary,
+            "arrow_legendary"),
+        new ArrowEvolutionTier(16, 19, CollectionRarity.Mythic,
+            "arrow_mythic"),
+        new ArrowEvolutionTier(20, 20, CollectionRarity.Ancestral,
+            "arrow_ancestral")
     };
 
-    public static IReadOnlyList<BoltEvolutionTier> Tiers { get { return tiers; } }
+    public static IReadOnlyList<ArrowEvolutionTier> Tiers { get { return tiers; } }
 
-    public static bool IsEvolutionProgression(string progressionBoltId)
+    public static bool IsEvolutionProgression(string progressionArrowId)
     {
-        return progressionBoltId == EquipmentCustomization.BoltBaseSkinId;
+        return progressionArrowId == EquipmentCustomization.ArrowBaseSkinId;
     }
 
-    public static bool IsLegacyBoltId(string id)
+    public static bool IsLegacyArrowId(string id)
     {
-        for (int i = 0; i < legacyBoltIds.Length; i++)
-            if (legacyBoltIds[i] == id) return true;
+        for (int i = 0; i < legacyArrowIds.Length; i++)
+            if (legacyArrowIds[i] == id) return true;
         return false;
     }
 
     public static void MigrateLegacyProgression(SaveData save)
     {
-        if (save == null || save.singleBoltMigrationVersion >= MigrationVersion)
+        if (save == null || save.singleArrowMigrationVersion >= MigrationVersion)
             return;
         if (save.equipmentFragments == null)
             save.equipmentFragments = new List<EquipmentFragmentEntry>();
@@ -108,7 +101,7 @@ public static class BoltEvolutionSystem
         {
             EquipmentFragmentEntry entry = save.equipmentFragments[i];
             if (entry == null) { save.equipmentFragments.RemoveAt(i); continue; }
-            if (entry.equipmentId == ProgressionId || IsLegacyBoltId(entry.equipmentId))
+            if (entry.equipmentId == ProgressionId || IsLegacyArrowId(entry.equipmentId))
             {
                 fragments += Mathf.Max(0, entry.amount);
                 save.equipmentFragments.RemoveAt(i);
@@ -121,7 +114,7 @@ public static class BoltEvolutionSystem
         {
             EquipmentUpgradeEntry entry = save.equipmentUpgrades[i];
             if (entry == null) { save.equipmentUpgrades.RemoveAt(i); continue; }
-            if (entry.objectId == ProgressionId || IsLegacyBoltId(entry.objectId))
+            if (entry.objectId == ProgressionId || IsLegacyArrowId(entry.objectId))
             {
                 if (entry.objectId == ProgressionId)
                 {
@@ -142,16 +135,16 @@ public static class BoltEvolutionSystem
                 EquipmentUpgradeSystem.MaximumLevel)
         });
         save.selectedProjectileSkinId = ProgressionId;
-        save.selectedBoltSkinId = ProgressionId;
+        save.selectedArrowSkinId = ProgressionId;
         if (save.unlockedProjectileSkinIds == null)
             save.unlockedProjectileSkinIds = new List<string>();
-        save.unlockedProjectileSkinIds.RemoveAll(id => IsLegacyBoltId(id));
+        save.unlockedProjectileSkinIds.RemoveAll(id => IsLegacyArrowId(id));
         if (!save.unlockedProjectileSkinIds.Contains(ProgressionId))
             save.unlockedProjectileSkinIds.Add(ProgressionId);
-        save.singleBoltMigrationVersion = MigrationVersion;
+        save.singleArrowMigrationVersion = MigrationVersion;
     }
 
-    public static BoltEvolutionTier GetTier(int level)
+    public static ArrowEvolutionTier GetTier(int level)
     {
         int sanitized = Mathf.Clamp(
             level, EquipmentUpgradeSystem.MinimumLevel,
@@ -164,21 +157,21 @@ public static class BoltEvolutionSystem
     }
 
     public static EquipmentSkinDefinition GetVisualSkin(
-        string progressionBoltId, int level)
+        string progressionArrowId, int level)
     {
-        string visualId = IsEvolutionProgression(progressionBoltId)
-            ? GetTier(level).visualBoltId : progressionBoltId;
+        string visualId = IsEvolutionProgression(progressionArrowId)
+            ? GetTier(level).visualArrowId : progressionArrowId;
         return EquipmentCustomization.GetSkin(CollectionCategory.Arrow, visualId) ??
             EquipmentCustomization.GetSkin(
-                CollectionCategory.Arrow, EquipmentCustomization.BoltBaseSkinId);
+                CollectionCategory.Arrow, EquipmentCustomization.ArrowBaseSkinId);
     }
 
     public static EquipmentSkinDefinition GetVisualSkin(
-        SaveData save, string progressionBoltId)
+        SaveData save, string progressionArrowId)
     {
         return GetVisualSkin(
-            progressionBoltId,
-            EquipmentUpgradeSystem.GetLevel(save, progressionBoltId));
+            progressionArrowId,
+            EquipmentUpgradeSystem.GetLevel(save, progressionArrowId));
     }
 }
 
@@ -215,8 +208,8 @@ public static class EquipmentUpgradeSystem
 
     public static int GetLevel(SaveData save, string objectId)
     {
-        if (BoltEvolutionSystem.IsLegacyBoltId(objectId))
-            objectId = BoltEvolutionSystem.ProgressionId;
+        if (ArrowEvolutionSystem.IsLegacyArrowId(objectId))
+            objectId = ArrowEvolutionSystem.ProgressionId;
         EquipmentUpgradeEntry entry = Find(save, objectId, false);
         return entry == null ? MinimumLevel :
             Mathf.Clamp(entry.upgradeLevel, MinimumLevel, MaximumLevel);
@@ -234,7 +227,7 @@ public static class EquipmentUpgradeSystem
         if (save == null || skin == null ||
             (category != CollectionCategory.Bow && category != CollectionCategory.Arrow) ||
             (category == CollectionCategory.Arrow &&
-             skin.Id != BoltEvolutionSystem.ProgressionId &&
+             skin.Id != ArrowEvolutionSystem.ProgressionId &&
              EvolvingEquipmentFamilies.FindFamilyForTier(skin.Id) == null) ||
             (!EquipmentCustomization.GetUnlockedSkinIds(save, category).Contains(skin.Id) &&
              !(save.unlockedBowIds != null && save.unlockedBowIds.Contains(skin.Id)) &&
@@ -280,22 +273,22 @@ public static class EquipmentUpgradeSystem
         return true;
     }
 
-    public static float GetCrossbowScoreBonus(int upgradeLevel)
+    public static float GetBowScoreBonus(int upgradeLevel)
     {
         return GetUpgradeBonus(upgradeLevel);
     }
 
-    public static float GetCrossbowGoldBonus(int upgradeLevel)
+    public static float GetBowGoldBonus(int upgradeLevel)
     {
         return GetUpgradeBonus(upgradeLevel);
     }
 
-    public static float GetBoltExperienceBonus(int upgradeLevel)
+    public static float GetArrowExperienceBonus(int upgradeLevel)
     {
         return GetUpgradeBonus(upgradeLevel);
     }
 
-    public static float GetBoltGoldBonus(int upgradeLevel)
+    public static float GetArrowGoldBonus(int upgradeLevel)
     {
         return GetUpgradeBonus(upgradeLevel);
     }
@@ -410,8 +403,8 @@ public static class EquipmentFragmentInventory
     {
         if (save == null || string.IsNullOrWhiteSpace(equipmentId) || amount <= 0)
             return;
-        if (BoltEvolutionSystem.IsLegacyBoltId(equipmentId))
-            equipmentId = BoltEvolutionSystem.ProgressionId;
+        if (ArrowEvolutionSystem.IsLegacyArrowId(equipmentId))
+            equipmentId = ArrowEvolutionSystem.ProgressionId;
         Sanitize(save);
         EquipmentFragmentEntry entry = Find(save, equipmentId);
         if (entry == null)
@@ -578,8 +571,8 @@ public static class EquipmentFragmentRewardService
         int index = Mathf.Min(pool.Count - 1, Mathf.FloorToInt(rng() * pool.Count));
         EquipmentSkinDefinition selected = pool[index];
         string rewardId = selected.FamilyKind == EquipmentFamilyKind.Projectile &&
-            selected.Id == EquipmentCustomization.BoltBaseSkinId
-            ? BoltEvolutionSystem.ProgressionId : selected.FragmentEquipmentId;
+            selected.Id == EquipmentCustomization.ArrowBaseSkinId
+            ? ArrowEvolutionSystem.ProgressionId : selected.FragmentEquipmentId;
         int amount = RollAmount(rarity, rng);
         for (int i = 0; i < rewards.Count; i++)
         {

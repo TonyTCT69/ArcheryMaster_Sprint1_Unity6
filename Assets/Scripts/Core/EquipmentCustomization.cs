@@ -4,8 +4,8 @@ using System.Linq;
 using UnityEngine;
 
 public enum EquipmentFamilyKind { Weapon, Projectile }
-public enum WeaponType { Crossbow = 0, Bow = 1 }
-public enum ProjectileType { Bolt = 0, Arrow = 1 }
+public enum WeaponType { Bow = 0 }
+public enum ProjectileType { Arrow = 0 }
 public enum SkinUnlockObjectiveType { None, HitTargetType, HitSpecificFruit, HitSpecificVegetable, ReachBestCombo, ReachBestScore, ReachHighestLevel, CompleteGames, HitGoldTargets }
 
 [Serializable] public sealed class SkinUnlockObjectiveDefinition
@@ -26,37 +26,35 @@ public enum SkinActionState { Selected, Available, RankInsufficient, FragmentsIn
 
 public static class EquipmentCustomization
 {
-    public const string CrossbowId = "weapon_crossbow", BoltId = "projectile_bolt";
-    public const string CrossbowBaseSkinId = "weapon_skin_crossbow_base", BoltBaseSkinId = "projectile_skin_bolt_base";
-    private static readonly EquipmentFamilyDefinition crossbow = Family(CrossbowId, "ARBALETE", EquipmentFamilyKind.Weapon, BoltId, new[]
+    public const string BowId = "weapon_bow", ArrowId = "projectile_arrow";
+    public const string BowBaseSkinId = EvolvingEquipmentFamilies.BowCommonId;
+    public const string ArrowBaseSkinId = EvolvingEquipmentFamilies.ArrowCommonId;
+    private static readonly EquipmentFamilyDefinition bow = Family(BowId, "ARC", EquipmentFamilyKind.Weapon, ArrowId, new[]
     {
-        Skin(CrossbowBaseSkinId,"BASE",CollectionRarity.Common,"Textures/Collection/Crossbows/crossbow_base",1,SkinUnlockObjectiveType.None,0,0,0,true),
-        Skin("weapon_skin_crossbow_royal","ROYALE",CollectionRarity.Rare,"Textures/Collection/Crossbows/crossbow_royal",20,SkinUnlockObjectiveType.ReachBestScore,10000,750,1),
-        Skin("weapon_skin_crossbow_phoenix","PHENIX",CollectionRarity.Mythic,"Textures/Collection/Crossbows/crossbow_frost",80,SkinUnlockObjectiveType.ReachBestCombo,20,10000,2),
-        Skin("weapon_skin_crossbow_dragon","DRAGON",CollectionRarity.Legendary,"Textures/Collection/Crossbows/crossbow_dragon",60,SkinUnlockObjectiveType.HitSpecificFruit,200,5000,3,false,"dragon_fruit"),
-        Skin("gold_crossbow","OR",CollectionRarity.Legendary,"AchievementRewards/CrossbowSkin_Gold",1,SkinUnlockObjectiveType.None,0,0,-1)
+        Skin("bow_common","Arc de novice",CollectionRarity.Common,"Textures/Equipment/Icons/icon_bow_common",1,SkinUnlockObjectiveType.None,0,0,0,true),
+        Skin("bow_rare","Arc du chasseur",CollectionRarity.Rare,"Textures/Equipment/Icons/icon_bow_rare",20,SkinUnlockObjectiveType.HitSpecificFruit,50,750,1,false,"apple"),
+        Skin("bow_epic","Arc royal",CollectionRarity.Epic,"Textures/Equipment/Icons/icon_bow_epic",40,SkinUnlockObjectiveType.ReachBestScore,25000,2000,2),
+        Skin("bow_legendary","Arc du dragon",CollectionRarity.Legendary,"Textures/Equipment/Icons/icon_bow_legendary",60,SkinUnlockObjectiveType.HitSpecificFruit,200,5000,3,false,"dragon_fruit"),
+        Skin("bow_mythic","Arc du phénix",CollectionRarity.Mythic,"Textures/Equipment/Icons/icon_bow_mythic",80,SkinUnlockObjectiveType.ReachBestCombo,20,10000,4),
+        Skin("bow_ancestral","Arc ancestral",CollectionRarity.Ancestral,"Textures/Equipment/Icons/icon_bow_ancestral",100,SkinUnlockObjectiveType.HitGoldTargets,500,20000,5)
     });
-    private static readonly EquipmentFamilyDefinition bolt = Family(BoltId, "CARREAU", EquipmentFamilyKind.Projectile, CrossbowId, new[]
+    private static readonly EquipmentFamilyDefinition arrow = Family(ArrowId, "FLÈCHE", EquipmentFamilyKind.Projectile, BowId, new[]
     {
-        Skin(BoltBaseSkinId,"BASE",CollectionRarity.Common,"Textures/Gameplay/Arrows/arrow_0",1,SkinUnlockObjectiveType.None,0,0,0,true),
-        Skin("projectile_skin_bolt_phoenix","PHENIX",CollectionRarity.Mythic,"Textures/Gameplay/Arrows/arrow_1",80,SkinUnlockObjectiveType.ReachBestCombo,20,10000,1),
-        Skin("projectile_skin_bolt_royal","ROYAL",CollectionRarity.Epic,"Textures/Gameplay/Arrows/arrow_2",40,SkinUnlockObjectiveType.ReachBestScore,25000,2000,2),
-        Skin("projectile_skin_bolt_hunting","CHASSE",CollectionRarity.Rare,"Textures/Gameplay/Arrows/arrow_3",20,SkinUnlockObjectiveType.HitSpecificFruit,50,750,3,false,"apple"),
-        Skin("projectile_skin_bolt_dragon_scale","ECAILLE DE DRAGON",CollectionRarity.Legendary,"Textures/Gameplay/Arrows/arrow_5",60,SkinUnlockObjectiveType.HitSpecificFruit,200,5000,4,false,"dragon_fruit"),
-        Skin("projectile_skin_bolt_divine","DIVIN",CollectionRarity.Ancestral,"Textures/Gameplay/Arrows/arrow_6",100,SkinUnlockObjectiveType.HitGoldTargets,500,20000,5),
-        Skin("gold_bolt","OR",CollectionRarity.Legendary,"AchievementRewards/BoltSkin_Gold",1,SkinUnlockObjectiveType.None,0,0,-1)
+        Skin("arrow_common","Flèche de novice",CollectionRarity.Common,"Textures/Equipment/Icons/icon_arrow_common",1,SkinUnlockObjectiveType.None,0,0,0,true),
+        Skin("arrow_rare","Flèche du chasseur",CollectionRarity.Rare,"Textures/Equipment/Icons/icon_arrow_rare",20,SkinUnlockObjectiveType.HitSpecificFruit,50,750,1,false,"apple"),
+        Skin("arrow_epic","Flèche royale",CollectionRarity.Epic,"Textures/Equipment/Icons/icon_arrow_epic",40,SkinUnlockObjectiveType.ReachBestScore,25000,2000,2),
+        Skin("arrow_legendary","Flèche du dragon",CollectionRarity.Legendary,"Textures/Equipment/Icons/icon_arrow_legendary",60,SkinUnlockObjectiveType.HitSpecificFruit,200,5000,3,false,"dragon_fruit"),
+        Skin("arrow_mythic","Flèche du phénix",CollectionRarity.Mythic,"Textures/Equipment/Icons/icon_arrow_mythic",80,SkinUnlockObjectiveType.ReachBestCombo,20,10000,4),
+        Skin("arrow_ancestral","Flèche ancestrale",CollectionRarity.Ancestral,"Textures/Equipment/Icons/icon_arrow_ancestral",100,SkinUnlockObjectiveType.HitGoldTargets,500,20000,5)
     });
 
     static EquipmentCustomization(){ValidateCatalogs(true);}
 
-    public static EquipmentFamilyDefinition GetFamily(CollectionCategory c) { return c == CollectionCategory.Bow ? crossbow : c == CollectionCategory.Arrow ? bolt : null; }
+    public static EquipmentFamilyDefinition GetFamily(CollectionCategory c) { return c == CollectionCategory.Bow ? bow : c == CollectionCategory.Arrow ? arrow : null; }
     public static List<EquipmentSkinDefinition> GetSortedSkins(CollectionCategory category)
     {
         EquipmentFamilyDefinition family=GetFamily(category);
         if(family==null||family.Skins==null)return new List<EquipmentSkinDefinition>();
-        if(category==CollectionCategory.Arrow)
-            return new List<EquipmentSkinDefinition>{
-                GetSkin(CollectionCategory.Arrow,BoltBaseSkinId)};
         return SortSkinsForDisplay(family.Skins,family.Id);
     }
     public static List<EquipmentSkinDefinition> SortSkinsForDisplay(
@@ -90,8 +88,8 @@ public static class EquipmentCustomization
     public static bool ValidateCatalogs(bool logWarnings=true)
     {
         bool valid=true;
-        valid&=ValidateFamily(crossbow,EquipmentFamilyKind.Weapon,logWarnings);
-        valid&=ValidateFamily(bolt,EquipmentFamilyKind.Projectile,logWarnings);
+        valid&=ValidateFamily(bow,EquipmentFamilyKind.Weapon,logWarnings);
+        valid&=ValidateFamily(arrow,EquipmentFamilyKind.Projectile,logWarnings);
         return valid;
     }
     public static EquipmentSkinDefinition GetSkin(CollectionCategory c, string id) { var f=GetFamily(c); if(f!=null) foreach(var s in f.Skins) if(s.Id==id)return s; return null; }
@@ -101,17 +99,16 @@ public static class EquipmentCustomization
     {
         if(s==null)return; Ensure(s);
         bool usesBow=s.selectedWeaponId==EvolvingEquipmentFamilies.BowFamilyId;
-        if(!usesBow)s.selectedWeaponId=CrossbowId;
-        if(!usesBow)s.selectedProjectileId=BoltId;
-        MigrateMask(s.unlockedBowsMask,crossbow.Skins,s.unlockedWeaponSkinIds);MigrateMask(s.unlockedArrowsMask,bolt.Skins,s.unlockedProjectileSkinIds);
-        Copy(s.unlockedCrossbowSkinIds,s.unlockedWeaponSkinIds);Copy(s.unlockedBoltSkinIds,s.unlockedProjectileSkinIds);
-        Add(s.unlockedWeaponSkinIds,CrossbowBaseSkinId);Add(s.unlockedProjectileSkinIds,BoltBaseSkinId);
-        if(string.IsNullOrEmpty(s.selectedWeaponSkinId))s.selectedWeaponSkinId=Legacy(crossbow,s.selectedBow,CrossbowBaseSkinId);
-        if(string.IsNullOrEmpty(s.selectedProjectileSkinId))s.selectedProjectileSkinId=Legacy(bolt,s.selectedArrow,BoltBaseSkinId);
-        if(!s.unlockedWeaponSkinIds.Contains(s.selectedWeaponSkinId))s.selectedWeaponSkinId=CrossbowBaseSkinId;
-        s.unlockedProjectileSkinIds.RemoveAll(id=>BoltEvolutionSystem.IsLegacyBoltId(id));
-        if(!usesBow)s.selectedProjectileSkinId=BoltBaseSkinId;
-        s.selectedCrossbowSkinId=s.selectedWeaponSkinId;s.selectedBoltSkinId=s.selectedProjectileSkinId;s.equipmentCustomizationVersion=2;
+        if(!usesBow)s.selectedWeaponId=BowId;
+        if(!usesBow)s.selectedProjectileId=ArrowId;
+        MigrateMask(s.unlockedBowsMask,bow.Skins,s.unlockedWeaponSkinIds);MigrateMask(s.unlockedArrowsMask,arrow.Skins,s.unlockedProjectileSkinIds);
+        Copy(s.unlockedBowSkinIds,s.unlockedWeaponSkinIds);Copy(s.unlockedArrowSkinIds,s.unlockedProjectileSkinIds);
+        Add(s.unlockedWeaponSkinIds,BowBaseSkinId);Add(s.unlockedProjectileSkinIds,ArrowBaseSkinId);
+        if(string.IsNullOrEmpty(s.selectedWeaponSkinId))s.selectedWeaponSkinId=Legacy(bow,s.selectedBow,BowBaseSkinId);
+        if(string.IsNullOrEmpty(s.selectedProjectileSkinId))s.selectedProjectileSkinId=Legacy(arrow,s.selectedArrow,ArrowBaseSkinId);
+        if(!s.unlockedWeaponSkinIds.Contains(s.selectedWeaponSkinId))s.selectedWeaponSkinId=BowBaseSkinId;
+        if(!usesBow)s.selectedProjectileSkinId=ArrowBaseSkinId;
+        s.selectedBowSkinId=s.selectedWeaponSkinId;s.selectedArrowSkinId=s.selectedProjectileSkinId;s.equipmentCustomizationVersion=2;
     }
     public static SkinActionState GetState(SaveData s,CollectionCategory c,EquipmentSkinDefinition skin)
     {
@@ -122,15 +119,13 @@ public static class EquipmentCustomization
     }
     public static bool TryUnlock(SaveData s,CollectionCategory c,string id)
     {
-        if(c==CollectionCategory.Arrow&&id!=BoltBaseSkinId)return false;
         var skin=GetSkin(c,id);if(s==null||skin==null)return false;var list=GetUnlockedSkinIds(s,c);if(list.Contains(id))return true;
         return EquipmentUnlockService.TryUnlock(s,c,skin);
     }
     public static bool Select(SaveData s,CollectionCategory c,string id)
     {
-        if(c==CollectionCategory.Arrow)id=BoltBaseSkinId;
         if(s==null||!GetUnlockedSkinIds(s,c).Contains(id))return false;
-        if(c==CollectionCategory.Bow){s.selectedWeaponSkinId=id;s.selectedCrossbowSkinId=id;}else{s.selectedProjectileSkinId=id;s.selectedBoltSkinId=id;}Persist(s);return true;
+        if(c==CollectionCategory.Bow){s.selectedWeaponSkinId=id;s.selectedBowSkinId=id;}else{s.selectedProjectileSkinId=id;s.selectedArrowSkinId=id;}Persist(s);return true;
     }
     public static bool GrantRewardSkin(SaveData s,CollectionCategory c,string id) { if(s==null||GetSkin(c,id)==null)return false;Add(GetUnlockedSkinIds(s,c),id);Persist(s);return true; }
     public static bool TrySpendCoins(SaveData s,int amount){if(s==null||amount<0||s.coins<amount)return false;s.coins-=amount;return true;}
@@ -140,7 +135,7 @@ public static class EquipmentCustomization
     }
     public static string TargetStableId(int id){switch(id){case 0:return "apple";case 1:return "grapes";case 2:return "pineapple";case 3:return "banana";case 4:return "watermelon";case 6:return "lemon";case 7:return "orange";case 8:return "pear";case 9:return "strawberry";case 10:return "tomato";case 11:return "carrot";case 12:return "pepper";case 13:return "cucumber";case 14:return "eggplant";case 15:return "onion";case 16:return "corn";case 17:return "broccoli";case 18:return "raspberry";case 19:return "cherries";case 20:return "melon";case 21:return "lychee";case 22:return "mango";case 23:return "dragon_fruit";case 24:return "papaya";case 25:return "guava";default:return "target_"+id;}}
     public static int GetLegacyId(EquipmentFamilyDefinition f,string id){if(f!=null)foreach(var s in f.Skins)if(s.Id==id&&s.LegacyId>=0)return s.LegacyId;return 0;}
-    private static EquipmentFamilyDefinition Family(string id,string name,EquipmentFamilyKind kind,string compatible,EquipmentSkinDefinition[] skins){for(int i=0;i<skins.Length;i++)if(skins[i]!=null){skins[i].DisplayOrder=i;skins[i].FamilyKind=kind;skins[i].FragmentEquipmentId=skins[i].Id;if(!skins[i].UnlockedByDefault&&skins[i].LegacyId>=0){skins[i].RequiredFragments=FragmentCost(kind,skins[i].Rarity);skins[i].CoinCost=GoldCost(kind,skins[i].Rarity);}else skins[i].RequiredFragments=0;}return new EquipmentFamilyDefinition{Id=id,DisplayName=name,Kind=kind,CompatibleFamilyId=compatible,WeaponType=WeaponType.Crossbow,ProjectileType=ProjectileType.Bolt,Skins=new List<EquipmentSkinDefinition>(skins)};}
+    private static EquipmentFamilyDefinition Family(string id,string name,EquipmentFamilyKind kind,string compatible,EquipmentSkinDefinition[] skins){for(int i=0;i<skins.Length;i++)if(skins[i]!=null){skins[i].DisplayOrder=i;skins[i].FamilyKind=kind;skins[i].FragmentEquipmentId=skins[i].Id;if(!skins[i].UnlockedByDefault&&skins[i].LegacyId>=0){skins[i].RequiredFragments=FragmentCost(kind,skins[i].Rarity);skins[i].CoinCost=GoldCost(kind,skins[i].Rarity);}else skins[i].RequiredFragments=0;}return new EquipmentFamilyDefinition{Id=id,DisplayName=name,Kind=kind,CompatibleFamilyId=compatible,WeaponType=WeaponType.Bow,ProjectileType=ProjectileType.Arrow,Skins=new List<EquipmentSkinDefinition>(skins)};}
     private static EquipmentSkinDefinition Skin(string id,string name,CollectionRarity rarity,string path,int rank,SkinUnlockObjectiveType type,int required,int cost,int legacy,bool def=false,string target=""){return new EquipmentSkinDefinition{Id=id,DisplayName=name,Rarity=rarity,ResourcePath=path,RequiredRank=rank,UnlockObjective=new SkinUnlockObjectiveDefinition(type,required,target),CoinCost=cost,LegacyId=legacy,UnlockedByDefault=def};}
     private static int FragmentCost(EquipmentFamilyKind kind,CollectionRarity rarity)
     {

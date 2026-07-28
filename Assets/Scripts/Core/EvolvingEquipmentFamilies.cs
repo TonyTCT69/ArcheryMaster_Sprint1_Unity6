@@ -40,7 +40,7 @@ public sealed class EvolvingEquipmentFamily
 
 /// <summary>
 /// Source de vérité des nouvelles familles. Les niveaux, fragments et coûts
-/// restent ceux d'EquipmentUpgradeSystem, comme pour le carreau.
+/// restent ceux d'EquipmentUpgradeSystem, comme pour le flèche.
 /// </summary>
 public static class EvolvingEquipmentFamilies
 {
@@ -60,14 +60,14 @@ public static class EvolvingEquipmentFamilies
 
     private static readonly EvolvingEquipmentFamily bow = Create(
         BowFamilyId, "ARCS", EquipmentFamilyKind.Weapon,
-        ArrowFamilyId, WeaponType.Bow, ProjectileType.Bolt,
+        ArrowFamilyId, WeaponType.Bow, ProjectileType.Arrow,
         new[] { "bow_common", "bow_rare", "bow_epic", "bow_legendary", "bow_mythic", "bow_ancestral" },
         new[] { "Arc de novice", "Arc du chasseur", "Arc royal", "Arc du dragon", "Arc du phénix", "Arc ancestral" },
         "Textures/Equipment/Bows/", "Textures/Equipment/Icons/icon_");
 
     private static readonly EvolvingEquipmentFamily arrow = Create(
         ArrowFamilyId, "FLÈCHES", EquipmentFamilyKind.Projectile,
-        BowFamilyId, WeaponType.Crossbow, ProjectileType.Arrow,
+        BowFamilyId, WeaponType.Bow, ProjectileType.Arrow,
         new[] { "arrow_common", "arrow_rare", "arrow_epic", "arrow_legendary", "arrow_mythic", "arrow_ancestral" },
         new[] { "Flèche de novice", "Flèche du chasseur", "Flèche royale", "Flèche du dragon", "Flèche du phénix", "Flèche ancestrale" },
         "Textures/Equipment/Arrows/", "Textures/Equipment/Icons/icon_");
@@ -96,8 +96,8 @@ public static class EvolvingEquipmentFamilies
 
     public static bool IsCompatible(string weaponFamilyId, string projectileFamilyId)
     {
-        return (weaponFamilyId == EquipmentCustomization.CrossbowId &&
-                projectileFamilyId == EquipmentCustomization.BoltId) ||
+        return (weaponFamilyId == EquipmentCustomization.BowId &&
+                projectileFamilyId == EquipmentCustomization.ArrowId) ||
                (weaponFamilyId == BowFamilyId &&
                 projectileFamilyId == ArrowFamilyId);
     }
@@ -106,15 +106,15 @@ public static class EvolvingEquipmentFamilies
     {
         if (save == null) return;
         if (string.IsNullOrEmpty(save.selectedWeaponId))
-            save.selectedWeaponId = EquipmentCustomization.CrossbowId;
+            save.selectedWeaponId = EquipmentCustomization.BowId;
         if (string.IsNullOrEmpty(save.selectedProjectileId))
-            save.selectedProjectileId = EquipmentCustomization.BoltId;
+            save.selectedProjectileId = EquipmentCustomization.ArrowId;
         if (string.IsNullOrEmpty(save.selectedBowId)) save.selectedBowId = BowCommonId;
         if (string.IsNullOrEmpty(save.selectedArrowId)) save.selectedArrowId = ArrowCommonId;
-        if (string.IsNullOrEmpty(save.lastSelectedCrossbowId))
-            save.lastSelectedCrossbowId = EquipmentCustomization.CrossbowBaseSkinId;
-        if (string.IsNullOrEmpty(save.lastSelectedBoltId))
-            save.lastSelectedBoltId = EquipmentCustomization.BoltBaseSkinId;
+        if (string.IsNullOrEmpty(save.lastSelectedBowId))
+            save.lastSelectedBowId = EquipmentCustomization.BowBaseSkinId;
+        if (string.IsNullOrEmpty(save.lastSelectedArrowId))
+            save.lastSelectedArrowId = EquipmentCustomization.ArrowBaseSkinId;
         if (string.IsNullOrEmpty(save.lastSelectedBowId)) save.lastSelectedBowId = save.selectedBowId;
         if (string.IsNullOrEmpty(save.lastSelectedArrowId)) save.lastSelectedArrowId = save.selectedArrowId;
         if (save.unlockedBowIds == null) save.unlockedBowIds = new List<string>();
@@ -136,12 +136,12 @@ public static class EvolvingEquipmentFamilies
             save.selectedProjectileId = ArrowFamilyId;
             save.selectedArrowId = ValidOwned(save.unlockedArrowIds, save.lastSelectedArrowId, ArrowCommonId);
         }
-        else if (familyId == EquipmentCustomization.CrossbowId)
+        else if (familyId == EquipmentCustomization.BowId)
         {
-            save.selectedWeaponId = EquipmentCustomization.CrossbowId;
-            save.selectedWeaponSkinId = save.lastSelectedCrossbowId;
-            save.selectedProjectileId = EquipmentCustomization.BoltId;
-            save.selectedProjectileSkinId = save.lastSelectedBoltId;
+            save.selectedWeaponId = EquipmentCustomization.BowId;
+            save.selectedWeaponSkinId = save.lastSelectedBowId;
+            save.selectedProjectileId = EquipmentCustomization.ArrowId;
+            save.selectedProjectileSkinId = save.lastSelectedArrowId;
         }
         else return false;
         return true;
@@ -176,8 +176,8 @@ public static class EvolvingEquipmentFamilies
         }
         else
         {
-            save.selectedWeaponId = EquipmentCustomization.CrossbowId;
-            save.selectedProjectileId = EquipmentCustomization.BoltId;
+            save.selectedWeaponId = EquipmentCustomization.BowId;
+            save.selectedProjectileId = EquipmentCustomization.ArrowId;
         }
     }
 

@@ -40,15 +40,15 @@ public sealed class EquipmentUpgradeAndStatisticsTests
     [TestCase(11, 0.19f, 0.19f)]
     [TestCase(20, 0.28f, 0.28f)]
     public void UpgradeBonusesUseLevelOnly(
-        int level, float expectedCrossbow, float expectedBolt)
+        int level, float expectedBow, float expectedArrow)
     {
-        Assert.AreEqual(expectedCrossbow,
+        Assert.AreEqual(expectedBow,
             (float)Call(
-                "EquipmentUpgradeSystem", "GetCrossbowScoreBonus", level),
+                "EquipmentUpgradeSystem", "GetBowScoreBonus", level),
             0.0001f);
-        Assert.AreEqual(expectedBolt,
+        Assert.AreEqual(expectedArrow,
             (float)Call(
-                "EquipmentUpgradeSystem", "GetBoltExperienceBonus", level),
+                "EquipmentUpgradeSystem", "GetArrowExperienceBonus", level),
             0.0001f);
     }
 
@@ -73,23 +73,23 @@ public sealed class EquipmentUpgradeAndStatisticsTests
         }
     }
 
-    [TestCase(1, "Common", "projectile_skin_bolt_base")]
-    [TestCase(3, "Common", "projectile_skin_bolt_base")]
-    [TestCase(4, "Rare", "projectile_skin_bolt_hunting")]
-    [TestCase(7, "Rare", "projectile_skin_bolt_hunting")]
-    [TestCase(8, "Epic", "projectile_skin_bolt_royal")]
-    [TestCase(11, "Epic", "projectile_skin_bolt_royal")]
-    [TestCase(12, "Legendary", "projectile_skin_bolt_dragon_scale")]
-    [TestCase(15, "Legendary", "projectile_skin_bolt_dragon_scale")]
-    [TestCase(16, "Mythic", "projectile_skin_bolt_phoenix")]
-    [TestCase(19, "Mythic", "projectile_skin_bolt_phoenix")]
-    [TestCase(20, "Ancestral", "projectile_skin_bolt_divine")]
-    public void BaseBoltEvolutionUsesCentralLevelTable(
+    [TestCase(1, "Common", "arrow_common")]
+    [TestCase(3, "Common", "arrow_common")]
+    [TestCase(4, "Rare", "arrow_rare")]
+    [TestCase(7, "Rare", "arrow_rare")]
+    [TestCase(8, "Epic", "arrow_epic")]
+    [TestCase(11, "Epic", "arrow_epic")]
+    [TestCase(12, "Legendary", "arrow_legendary")]
+    [TestCase(15, "Legendary", "arrow_legendary")]
+    [TestCase(16, "Mythic", "arrow_mythic")]
+    [TestCase(19, "Mythic", "arrow_mythic")]
+    [TestCase(20, "Ancestral", "arrow_ancestral")]
+    public void BaseArrowEvolutionUsesCentralLevelTable(
         int level, string rarity, string visualId)
     {
-        object tier = Call("BoltEvolutionSystem", "GetTier", level);
+        object tier = Call("ArrowEvolutionSystem", "GetTier", level);
         Assert.AreEqual(rarity, Get(tier, "rarity").ToString());
-        Assert.AreEqual(visualId, Get(tier, "visualBoltId"));
+        Assert.AreEqual(visualId, Get(tier, "visualArrowId"));
     }
 
     [Test]
@@ -98,18 +98,18 @@ public sealed class EquipmentUpgradeAndStatisticsTests
         object save = New("SaveData");
         IList upgrades = (IList)Get(save, "equipmentUpgrades");
         object oldEntry = New("EquipmentUpgradeEntry");
-        Set(oldEntry, "objectId", "projectile_skin_bolt_base");
+        Set(oldEntry, "objectId", "arrow_common");
         Set(oldEntry, "upgradeLevel", 10);
         upgrades.Add(oldEntry);
         Call("EquipmentUpgradeSystem", "Sanitize", save);
         Assert.AreEqual(10, Call(
             "EquipmentUpgradeSystem", "GetLevel", save,
-            "projectile_skin_bolt_base"));
+            "arrow_common"));
         Set(oldEntry, "upgradeLevel", 99);
         Call("EquipmentUpgradeSystem", "Sanitize", save);
         Assert.AreEqual(20, Call(
             "EquipmentUpgradeSystem", "GetLevel", save,
-            "projectile_skin_bolt_base"));
+            "arrow_common"));
     }
 
     [Test]
@@ -118,18 +118,18 @@ public sealed class EquipmentUpgradeAndStatisticsTests
         object save = JsonUtility.FromJson("{}", Require("SaveData"));
         Assert.AreEqual(1, Call(
             "EquipmentUpgradeSystem", "GetLevel", save,
-            "weapon_skin_crossbow_base"));
+            "bow_common"));
     }
 
     [Test]
-    public void LegacyBoltProgressIsMergedExactlyOnce()
+    public void CanonicalArrowProgressRemainsIndependent()
     {
         object save = New("SaveData");
         IList fragments = (IList)Get(save, "equipmentFragments");
         foreach (object[] value in new[] {
-            new object[]{"projectile_skin_bolt_base", 3},
-            new object[]{"projectile_skin_bolt_hunting", 4},
-            new object[]{"projectile_skin_bolt_divine", 5}})
+            new object[]{"arrow_common", 3},
+            new object[]{"arrow_rare", 4},
+            new object[]{"arrow_ancestral", 5}})
         {
             object entry = New("EquipmentFragmentEntry");
             Set(entry, "equipmentId", value[0]);
@@ -138,8 +138,8 @@ public sealed class EquipmentUpgradeAndStatisticsTests
         }
         IList upgrades = (IList)Get(save, "equipmentUpgrades");
         foreach (object[] value in new[] {
-            new object[]{"projectile_skin_bolt_base", 3},
-            new object[]{"projectile_skin_bolt_royal", 11}})
+            new object[]{"arrow_common", 3},
+            new object[]{"arrow_epic", 11}})
         {
             object entry = New("EquipmentUpgradeEntry");
             Set(entry, "objectId", value[0]);
@@ -147,14 +147,16 @@ public sealed class EquipmentUpgradeAndStatisticsTests
             upgrades.Add(entry);
         }
 
-        Call("BoltEvolutionSystem", "MigrateLegacyProgression", save);
-        Assert.AreEqual(12, Call("EquipmentFragmentInventory", "GetFragments",
-            save, "projectile_skin_bolt_base"));
+        Assert.AreEqual(3, Call("EquipmentFragmentInventory", "GetFragments",
+            save, "arrow_common"));
+        Assert.AreEqual(4, Call("EquipmentFragmentInventory", "GetFragments",
+            save, "arrow_rare"));
+        Assert.AreEqual(5, Call("EquipmentFragmentInventory", "GetFragments",
+            save, "arrow_ancestral"));
         Assert.AreEqual(3, Call("EquipmentUpgradeSystem", "GetLevel",
-            save, "projectile_skin_bolt_base"));
-        Call("BoltEvolutionSystem", "MigrateLegacyProgression", save);
-        Assert.AreEqual(12, Call("EquipmentFragmentInventory", "GetFragments",
-            save, "projectile_skin_bolt_base"));
+            save, "arrow_common"));
+        Assert.AreEqual(11, Call("EquipmentUpgradeSystem", "GetLevel",
+            save, "arrow_epic"));
     }
 
     [Test]

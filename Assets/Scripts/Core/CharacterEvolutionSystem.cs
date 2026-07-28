@@ -37,7 +37,7 @@ public static class CharacterEvolutionSystem
     /// <summary>
     /// Indique si le personnage possède encore plusieurs apparences visuelles.
     /// Rowan n'évolue plus visuellement : sa progression cosmétique repose sur
-    /// les arbalètes, les carreaux et leurs effets.
+    /// les arcs, les flèches et leurs effets.
     /// </summary>
     public static bool HasVisualEvolution(int characterId)
     {
@@ -93,7 +93,7 @@ public static class CharacterEvolutionSystem
     ///
     /// Nommage attendu pour les futurs visuels :
     /// Trois poses logiques sont utilisées :
-    /// 0 = statique, 1 = tir/arbalète armée, 2 = relâché/recul.
+    /// 0 = statique, 1 = tir/arc armée, 2 = relâché/recul.
     ///
     /// Compatibilité avec les sprites actuels à cinq images :
     /// pose 0 -> ancienne image 0

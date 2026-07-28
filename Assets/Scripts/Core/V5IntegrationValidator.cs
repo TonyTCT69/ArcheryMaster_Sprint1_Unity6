@@ -117,14 +117,14 @@ public sealed class V5IntegrationValidator : MonoBehaviour
         if ((save.unlockedBowsMask & 1) == 0)
         {
             warnings.Add(
-                "L'arbalète de base n'est pas marquée comme débloquée."
+                "L'arc de base n'est pas marquée comme débloquée."
             );
         }
 
         if ((save.unlockedArrowsMask & 1) == 0)
         {
             warnings.Add(
-                "Le carreau de base n'est pas marqué comme débloqué."
+                "Le flèche de base n'est pas marqué comme débloqué."
             );
         }
 

@@ -385,19 +385,19 @@ public static class CosmeticRewardSystem
         {
             new[]
             {
-                "ARBALÈTE DU CHASSEUR",
-                "ARBALÈTE ROYALE",
-                "ARBALÈTE DU PHÉNIX",
-                "ARBALÈTE DU DRAGON"
+                "ARC DU CHASSEUR",
+                "ARC ROYALE",
+                "ARC DU PHÉNIX",
+                "ARC DU DRAGON"
             },
             new[]
             {
-                "CARREAU DE BASE",
-                "CARREAU DU PHÉNIX",
-                "CARREAU ROYAL",
-                "CARREAU DE CHASSE",
-                "CARREAU ÉCAILLE DE DRAGON",
-                "CARREAU DIVIN"
+                "FLÈCHE DE BASE",
+                "FLÈCHE DU PHÉNIX",
+                "FLÈCHE ROYAL",
+                "FLÈCHE DE CHASSE",
+                "FLÈCHE ÉCAILLE DE DRAGON",
+                "FLÈCHE DIVIN"
             },
             new[]
             {

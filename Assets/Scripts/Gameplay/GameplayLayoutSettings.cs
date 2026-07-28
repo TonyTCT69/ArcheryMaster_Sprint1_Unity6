@@ -11,7 +11,7 @@ public sealed class GameplayLayoutSettings
         public float idleWeaponRotation;
         public Vector2 aimingWeaponOffset;
         public float aimingWeaponRotation;
-        public Vector2 loadedBoltOffset;
+        public Vector2 loadedArrowOffset;
         public Vector2 muzzleOffset;
         public Vector2 aimBodyOffset;
         public float aimBodyRotation;
@@ -28,11 +28,11 @@ public sealed class GameplayLayoutSettings
         public float reloadDuration;
         public float returnToIdleDuration;
         public int weaponSortingOrder;
-        public int boltSortingOrder;
+        public int arrowSortingOrder;
     }
 
     public const float RequiredCharacterScaleMultiplier = 1.5f;
-    public const float RequiredCrossbowScaleMultiplier = 1.3f;
+    public const float RequiredBowScaleMultiplier = 1.3f;
     public const float CharacterVisualReduction = 0.8f;
     public const float CentimeterInWorldUnits = 0.01f;
 
@@ -101,9 +101,9 @@ public sealed class GameplayLayoutSettings
         idleWeaponRotation = -8.5f,
         aimingWeaponOffset = new Vector2(0.015f, -0.085f),
         aimingWeaponRotation = -7.5f,
-        // The bolt centre lies on Evora's rail. All bolt sprites point along
+        // The arrow centre lies on Evora's rail. All arrow sprites point along
         // local +X; the spawn offset reaches the centre of their visible tip.
-        loadedBoltOffset = new Vector2(0.0245f, 0.0509f),
+        loadedArrowOffset = new Vector2(0.0245f, 0.0509f),
         muzzleOffset = new Vector2(0.6755f, -0.0059f),
         aimBodyOffset = new Vector2(0.025f, -0.01f),
         aimBodyRotation = -0.8f,
@@ -120,7 +120,7 @@ public sealed class GameplayLayoutSettings
         reloadDuration = 0.38f,
         returnToIdleDuration = 0.18f,
         weaponSortingOrder = 9,
-        boltSortingOrder = 10
+        arrowSortingOrder = 10
     };
 
     [SerializeField]
@@ -130,7 +130,7 @@ public sealed class GameplayLayoutSettings
         idleWeaponRotation = 0f,
         aimingWeaponOffset = new Vector2(0.018f, 0.012f),
         aimingWeaponRotation = -1.5f,
-        loadedBoltOffset = new Vector2(0f, 0.0615f),
+        loadedArrowOffset = new Vector2(0f, 0.0615f),
         muzzleOffset = new Vector2(0.62f, 0f),
         aimBodyOffset = Vector2.zero,
         aimBodyRotation = 0f,
@@ -147,7 +147,7 @@ public sealed class GameplayLayoutSettings
         reloadDuration = 0.14f,
         returnToIdleDuration = 0.14f,
         weaponSortingOrder = 8,
-        boltSortingOrder = 9
+        arrowSortingOrder = 9
     };
 
     public float ShooterScaleMultiplier => shooterScaleMultiplier;
@@ -211,9 +211,9 @@ public sealed class GameplayLayoutSettings
         return characterId == 1 ? evoraWeaponVisual : null;
     }
 
-    public Vector3 GetCrossbowScale(Vector3 referenceScale)
+    public Vector3 GetBowScale(Vector3 referenceScale)
     {
-        return referenceScale * RequiredCrossbowScaleMultiplier;
+        return referenceScale * RequiredBowScaleMultiplier;
     }
 
     public static float ScaleFromFixedBaseline(

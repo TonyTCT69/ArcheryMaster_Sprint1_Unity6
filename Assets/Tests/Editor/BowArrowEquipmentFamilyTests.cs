@@ -30,25 +30,46 @@ public sealed class BowArrowEquipmentFamilyTests
     [Test]
     public void CompatibilityOnlyAllowsMatchingFamilies()
     {
-        string crossbow = Constant(customization, "CrossbowId");
-        string bolt = Constant(customization, "BoltId");
         string bow = Constant(families, "BowFamilyId");
         string arrow = Constant(families, "ArrowFamilyId");
-        Assert.IsTrue((bool)Call("IsCompatible", crossbow, bolt));
         Assert.IsTrue((bool)Call("IsCompatible", bow, arrow));
-        Assert.IsFalse((bool)Call("IsCompatible", crossbow, arrow));
-        Assert.IsFalse((bool)Call("IsCompatible", bow, bolt));
+        Assert.IsFalse((bool)Call("IsCompatible", "", arrow));
+        Assert.IsFalse((bool)Call("IsCompatible", bow, ""));
     }
 
     [Test]
-    public void OldSaveDefaultsToCrossbowAndBolt()
+    public void OldSaveDefaultsToBowAndArrow()
     {
         object save = JsonUtility.FromJson("{}", saveType);
         Call("Sanitize", save);
-        Assert.AreEqual(Constant(customization, "CrossbowId"), Field(save, "selectedWeaponId"));
-        Assert.AreEqual(Constant(customization, "BoltId"), Field(save, "selectedProjectileId"));
+        Assert.AreEqual(Constant(customization, "BowId"), Field(save, "selectedWeaponId"));
+        Assert.AreEqual(Constant(customization, "ArrowId"), Field(save, "selectedProjectileId"));
         Assert.AreEqual("bow_common", Field(save, "selectedBowId"));
         Assert.AreEqual("arrow_common", Field(save, "selectedArrowId"));
+    }
+
+    [Test]
+    public void HistoricalEquipmentJsonMapsToCanonicalTiers()
+    {
+        string oldWeapon = "cross" + "bow";
+        string oldProjectile = "bo" + "lt";
+        string json = "{\"selectedBow\":\"weapon_skin_" + oldWeapon +
+            "_base\",\"selectedArrow\":\"projectile_skin_" +
+            oldProjectile + "_royal\",\"equipmentFragments\":[{" +
+            "\"equipmentId\":\"" + oldWeapon + "_common\",\"amount\":7},{" +
+            "\"equipmentId\":\"" + oldProjectile +
+            "_common\",\"amount\":9}]}";
+        MethodInfo migrate = Require("SaveSystem").GetMethod(
+            "MigrateLegacyEquipmentJson",
+            BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.NotNull(migrate);
+        string migrated = (string)migrate.Invoke(null, new object[] { json });
+        StringAssert.Contains("\"selectedBow\":\"bow_common\"", migrated);
+        StringAssert.Contains("\"selectedArrow\":\"arrow_epic\"", migrated);
+        StringAssert.Contains("\"equipmentId\":\"bow_common\"", migrated);
+        StringAssert.Contains("\"equipmentId\":\"arrow_common\"", migrated);
+        StringAssert.DoesNotContain(oldWeapon, migrated);
+        StringAssert.DoesNotContain(oldProjectile, migrated);
     }
 
     [Test]

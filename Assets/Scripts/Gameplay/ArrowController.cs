@@ -67,7 +67,7 @@ public sealed class ArrowController : MonoBehaviour
         UpdateFlightPolish(velocity);
 
         // Détection de secours continue : les callbacks Trigger peuvent être
-        // sautés lorsqu'un carreau rapide traverse un petit collider entre
+        // sautés lorsqu'un flèche rapide traverse un petit collider entre
         // deux étapes de physique. On balaie donc réellement la pointe depuis
         // sa position précédente jusqu'à sa position actuelle.
         if (TryResolveSweptTarget())
@@ -230,12 +230,12 @@ public sealed class ArrowController : MonoBehaviour
         if (trail != null)
         {
             // La traînée gagne légèrement en présence avec la vitesse, sans
-            // modifier la trajectoire ni la puissance réelle du carreau.
+            // modifier la trajectoire ni la puissance réelle du flèche.
             trail.widthMultiplier = Mathf.Lerp(0.72f, 1.12f, speed01);
         }
 
         // Correctif 14 : aucune variation de taille pendant le vol.
-        // Le carreau conserve la même taille avant le tir, en vol, dans le
+        // Le flèche conserve la même taille avant le tir, en vol, dans le
         // fruit, sur la victime et lorsqu'il sort du cadre.
         transform.localScale = originalScale;
     }
@@ -551,8 +551,8 @@ public sealed class ArrowController : MonoBehaviour
 
         // Après SetParent(..., true), la localScale dépend de l'échelle du
         // fruit ou du personnage. Il faut mémoriser cette valeur locale réelle
-        // pour préserver la taille mondiale du carreau. Utiliser originalScale
-        // rendait le carreau plus petit dans le fruit et plus grand sur la cible.
+        // pour préserver la taille mondiale du flèche. Utiliser originalScale
+        // rendait le flèche plus petit dans le fruit et plus grand sur la cible.
         impactBaseScale = transform.localScale;
         impactBaseRotation = transform.rotation;
 

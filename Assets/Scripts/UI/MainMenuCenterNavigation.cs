@@ -46,7 +46,7 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
 
     private void CreateShopButton(UnityAction action)
     {
-        GameObject go = new GameObject("ShopCrossbowIconButton");
+        GameObject go = new GameObject("ShopBowIconButton");
         go.transform.SetParent(view.SafeAreaRect, false);
 
         Image background = go.AddComponent<Image>();
@@ -79,11 +79,11 @@ public sealed class MainMenuCenterNavigation : MonoBehaviour
         MainMenuPressFeedback feedback = go.AddComponent<MainMenuPressFeedback>();
         feedback.Target = shopButtonRect;
 
-        GameObject iconObject = new GameObject("CrossbowIcon");
+        GameObject iconObject = new GameObject("BowIcon");
         iconObject.transform.SetParent(go.transform, false);
         RawImage icon = iconObject.AddComponent<RawImage>();
         icon.texture = Resources.Load<Texture2D>(
-            "Textures/UI/Icons/icon_shop_crossbow"
+            "Textures/Equipment/Icons/icon_bow_common"
         );
         icon.raycastTarget = false;
 

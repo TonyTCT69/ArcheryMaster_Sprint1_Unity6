@@ -7,19 +7,17 @@ public sealed class SaveData
     public System.Collections.Generic.List<string> unlockedProfileTitleIds = new System.Collections.Generic.List<string>();
     public string selectedProfileTitleId = "";
     public System.Collections.Generic.List<string> unlockedAchievementAvatarIds = new System.Collections.Generic.List<string>();
-    public System.Collections.Generic.List<string> unlockedCrossbowSkinIds = new System.Collections.Generic.List<string>();
-    public string selectedCrossbowSkinId = "";
-    public System.Collections.Generic.List<string> unlockedBoltSkinIds = new System.Collections.Generic.List<string>();
-    public string selectedBoltSkinId = "";
+    public System.Collections.Generic.List<string> unlockedBowSkinIds = new System.Collections.Generic.List<string>();
+    public string selectedBowSkinId = "";
+    public System.Collections.Generic.List<string> unlockedArrowSkinIds = new System.Collections.Generic.List<string>();
+    public string selectedArrowSkinId = "";
     public string selectedWeaponId = "";
     public string selectedWeaponSkinId = "";
     public string selectedProjectileId = "";
     public string selectedProjectileSkinId = "";
     public string selectedBowId = "bow_common";
     public string selectedArrowId = "arrow_common";
-    public string lastSelectedCrossbowId = "weapon_skin_crossbow_base";
     public string lastSelectedBowId = "bow_common";
-    public string lastSelectedBoltId = "projectile_skin_bolt_base";
     public string lastSelectedArrowId = "arrow_common";
     public System.Collections.Generic.List<string> unlockedBowIds = new System.Collections.Generic.List<string>();
     public System.Collections.Generic.List<string> unlockedArrowIds = new System.Collections.Generic.List<string>();
@@ -42,7 +40,8 @@ public sealed class SaveData
     public long totalVictimHits = 0L;
     public int statisticsMigrationVersion = 0;
     public int equipmentCustomizationVersion = 0;
-    public int singleBoltMigrationVersion = 0;
+    public int equipmentFamilyMigrationVersion = 0;
+    public int singleArrowMigrationVersion = 0;
     public int evolvingFamiliesMigrationVersion = 0;
     public bool goldTargetFeatureUnlocked = false;
     public bool goldHealingVialFeatureUnlocked = false;
@@ -130,7 +129,7 @@ public sealed class SaveData
     public int selectedArrow = 0;
     public int unlockedArrowsMask = 1;
 
-    // Effets de carreau — données dédiées.
+    // Effets de flèche — données dédiées.
     public int selectedEffect = 0;
     public int unlockedEffectsMask = 1;
     public int effectDataMigrationVersion = 0;
@@ -217,9 +216,9 @@ public sealed class SaveData
         if (achievementProgress == null) achievementProgress = new System.Collections.Generic.List<AchievementProgressData>();
         if (unlockedProfileTitleIds == null) unlockedProfileTitleIds = new System.Collections.Generic.List<string>();
         if (unlockedAchievementAvatarIds == null) unlockedAchievementAvatarIds = new System.Collections.Generic.List<string>();
-        if (unlockedCrossbowSkinIds == null) unlockedCrossbowSkinIds = new System.Collections.Generic.List<string>();
-        if (unlockedBoltSkinIds == null) unlockedBoltSkinIds = new System.Collections.Generic.List<string>();
-        BoltEvolutionSystem.MigrateLegacyProgression(this);
+        if (unlockedBowSkinIds == null) unlockedBowSkinIds = new System.Collections.Generic.List<string>();
+        if (unlockedArrowSkinIds == null) unlockedArrowSkinIds = new System.Collections.Generic.List<string>();
+        ArrowEvolutionSystem.MigrateLegacyProgression(this);
         EvolvingEquipmentFamilies.Sanitize(this);
         EquipmentFragmentInventory.Sanitize(this);
         if (lastFragmentRewards == null)
@@ -228,9 +227,11 @@ public sealed class SaveData
         if (unlockedSpecialGoldTargetIds == null) unlockedSpecialGoldTargetIds = new System.Collections.Generic.List<string>();
         if (goldFruitHitCountsById == null) goldFruitHitCountsById = new System.Collections.Generic.List<TargetHitCountData>();
         if (selectedProfileTitleId == null) selectedProfileTitleId = "";
-        if (selectedCrossbowSkinId == null) selectedCrossbowSkinId = "";
-        if (selectedBoltSkinId == null) selectedBoltSkinId = "";
+        if (selectedBowSkinId == null) selectedBowSkinId = "";
+        if (selectedArrowSkinId == null) selectedArrowSkinId = "";
         EquipmentCustomization.Migrate(this);
+        equipmentFamilyMigrationVersion = System.Math.Max(
+            1, equipmentFamilyMigrationVersion);
         if (statisticsMigrationVersion < 1)
         {
             // Les anciens totalHits restent la source historique du total.

@@ -3,7 +3,7 @@ using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 
-public sealed class PhoenixCrossbowTests
+public sealed class PhoenixBowTests
 {
     private GameObject gameManagerObject;
     private GameObject collectionManagerObject;
@@ -38,12 +38,12 @@ public sealed class PhoenixCrossbowTests
     }
 
     [Test]
-    public void ExistingCrossbowId_HasPhoenixMythicDataAndSeventyPixelOffset()
+    public void ExistingBowId_HasPhoenixMythicDataAndSeventyPixelOffset()
     {
         object item = GetItem(2);
 
         Assert.AreEqual(2, Field(item, "Id"));
-        Assert.AreEqual("ARBALÈTE DU PHÉNIX", Field(item, "Name"));
+        Assert.AreEqual("ARC DU PHÉNIX", Field(item, "Name"));
         Assert.AreEqual("Mythic", Field(item, "Rarity").ToString());
         Assert.AreEqual(80, Property(item, "RequiredRank"));
         Assert.AreEqual(70f, Field(item, "GameplayHorizontalOffsetPixels"));

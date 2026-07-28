@@ -3,7 +3,7 @@ using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 
-public sealed class LockedCrossbowAimTests
+public sealed class LockedBowAimTests
 {
     [TestCase(-35f)]
     [TestCase(-20f)]

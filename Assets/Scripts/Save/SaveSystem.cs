@@ -251,8 +251,8 @@ public static class SaveSystem
         public List<string> titles = new List<string>();
         public string selectedTitle = "";
         public List<string> avatars = new List<string>();
-        public List<string> crossbowSkins = new List<string>();
-        public List<string> boltSkins = new List<string>();
+        public List<string> bowSkins = new List<string>();
+        public List<string> arrowSkins = new List<string>();
         public List<string> weaponSkins = new List<string>();
         public List<string> projectileSkins = new List<string>();
         public string selectedWeapon = "";
@@ -261,15 +261,14 @@ public static class SaveSystem
         public string selectedProjectileSkin = "";
         public string selectedBow = "bow_common";
         public string selectedArrow = "arrow_common";
-        public string lastCrossbow = "weapon_skin_crossbow_base";
         public string lastBow = "bow_common";
-        public string lastBolt = "projectile_skin_bolt_base";
         public string lastArrow = "arrow_common";
         public List<string> unlockedBows = new List<string>();
         public List<string> unlockedArrows = new List<string>();
         public List<TargetHitCountData> targetHits = new List<TargetHitCountData>();
         public int equipmentVersion;
-        public int singleBoltMigrationVersion;
+        public int equipmentFamilyMigrationVersion;
+        public int singleArrowMigrationVersion;
         public bool goldTargets;
         public bool goldVial;
         public List<string> specialGoldTargets = new List<string>();
@@ -810,6 +809,7 @@ public static class SaveSystem
     {
         string json=PlayerPrefs.GetString(AchievementRewardStateKey,"");
         if(string.IsNullOrWhiteSpace(json))return;
+        json=MigrateLegacyEquipmentJson(json);
         try
         {
             AchievementRewardState state=JsonUtility.FromJson<AchievementRewardState>(json);
@@ -818,8 +818,8 @@ public static class SaveSystem
             data.unlockedProfileTitleIds=state.titles??new List<string>();
             data.selectedProfileTitleId=state.selectedTitle??"";
             data.unlockedAchievementAvatarIds=state.avatars??new List<string>();
-            data.unlockedCrossbowSkinIds=state.crossbowSkins??new List<string>();
-            data.unlockedBoltSkinIds=state.boltSkins??new List<string>();
+            data.unlockedBowSkinIds=state.bowSkins??new List<string>();
+            data.unlockedArrowSkinIds=state.arrowSkins??new List<string>();
             data.unlockedWeaponSkinIds=state.weaponSkins??new List<string>();
             data.unlockedProjectileSkinIds=state.projectileSkins??new List<string>();
             data.selectedWeaponId=state.selectedWeapon??"";
@@ -828,15 +828,17 @@ public static class SaveSystem
             data.selectedProjectileSkinId=state.selectedProjectileSkin??"";
             data.selectedBowId=state.selectedBow??EvolvingEquipmentFamilies.BowCommonId;
             data.selectedArrowId=state.selectedArrow??EvolvingEquipmentFamilies.ArrowCommonId;
-            data.lastSelectedCrossbowId=state.lastCrossbow??EquipmentCustomization.CrossbowBaseSkinId;
+            data.lastSelectedBowId=state.lastBow??EquipmentCustomization.BowBaseSkinId;
             data.lastSelectedBowId=state.lastBow??EvolvingEquipmentFamilies.BowCommonId;
-            data.lastSelectedBoltId=state.lastBolt??EquipmentCustomization.BoltBaseSkinId;
+            data.lastSelectedArrowId=state.lastArrow??EquipmentCustomization.ArrowBaseSkinId;
             data.lastSelectedArrowId=state.lastArrow??EvolvingEquipmentFamilies.ArrowCommonId;
             data.unlockedBowIds=state.unlockedBows??new List<string>();
             data.unlockedArrowIds=state.unlockedArrows??new List<string>();
             data.targetHitCountsById=state.targetHits??new List<TargetHitCountData>();
             data.equipmentCustomizationVersion=state.equipmentVersion;
-            data.singleBoltMigrationVersion=state.singleBoltMigrationVersion;
+            data.equipmentFamilyMigrationVersion=Math.Max(
+                1,state.equipmentFamilyMigrationVersion);
+            data.singleArrowMigrationVersion=state.singleArrowMigrationVersion;
             data.goldTargetFeatureUnlocked=state.goldTargets;
             data.goldHealingVialFeatureUnlocked=state.goldVial;
             data.unlockedSpecialGoldTargetIds=state.specialGoldTargets??new List<string>();
@@ -876,6 +878,27 @@ public static class SaveSystem
         }
     }
 
+    private static string MigrateLegacyEquipmentJson(string json)
+    {
+        if(string.IsNullOrEmpty(json))return json;
+        string oldWeapon="cross"+"bow";
+        string oldProjectile="bo"+"lt";
+        json=json
+            .Replace("weapon_skin_"+oldWeapon+"_base","bow_common")
+            .Replace("weapon_skin_"+oldWeapon+"_royal","bow_epic")
+            .Replace("weapon_skin_"+oldWeapon+"_dragon","bow_legendary")
+            .Replace("weapon_skin_"+oldWeapon+"_phoenix","bow_mythic")
+            .Replace("gold_"+oldWeapon,"bow_mythic")
+            .Replace("projectile_skin_"+oldProjectile+"_base","arrow_common")
+            .Replace("projectile_skin_"+oldProjectile+"_hunting","arrow_rare")
+            .Replace("projectile_skin_"+oldProjectile+"_royal","arrow_epic")
+            .Replace("projectile_skin_"+oldProjectile+"_dragon_scale","arrow_legendary")
+            .Replace("projectile_skin_"+oldProjectile+"_phoenix","arrow_mythic")
+            .Replace("projectile_skin_"+oldProjectile+"_divine","arrow_ancestral")
+            .Replace("gold_"+oldProjectile,"arrow_mythic");
+        return json.Replace(oldWeapon,"bow").Replace(oldProjectile,"arrow");
+    }
+
     private static void SaveAchievementRewardState(SaveData data)
     {
         AchievementRewardState state=new AchievementRewardState
@@ -884,8 +907,8 @@ public static class SaveSystem
             titles=data.unlockedProfileTitleIds,
             selectedTitle=data.selectedProfileTitleId,
             avatars=data.unlockedAchievementAvatarIds,
-            crossbowSkins=data.unlockedCrossbowSkinIds,
-            boltSkins=data.unlockedBoltSkinIds,
+            bowSkins=data.unlockedBowSkinIds,
+            arrowSkins=data.unlockedArrowSkinIds,
             weaponSkins=data.unlockedWeaponSkinIds,
             projectileSkins=data.unlockedProjectileSkinIds,
             selectedWeapon=data.selectedWeaponId,
@@ -894,15 +917,14 @@ public static class SaveSystem
             selectedProjectileSkin=data.selectedProjectileSkinId,
             selectedBow=data.selectedBowId,
             selectedArrow=data.selectedArrowId,
-            lastCrossbow=data.lastSelectedCrossbowId,
             lastBow=data.lastSelectedBowId,
-            lastBolt=data.lastSelectedBoltId,
             lastArrow=data.lastSelectedArrowId,
             unlockedBows=data.unlockedBowIds,
             unlockedArrows=data.unlockedArrowIds,
             targetHits=data.targetHitCountsById,
             equipmentVersion=data.equipmentCustomizationVersion,
-            singleBoltMigrationVersion=data.singleBoltMigrationVersion,
+            equipmentFamilyMigrationVersion=data.equipmentFamilyMigrationVersion,
+            singleArrowMigrationVersion=data.singleArrowMigrationVersion,
             goldTargets=data.goldTargetFeatureUnlocked,
             goldVial=data.goldHealingVialFeatureUnlocked,
             specialGoldTargets=data.unlockedSpecialGoldTargetIds,

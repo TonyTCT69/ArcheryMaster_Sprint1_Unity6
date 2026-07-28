@@ -281,7 +281,7 @@ public sealed class GameController : MonoBehaviour
     private Transform world;
     private Transform bowPivot;
     private Vector3 bowReferenceLocalScale;
-    private Transform boltMount;
+    private Transform arrowMount;
     private Transform arrowSpawn;
     private Transform arrowContainer;
     private Transform targetRoot;
@@ -372,7 +372,7 @@ public sealed class GameController : MonoBehaviour
     private AudioClip coinClip;
 
     private GameObject loadedArrow;
-    private GameObject loadedBoltVisual;
+    private GameObject loadedArrowVisual;
     private Rigidbody2D loadedArrowBody;
     private readonly List<Transform> trajectoryDots = new();
 
@@ -416,16 +416,16 @@ public sealed class GameController : MonoBehaviour
     private float charge01;
 
     // Contrôle tactile mobile :
-    // - la hauteur du doigt oriente l'arbalète ;
+    // - la hauteur du doigt oriente l'arc ;
     // - le glissement vers la gauche augmente la puissance ;
     // - le relâchement déclenche le tir.
     private Vector2 shotDragStart;
     private Vector2 shotPointerPosition;
     private float shotStartAngle;
 
-    // Correctif 19 : le carreau suit le geste de mise en puissance.
-    // Un glissement vers la gauche fait reculer le carreau dans le même sens.
-    private const float LoadedBoltMaxPullback = 0.58f;
+    // Correctif 19 : le flèche suit le geste de mise en puissance.
+    // Un glissement vers la gauche fait reculer le flèche dans le même sens.
+    private const float LoadedArrowMaxPullback = 0.58f;
 
     // La bande située à droite est laissée libre pour le geste système
     // Android (Retour / affichage de la barre de navigation en paysage).
@@ -476,10 +476,10 @@ public sealed class GameController : MonoBehaviour
     private EvoraWeaponAnimationState evoraWeaponAnimationState;
     private float evoraWeaponAnimationStartedAt;
     private bool evoraReleaseEventPending;
-    private Vector3 crossbowReferenceLocalPosition;
-    private Quaternion crossbowReferenceLocalRotation;
-    private Vector3 crossbowReferenceLocalScale;
-    private bool crossbowPositionInitialized;
+    private Vector3 bowPoseReferenceLocalPosition;
+    private Quaternion bowPoseReferenceLocalRotation;
+    private Vector3 bowPoseReferenceLocalScale;
+    private bool bowPoseInitialized;
     private bool runTransformReferencesCaptured;
     private Vector3 worldReferencePosition;
     private Quaternion worldReferenceRotation;
@@ -518,8 +518,8 @@ public sealed class GameController : MonoBehaviour
     private int earnedXpThisRun;
     private float xpFlashUntil;
     private int activeCharacterId;
-    private int activeCrossbowId;
-    private int activeBoltId;
+    private int activeBowId;
+    private int activeArrowId;
     private readonly CompletedLevelExperienceRewardTracker
         completedLevelExperienceRewardTracker =
             new CompletedLevelExperienceRewardTracker();
@@ -558,7 +558,7 @@ public sealed class GameController : MonoBehaviour
 
     private const float ChargeDuration = 1.15f;
 
-    // Correctif 14 : taille visuelle unique du Carreau de Base à toutes les étapes.
+    // Correctif 14 : taille visuelle unique du Flèche de Base à toutes les étapes.
     private const float ArrowVisualScale = 1.35f;
     // The bow family uses 256 px arrows at 100 PPU. Keep one gameplay scale
     // for every tier and for both the loaded and launched instances.
@@ -771,7 +771,7 @@ public sealed class GameController : MonoBehaviour
             false
         );
 
-        ResetLoadedBoltPullback();
+        ResetLoadedArrowPullback();
     }
 
     private bool IsPointerOverGameplayButton()
@@ -1293,9 +1293,9 @@ public sealed class GameController : MonoBehaviour
         activeCharacterId = archerSkin;
         EquipmentCustomization.Migrate(save);
         EvolvingEquipmentFamilies.Sanitize(save);
-        activeCrossbowId = EquipmentCustomization.GetLegacyId(
+        activeBowId = EquipmentCustomization.GetLegacyId(
             EquipmentCustomization.GetFamily(CollectionCategory.Bow), save.selectedWeaponSkinId);
-        activeBoltId = EquipmentCustomization.GetLegacyId(
+        activeArrowId = EquipmentCustomization.GetLegacyId(
             EquipmentCustomization.GetFamily(CollectionCategory.Arrow), save.selectedProjectileSkinId);
 
         currentArcherSkin = archerSkin;
@@ -1307,7 +1307,7 @@ public sealed class GameController : MonoBehaviour
             );
 
         // Les deux archers utilisent exactement trois poses :
-        // 0 = statique, 1 = tir/arbalète armée, 2 = relâché/recul.
+        // 0 = statique, 1 = tir/arc armée, 2 = relâché/recul.
         archerFrames = new Sprite[3];
 
         for (int poseIndex = 0;
@@ -1378,7 +1378,7 @@ public sealed class GameController : MonoBehaviour
             LoadSprite("Gameplay/bow_dragon",328f)
         };
 
-        int bowIndex = Mathf.Clamp(activeCrossbowId,0,bowSprites.Length - 1);
+        int bowIndex = Mathf.Clamp(activeBowId,0,bowSprites.Length - 1);
         bowSprite = bowSprites[bowIndex];
         bool usingBowFamily =
             save.selectedWeaponId == EvolvingEquipmentFamilies.BowFamilyId;
@@ -1391,10 +1391,10 @@ public sealed class GameController : MonoBehaviour
             bowSprite = LoadSprite(
                 equippedBow.GameplayResourcePath.Replace("Textures/", ""), 100f);
         }
-        EquipmentSkinDefinition evolvedBolt =
-            BoltEvolutionSystem.GetVisualSkin(save, save.selectedProjectileSkinId);
-        int arrowIndex = evolvedBolt != null
-            ? evolvedBolt.LegacyId : activeBoltId;
+        EquipmentSkinDefinition evolvedArrow =
+            ArrowEvolutionSystem.GetVisualSkin(save, save.selectedProjectileSkinId);
+        int arrowIndex = evolvedArrow != null
+            ? evolvedArrow.LegacyId : activeArrowId;
 
         int arrowSpriteIndex = arrowIndex >= 4 ? arrowIndex + 1 : arrowIndex;
         arrowSprite = LoadSprite(
@@ -1410,7 +1410,7 @@ public sealed class GameController : MonoBehaviour
             arrowSprite = LoadSprite(
                 equippedArrow.GameplayResourcePath.Replace("Textures/", ""), 100f);
         }
-        // Les sprites 4 et 5 seront fournis par l'utilisateur. Le carreau neutre
+        // Les sprites 4 et 5 seront fournis par l'utilisateur. Le flèche neutre
         // existant évite toute référence manquante jusque-là.
         if (arrowSprite == null)
             arrowSprite = LoadSprite("Gameplay/Arrows/arrow_0",720f);
@@ -1837,8 +1837,8 @@ public sealed class GameController : MonoBehaviour
             gameplayLayout.GetWeaponVisualProfile(activeCharacterId);
         bowReferenceLocalScale = bowPivot.localScale;
         bowPivot.localScale =
-            gameplayLayout.GetCrossbowScale(bowReferenceLocalScale);
-        // Correctif 14 : l'arbalète garde exactement la même taille.
+            gameplayLayout.GetBowScale(bowReferenceLocalScale);
+        // Correctif 14 : l'arc garde exactement la même taille.
         // Position adaptée à la silhouette du personnage actif.
         Vector2 weaponOffset =
             gameplayLayout.GetWeaponOffset(activeCharacterId);
@@ -1848,8 +1848,7 @@ public sealed class GameController : MonoBehaviour
 
         bool usingBowFamily =
             save.selectedWeaponId == EvolvingEquipmentFamilies.BowFamilyId;
-        weaponRig = new GameObject(
-            usingBowFamily ? "BowVisualRoot" : "CrossbowAnchor").transform;
+        weaponRig = new GameObject("BowAnchor").transform;
         weaponRig.SetParent(bowPivot, false);
         if (activeWeaponVisualProfile != null)
         {
@@ -1880,32 +1879,24 @@ public sealed class GameController : MonoBehaviour
         CreateWeaponAttachmentPoint(
             "ShoulderStockPoint", new Vector2(-0.34f, 0.01f));
         CreateWeaponAttachmentPoint(
-            "BoltRailPoint", activeWeaponVisualProfile != null
-                ? activeWeaponVisualProfile.loadedBoltOffset
+            "ArrowRailPoint", activeWeaponVisualProfile != null
+                ? activeWeaponVisualProfile.loadedArrowOffset
                 : Vector2.zero);
-        if (save.selectedWeaponSkinId == "gold_crossbow")
-        {
-            Sprite goldCrossbow = LoadSprite("AchievementRewards/CrossbowSkin_Gold",328f);
-            if (goldCrossbow != null) bowRenderer.sprite = goldCrossbow;
-        }
-
-        boltMount = new GameObject(
-            usingBowFamily ? "ArrowAnchor" : "BoltAnchor").transform;
-        boltMount.SetParent(weaponRig, false);
-        Vector2 boltMountOffset = activeWeaponVisualProfile != null
-            ? activeWeaponVisualProfile.loadedBoltOffset
+        arrowMount = new GameObject("ArrowAnchor").transform;
+        arrowMount.SetParent(weaponRig, false);
+        Vector2 arrowMountOffset = activeWeaponVisualProfile != null
+            ? activeWeaponVisualProfile.loadedArrowOffset
             : Vector2.zero;
-        boltMount.localPosition =
-            new Vector3(boltMountOffset.x, boltMountOffset.y, 0f);
+        arrowMount.localPosition =
+            new Vector3(arrowMountOffset.x, arrowMountOffset.y, 0f);
         if (usingBowFamily)
-            boltMount.localPosition += new Vector3(-0.08f, 0.015f, 0f);
-        boltMount.localRotation = Quaternion.identity;
-        boltMount.localScale = Vector3.one;
+            arrowMount.localPosition += new Vector3(-0.08f, 0.015f, 0f);
+        arrowMount.localRotation = Quaternion.identity;
+        arrowMount.localScale = Vector3.one;
 
-        arrowSpawn = new GameObject(
-            usingBowFamily ? "ArrowSpawnPoint" : "ProjectileSpawnPoint").transform;
-        arrowSpawn.SetParent(boltMount, false);
-        // The spawn is expressed only along BoltMount's rail frame and keeps
+        arrowSpawn = new GameObject("ArrowSpawnPoint").transform;
+        arrowSpawn.SetParent(arrowMount, false);
+        // The spawn is expressed only along ArrowAnchor's rail frame and keeps
         // an identity rotation, so its world +X is the physical shot axis.
         Vector2 firePointOffset = activeWeaponVisualProfile != null
             ? activeWeaponVisualProfile.muzzleOffset
@@ -1992,7 +1983,7 @@ public sealed class GameController : MonoBehaviour
 
         victimHeadCollider.isTrigger = true;
         // Hitbox légèrement plus généreuse que le dessin visible afin
-        // d'éviter qu'un carreau rapide traverse la tête entre deux frames.
+        // d'éviter qu'un flèche rapide traverse la tête entre deux frames.
         victimHeadCollider.radius = VictimHeadHitboxRadius;
 
         victimHeadAnchor =
@@ -2085,7 +2076,7 @@ public sealed class GameController : MonoBehaviour
         ApplyGameplayLayout();
     }
 
-    private void ApplyGameplayLayout(bool initializeCrossbowPosition = false)
+    private void ApplyGameplayLayout(bool initializeBowPosition = false)
     {
         if (cam == null || playerRoot == null || targetRoot == null ||
             archerRenderer == null || victimRenderer == null)
@@ -2138,7 +2129,7 @@ public sealed class GameController : MonoBehaviour
 
         if (bowPivot != null && arrowSpawn != null)
         {
-            if (!crossbowPositionInitialized)
+            if (!bowPoseInitialized)
             {
                 Vector2 baseWeaponOffset =
                     gameplayLayout.GetWeaponOffset(activeCharacterId);
@@ -2160,13 +2151,13 @@ public sealed class GameController : MonoBehaviour
                 bowRestLocalPosition = bowRestLocalPosition +
                     playerRoot.InverseTransformVector(weaponDelta);
 
-                CollectionItemData activeCrossbow =
+                CollectionItemData activeBow =
                     CollectionManager.Instance != null
                         ? CollectionManager.Instance.GetItem(
-                            CollectionCategory.Bow, activeCrossbowId)
+                            CollectionCategory.Bow, activeBowId)
                         : null;
-                float horizontalOffsetPixels = activeCrossbow != null
-                    ? activeCrossbow.GameplayHorizontalOffsetPixels
+                float horizontalOffsetPixels = activeBow != null
+                    ? activeBow.GameplayHorizontalOffsetPixels
                     : 0f;
                 float horizontalWorldOffset =
                     GetHorizontalWorldOffset(cam, horizontalOffsetPixels);
@@ -2179,18 +2170,18 @@ public sealed class GameController : MonoBehaviour
                         0f));
                 bowPivot.localPosition = bowRestLocalPosition;
 
-                if (initializeCrossbowPosition)
+                if (initializeBowPosition)
                 {
-                    crossbowReferenceLocalPosition = bowPivot.localPosition;
-                    crossbowReferenceLocalRotation = bowPivot.localRotation;
-                    crossbowPositionInitialized = true;
+                    bowPoseReferenceLocalPosition = bowPivot.localPosition;
+                    bowPoseReferenceLocalRotation = bowPivot.localRotation;
+                    bowPoseInitialized = true;
                 }
             }
             else
             {
-                bowRestLocalPosition = crossbowReferenceLocalPosition;
-                bowPivot.localPosition = crossbowReferenceLocalPosition;
-                bowPivot.localRotation = crossbowReferenceLocalRotation;
+                bowRestLocalPosition = bowPoseReferenceLocalPosition;
+                bowPivot.localPosition = bowPoseReferenceLocalPosition;
+                bowPivot.localRotation = bowPoseReferenceLocalRotation;
             }
         }
 
@@ -2232,7 +2223,7 @@ public sealed class GameController : MonoBehaviour
                 // Le zoom reste définitivement désactivé par le Correctif 23.
                 poseIndex = 1;
                 bowPivot.localScale =
-                    gameplayLayout.GetCrossbowScale(bowReferenceLocalScale);
+                    gameplayLayout.GetBowScale(bowReferenceLocalScale);
             }
             else
             {
@@ -2250,7 +2241,7 @@ public sealed class GameController : MonoBehaviour
                     : 0;
 
                 bowPivot.localScale =
-                    gameplayLayout.GetCrossbowScale(bowReferenceLocalScale);
+                    gameplayLayout.GetBowScale(bowReferenceLocalScale);
             }
 
             ApplyBowReleaseFeel();
@@ -2725,7 +2716,7 @@ public sealed class GameController : MonoBehaviour
 
                 // Collision à 100 % de la silhouette physique du sprite.
                 // Aucun rétrécissement : toute la forme visible du fruit
-                // peut maintenant être touchée par le carreau.
+                // peut maintenant être touchée par le flèche.
                 Vector2 center = Vector2.zero;
 
                 for (int pointIndex = 0;
@@ -2866,40 +2857,34 @@ public sealed class GameController : MonoBehaviour
     {
         if (loadedArrow != null)
             Destroy(loadedArrow);
-        if (loadedBoltVisual != null)
-            Destroy(loadedBoltVisual);
+        if (loadedArrowVisual != null)
+            Destroy(loadedArrowVisual);
 
         bool usingBowFamily =
             save.selectedWeaponId == EvolvingEquipmentFamilies.BowFamilyId;
         float projectileVisualScale =
             usingBowFamily ? BowArrowVisualScale : ArrowVisualScale;
         loadedArrow = CreateSprite(
-            "LoadedBolt",
+            "LoadedArrow",
             arrowSprite,
-            boltMount,
+            arrowMount,
             Vector3.zero,
             Vector3.one * projectileVisualScale,
             activeWeaponVisualProfile != null
-                ? activeWeaponVisualProfile.boltSortingOrder
+                ? activeWeaponVisualProfile.arrowSortingOrder
                 : 10
         );
         loadedArrow.transform.localRotation = Quaternion.identity;
-        if (save.selectedProjectileSkinId == "gold_bolt")
-        {
-            Sprite goldBolt = LoadSprite("AchievementRewards/BoltSkin_Gold",720f);
-            if (goldBolt != null) loadedArrow.GetComponent<SpriteRenderer>().sprite = goldBolt;
-        }
-
-        loadedBoltVisual = CreateSprite(
-            "LoadedBoltVisual",
+        loadedArrowVisual = CreateSprite(
+            "LoadedArrowVisual",
             loadedArrow.GetComponent<SpriteRenderer>().sprite,
-            boltMount,
+            arrowMount,
             loadedArrow.transform.localPosition,
             loadedArrow.transform.localScale,
             activeWeaponVisualProfile != null
-                ? activeWeaponVisualProfile.boltSortingOrder
+                ? activeWeaponVisualProfile.arrowSortingOrder
                 : 10);
-        loadedBoltVisual.transform.localRotation =
+        loadedArrowVisual.transform.localRotation =
             loadedArrow.transform.localRotation;
         loadedArrow.GetComponent<SpriteRenderer>().enabled = false;
 
@@ -2936,7 +2921,7 @@ public sealed class GameController : MonoBehaviour
         trail.alignment = LineAlignment.View;
         trail.textureMode = LineTextureMode.Stretch;
         trail.material = new Material(Shader.Find("Sprites/Default"));
-        // Effet de carreau équipé.
+        // Effet de flèche équipé.
         Color trailColor = ArrowEffectSelection.GetColor();
         trailColor.a = save.selectedEffect == 0 ? 0.38f :
             save.selectedEffect == 3 ? 0.62f : 0.88f;
@@ -3001,7 +2986,7 @@ public sealed class GameController : MonoBehaviour
         // Aucun changement de cadrage pendant la charge.
         targetCameraSize = normalCameraSize;
 
-        ResetLoadedBoltPullback();
+        ResetLoadedArrowPullback();
         SetTrajectoryVisible(false);
 
         AudioManager.Instance.PlayBowDraw();
@@ -3025,30 +3010,30 @@ public sealed class GameController : MonoBehaviour
             SetEvoraWeaponAnimationState(EvoraWeaponAnimationState.AimLoop);
     }
 
-    private void UpdateLoadedBoltPullback()
+    private void UpdateLoadedArrowPullback()
     {
         if (loadedArrow == null)
             return;
 
         loadedArrow.transform.localPosition =
             new Vector3(
-                -LoadedBoltMaxPullback * charge01,
+                -LoadedArrowMaxPullback * charge01,
                 0f,
                 0f
             );
-        if (loadedBoltVisual != null)
-            loadedBoltVisual.transform.localPosition =
+        if (loadedArrowVisual != null)
+            loadedArrowVisual.transform.localPosition =
                 loadedArrow.transform.localPosition;
     }
 
-    private void ResetLoadedBoltPullback()
+    private void ResetLoadedArrowPullback()
     {
         if (loadedArrow == null)
             return;
 
         loadedArrow.transform.localPosition = Vector3.zero;
-        if (loadedBoltVisual != null)
-            loadedBoltVisual.transform.localPosition =
+        if (loadedArrowVisual != null)
+            loadedArrowVisual.transform.localPosition =
                 loadedArrow.transform.localPosition;
     }
 
@@ -3183,7 +3168,7 @@ public sealed class GameController : MonoBehaviour
         canShoot = false;
         SetTrajectoryVisible(false);
 
-        // V3 : arbalètes et carreaux sont uniquement cosmétiques.
+        // V3 : arcs et flèches sont uniquement cosmétiques.
         float power = GetFinalShotPower();
         LockShotAimSnapshot();
 
@@ -3191,7 +3176,7 @@ public sealed class GameController : MonoBehaviour
         if (activeWeaponVisualProfile != null)
         {
             evoraReleaseEventPending = true;
-            StartCoroutine(ReleaseLoadedBoltAtAnimationEvent(
+            StartCoroutine(ReleaseLoadedArrowAtAnimationEvent(
                 loadedArrow,
                 loadedArrowBody,
                 arrowController,
@@ -3202,7 +3187,7 @@ public sealed class GameController : MonoBehaviour
             return;
         }
 
-        AnimationEvent_ReleaseLoadedBolt(
+        AnimationEvent_ReleaseLoadedArrow(
             loadedArrow,
             loadedArrowBody,
             arrowController,
@@ -3212,9 +3197,9 @@ public sealed class GameController : MonoBehaviour
             lockedShotDirection);
     }
 
-    private IEnumerator ReleaseLoadedBoltAtAnimationEvent(
-        GameObject bolt,
-        Rigidbody2D boltBody,
+    private IEnumerator ReleaseLoadedArrowAtAnimationEvent(
+        GameObject arrow,
+        Rigidbody2D arrowBody,
         ArrowController arrowController,
         float power,
         Vector3 spawnPosition,
@@ -3225,16 +3210,16 @@ public sealed class GameController : MonoBehaviour
             activeWeaponVisualProfile.fireAnticipationDuration);
 
         if (!evoraReleaseEventPending ||
-            bolt == null ||
-            boltBody == null ||
+            arrow == null ||
+            arrowBody == null ||
             arrowController == null)
         {
             yield break;
         }
 
-        AnimationEvent_ReleaseLoadedBolt(
-            bolt,
-            boltBody,
+        AnimationEvent_ReleaseLoadedArrow(
+            arrow,
+            arrowBody,
             arrowController,
             power,
             spawnPosition,
@@ -3244,9 +3229,9 @@ public sealed class GameController : MonoBehaviour
 
     // Equivalent procédural d'un Animation Event : l'arme reste dynamique,
     // mais le départ visuel et le départ physique ont une source unique.
-    private void AnimationEvent_ReleaseLoadedBolt(
-        GameObject bolt,
-        Rigidbody2D boltBody,
+    private void AnimationEvent_ReleaseLoadedArrow(
+        GameObject arrow,
+        Rigidbody2D arrowBody,
         ArrowController arrowController,
         float power,
         Vector3 spawnPosition,
@@ -3256,21 +3241,21 @@ public sealed class GameController : MonoBehaviour
         evoraReleaseEventPending = false;
         projectileReleased = true;
         evoraWeaponAnimationStartedAt = Time.unscaledTime;
-        SpriteRenderer projectileRenderer = bolt.GetComponent<SpriteRenderer>();
+        SpriteRenderer projectileRenderer = arrow.GetComponent<SpriteRenderer>();
         if (projectileRenderer != null)
             projectileRenderer.enabled = true;
-        if (loadedBoltVisual != null)
+        if (loadedArrowVisual != null)
         {
-            Destroy(loadedBoltVisual);
-            loadedBoltVisual = null;
+            Destroy(loadedArrowVisual);
+            loadedArrowVisual = null;
         }
-        bolt.transform.SetParent(arrowContainer, true);
-        bolt.transform.SetPositionAndRotation(spawnPosition, spawnRotation);
-        boltBody.bodyType = RigidbodyType2D.Dynamic;
-        boltBody.linearVelocity = launchDirection * power;
+        arrow.transform.SetParent(arrowContainer, true);
+        arrow.transform.SetPositionAndRotation(spawnPosition, spawnRotation);
+        arrowBody.bodyType = RigidbodyType2D.Dynamic;
+        arrowBody.linearVelocity = launchDirection * power;
         isShotAngleLocked = false;
 
-        TrailRenderer trail = bolt.GetComponent<TrailRenderer>();
+        TrailRenderer trail = arrow.GetComponent<TrailRenderer>();
         if (trail != null)
             trail.emitting = true;
 
@@ -3287,7 +3272,7 @@ public sealed class GameController : MonoBehaviour
 
         AudioManager.Instance.PlayShoot();
 
-        if (loadedArrow == bolt)
+        if (loadedArrow == arrow)
         {
             loadedArrow = null;
             loadedArrowBody = null;
@@ -3690,7 +3675,7 @@ public sealed class GameController : MonoBehaviour
 
     private void UpdateTrajectory()
     {
-        // V3 : arbalètes et carreaux sont uniquement cosmétiques.
+        // V3 : arcs et flèches sont uniquement cosmétiques.
         float power = GetFinalShotPower();
 
         Vector2 velocity = (Vector2)arrowSpawn.right * power;
@@ -3763,8 +3748,8 @@ public sealed class GameController : MonoBehaviour
         CollectionItemData character = collection != null
             ? collection.GetItem(CollectionCategory.Character, activeCharacterId)
             : null;
-        CollectionItemData bolt = collection != null
-            ? collection.GetItem(CollectionCategory.Arrow, activeBoltId)
+        CollectionItemData arrow = collection != null
+            ? collection.GetItem(CollectionCategory.Arrow, activeArrowId)
             : null;
         CollectionItemData target = collection != null
             ? collection.GetItem(CollectionCategory.Target, currentFruit)
@@ -3777,9 +3762,9 @@ public sealed class GameController : MonoBehaviour
                 SpecialTargetExperienceBonus = currentTargetIsGold && target != null
                     ? RarityExperienceBonusResolver.GetFruitBonus((int)target.Rarity) * 2
                     : 0,
-                BoltExperiencePercentBonus = bolt != null
-                    ? bolt.ExperiencePercentBonus +
-                        EquipmentUpgradeSystem.GetBoltExperienceBonus(
+                ArrowExperiencePercentBonus = arrow != null
+                    ? arrow.ExperiencePercentBonus +
+                        EquipmentUpgradeSystem.GetArrowExperienceBonus(
                             EquipmentUpgradeSystem.GetLevel(
                                 save, save.selectedProjectileSkinId))
                     : 0f
@@ -3910,8 +3895,8 @@ public sealed class GameController : MonoBehaviour
             ? 50
             : 0;
 
-        float crossbowScoreBonus =
-            EquipmentUpgradeSystem.GetCrossbowScoreBonus(
+        float bowScoreBonus =
+            EquipmentUpgradeSystem.GetBowScoreBonus(
                 EquipmentUpgradeSystem.GetLevel(
                     save, save.selectedWeaponSkinId));
         int earned =
@@ -3921,7 +3906,7 @@ public sealed class GameController : MonoBehaviour
                     perfectBonus
                 ) *
                 multiplier *
-                (1f + crossbowScoreBonus)
+                (1f + bowScoreBonus)
             );
 
         score += earned;
@@ -5091,14 +5076,14 @@ public sealed class GameController : MonoBehaviour
     {
         // Correctif 33 - Phase 3 : la disparition est déclenchée dès la fin
         // du tir réussi, avant même le délai de changement de niveau. Cela
-        // rend l'effet visible et supprime aussi les anciens carreaux ratés.
+        // rend l'effet visible et supprime aussi les anciens flèches ratés.
         ClearResolvedArrows();
 
         yield return new WaitForSeconds(0.85f);
 
         AddCompletedLevelExperience(level);
         score += Mathf.RoundToInt(
-            250f * (1f + EquipmentUpgradeSystem.GetCrossbowScoreBonus(
+            250f * (1f + EquipmentUpgradeSystem.GetBowScoreBonus(
                 EquipmentUpgradeSystem.GetLevel(
                     save, save.selectedWeaponSkinId))));
         level++;
@@ -5128,7 +5113,7 @@ public sealed class GameController : MonoBehaviour
     }
 
     // Après un tir raté, on conserve exactement la même cible et le même
-    // niveau. Seul un nouveau carreau est préparé. Le fruit ne sera remplacé
+    // niveau. Seul un nouveau flèche est préparé. Le fruit ne sera remplacé
     // qu'après avoir été touché, lorsque NextRound() augmente le niveau.
     private void StartRetryAttempt()
     {
@@ -5213,22 +5198,22 @@ public sealed class GameController : MonoBehaviour
             baseRunCoins += 15;
         }
 
-        CollectionItemData equippedBolt = CollectionManager.Instance != null
-            ? CollectionManager.Instance.GetItem(CollectionCategory.Arrow, activeBoltId)
+        CollectionItemData equippedArrow = CollectionManager.Instance != null
+            ? CollectionManager.Instance.GetItem(CollectionCategory.Arrow, activeArrowId)
             : null;
-        float crossbowGoldBonus =
-            EquipmentUpgradeSystem.GetCrossbowGoldBonus(
+        float bowGoldBonus =
+            EquipmentUpgradeSystem.GetBowGoldBonus(
                 EquipmentUpgradeSystem.GetLevel(
                     save, save.selectedWeaponSkinId));
-        float boltGoldBonus =
-            EquipmentUpgradeSystem.GetBoltGoldBonus(
+        float arrowGoldBonus =
+            EquipmentUpgradeSystem.GetArrowGoldBonus(
                 EquipmentUpgradeSystem.GetLevel(
                     save, save.selectedProjectileSkinId));
         finalRunCoins = RunRewardCalculator.CalculateGold(
             baseRunCoins,
             0,
-            (equippedBolt != null ? equippedBolt.GoldPercentBonus : 0f) +
-                crossbowGoldBonus + boltGoldBonus);
+            (equippedArrow != null ? equippedArrow.GoldPercentBonus : 0f) +
+                bowGoldBonus + arrowGoldBonus);
 
         save.coins +=
             finalRunCoins;
@@ -5401,9 +5386,9 @@ public sealed class GameController : MonoBehaviour
         archerReferenceLocalRotation = archerRenderer.transform.localRotation;
         archerReferenceLocalScale = archerRenderer.transform.localScale;
 
-        crossbowReferenceLocalPosition = bowPivot.localPosition;
-        crossbowReferenceLocalRotation = bowPivot.localRotation;
-        crossbowReferenceLocalScale = bowPivot.localScale;
+        bowPoseReferenceLocalPosition = bowPivot.localPosition;
+        bowPoseReferenceLocalRotation = bowPivot.localRotation;
+        bowPoseReferenceLocalScale = bowPivot.localScale;
 
         arrowSpawnReferenceLocalPosition = arrowSpawn.localPosition;
         arrowSpawnReferenceLocalRotation = arrowSpawn.localRotation;
@@ -5438,11 +5423,11 @@ public sealed class GameController : MonoBehaviour
         archerRenderer.transform.localRotation = archerReferenceLocalRotation;
         archerRenderer.transform.localScale = archerReferenceLocalScale;
 
-        bowPivot.localPosition = crossbowReferenceLocalPosition;
-        bowPivot.localRotation = crossbowReferenceLocalRotation;
-        bowPivot.localScale = crossbowReferenceLocalScale;
-        bowRestLocalPosition = crossbowReferenceLocalPosition;
-        crossbowPositionInitialized = true;
+        bowPivot.localPosition = bowPoseReferenceLocalPosition;
+        bowPivot.localRotation = bowPoseReferenceLocalRotation;
+        bowPivot.localScale = bowPoseReferenceLocalScale;
+        bowRestLocalPosition = bowPoseReferenceLocalPosition;
+        bowPoseInitialized = true;
         bowReleaseStartedAt = -10f;
         bowReleaseStrength = 0f;
 
@@ -5528,9 +5513,9 @@ public sealed class GameController : MonoBehaviour
 
         if (!preserveLoadedArrow)
         {
-            if (loadedBoltVisual != null)
-                Destroy(loadedBoltVisual);
-            loadedBoltVisual = null;
+            if (loadedArrowVisual != null)
+                Destroy(loadedArrowVisual);
+            loadedArrowVisual = null;
             loadedArrow = null;
             loadedArrowBody = null;
         }
@@ -5577,7 +5562,7 @@ public sealed class GameController : MonoBehaviour
         fruit = null;
         victim = null;
         bowPivot = null;
-        boltMount = null;
+        arrowMount = null;
         arrowSpawn = null;
 
         trajectoryDots.Clear();
