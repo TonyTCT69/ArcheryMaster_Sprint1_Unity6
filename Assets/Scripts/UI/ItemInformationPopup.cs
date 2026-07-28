@@ -26,6 +26,9 @@ public sealed class ItemInformationPopup : MonoBehaviour
     private int itemId;
     private Action refreshMenu;
     private bool customizationMode;
+    private bool evolvingMode;
+    private string evolvingFamilyId;
+    private string evolvingTierId;
     private int skinIndex;
     private bool awaitingConfirmation;
     private bool transactionBusy;
@@ -50,6 +53,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
             return;
 
         customizationMode = false;
+        evolvingMode = false;
         previousButton.gameObject.SetActive(false);
         nextButton.gameObject.SetActive(false);
         category = selectedCategory;
@@ -141,6 +145,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
         category = selectedCategory;
         returnButton = source;
         customizationMode = true;
+        evolvingMode = false;
         awaitingConfirmation = false;
         SetCloseLabel("FERMER");
         displayedSkins = EquipmentCustomization.GetSortedSkins(category);
@@ -160,6 +165,27 @@ public sealed class ItemInformationPopup : MonoBehaviour
         Select(equipButton);
     }
 
+    public void ShowEvolvingTier(string familyId, string tierId, Button source)
+    {
+        EvolvingEquipmentFamily family = EvolvingEquipmentFamilies.Get(familyId);
+        EvolvingEquipmentTier tier = FindEvolvingTier(family, tierId);
+        if (root == null || family == null || tier == null) return;
+        category = family.Kind == EquipmentFamilyKind.Weapon
+            ? CollectionCategory.Bow : CollectionCategory.Arrow;
+        returnButton = source;
+        customizationMode = false;
+        evolvingMode = true;
+        evolvingFamilyId = familyId;
+        evolvingTierId = tierId;
+        previousButton.gameObject.SetActive(false);
+        nextButton.gameObject.SetActive(false);
+        upgradeButton.gameObject.SetActive(true);
+        RefreshEvolvingTier();
+        root.SetActive(true);
+        root.transform.SetAsLastSibling();
+        Select(equipButton.interactable ? equipButton : closeButton);
+    }
+
     public void Hide()
     {
         if (root == null || !root.activeSelf)
@@ -170,6 +196,11 @@ public sealed class ItemInformationPopup : MonoBehaviour
 
     private void Equip()
     {
+        if (evolvingMode)
+        {
+            ActOnEvolvingTier();
+            return;
+        }
         if (customizationMode)
         {
             if (category == CollectionCategory.Arrow)
@@ -202,6 +233,11 @@ public sealed class ItemInformationPopup : MonoBehaviour
 
     private void UpgradeBolt()
     {
+        if (evolvingMode)
+        {
+            UpgradeEvolvingTier();
+            return;
+        }
         if (!customizationMode || category != CollectionCategory.Arrow ||
             transactionBusy) return;
         SaveData save = CurrentSave();
@@ -214,6 +250,114 @@ public sealed class ItemInformationPopup : MonoBehaviour
         transactionBusy = false;
         RefreshCustomization();
         refreshMenu?.Invoke();
+    }
+
+    private void ActOnEvolvingTier()
+    {
+        SaveData save = CurrentSave();
+        EvolvingEquipmentFamily family =
+            EvolvingEquipmentFamilies.Get(evolvingFamilyId);
+        EvolvingEquipmentTier tier = FindEvolvingTier(family, evolvingTierId);
+        if (save == null || family == null || tier == null) return;
+        List<string> owned = family.Kind == EquipmentFamilyKind.Weapon
+            ? save.unlockedBowIds : save.unlockedArrowIds;
+        if (!owned.Contains(tier.Id))
+            owned.Add(tier.Id);
+        EvolvingEquipmentFamilies.EquipTier(save, tier.Id);
+        Persist(save);
+        RefreshEvolvingTier();
+        refreshMenu?.Invoke();
+    }
+
+    private void UpgradeEvolvingTier()
+    {
+        if (transactionBusy) return;
+        SaveData save = CurrentSave();
+        EvolvingEquipmentFamily family =
+            EvolvingEquipmentFamilies.Get(evolvingFamilyId);
+        EvolvingEquipmentTier tier = FindEvolvingTier(family, evolvingTierId);
+        if (save == null || family == null || tier == null) return;
+        EquipmentSkinDefinition skin = EvolvingSkin(family, tier);
+        transactionBusy = true;
+        EquipmentUpgradeSystem.TryUpgrade(save, category, skin);
+        transactionBusy = false;
+        RefreshEvolvingTier();
+        refreshMenu?.Invoke();
+    }
+
+    private void RefreshEvolvingTier()
+    {
+        SaveData save = CurrentSave();
+        EvolvingEquipmentFamily family =
+            EvolvingEquipmentFamilies.Get(evolvingFamilyId);
+        EvolvingEquipmentTier tier = FindEvolvingTier(family, evolvingTierId);
+        if (save == null || family == null || tier == null) return;
+        EvolvingEquipmentFamilies.Sanitize(save);
+        List<string> owned = family.Kind == EquipmentFamilyKind.Weapon
+            ? save.unlockedBowIds : save.unlockedArrowIds;
+        bool unlocked = owned.Contains(tier.Id);
+        bool equipped = save.selectedWeaponId == EvolvingEquipmentFamilies.BowFamilyId &&
+            (family.Kind == EquipmentFamilyKind.Weapon
+                ? save.selectedBowId == tier.Id
+                : save.selectedProjectileId == EvolvingEquipmentFamilies.ArrowFamilyId &&
+                  save.selectedArrowId == tier.Id);
+        EquipmentSkinDefinition skin = EvolvingSkin(family, tier);
+        int level = EquipmentUpgradeSystem.GetLevel(save, tier.Id);
+        int fragments = EquipmentFragmentInventory.GetFragments(save, tier.Id);
+        bool maximum = level >= EquipmentUpgradeSystem.MaximumLevel;
+        UpgradeCost cost = maximum ? default(UpgradeCost) :
+            EquipmentUpgradeSystem.GetCostForTargetLevel(level + 1);
+        itemName.text = tier.DisplayName;
+        icon.texture = Resources.Load<Texture2D>(tier.IconResourcePath);
+        rarity.text = "★ " + CollectionManager.GetRarityLabel(tier.Rarity);
+        rarity.color = CollectionManager.GetRarityColor(tier.Rarity);
+        description.text = FormatUpgradeBonuses(
+            category, tier.Rarity, level,
+            Mathf.Min(EquipmentUpgradeSystem.MaximumLevel, level + 1));
+        if (!maximum)
+            description.text += "\n\nFragments : " + fragments + " / " +
+                cost.fragmentCost + "\nPièces d'or : " +
+                save.coins.ToString("N0") + " / " + cost.goldCost.ToString("N0");
+        state.text = "NIVEAU " + level + " / " +
+            EquipmentUpgradeSystem.MaximumLevel;
+        unlockCondition.text = unlocked
+            ? maximum ? "Niveau maximum" : "Objet débloqué"
+            : "Objet verrouillé";
+        equipLabel.text = equipped ? "ÉQUIPÉ" :
+            unlocked ? "ÉQUIPER" : "DÉBLOQUER";
+        equipButton.interactable = !equipped;
+        upgradeButton.gameObject.SetActive(true);
+        upgradeLabel.text = maximum ? "NIVEAU MAXIMUM" : "AMÉLIORER";
+        upgradeButton.interactable = unlocked && !maximum &&
+            EquipmentUpgradeSystem.CanUpgrade(save, category, skin);
+    }
+
+    private static EquipmentSkinDefinition EvolvingSkin(
+        EvolvingEquipmentFamily family, EvolvingEquipmentTier tier)
+    {
+        return new EquipmentSkinDefinition {
+            Id = tier.Id, DisplayName = tier.DisplayName,
+            FragmentEquipmentId = tier.Id, Rarity = tier.Rarity,
+            FamilyKind = family.Kind
+        };
+    }
+
+    private static EvolvingEquipmentTier FindEvolvingTier(
+        EvolvingEquipmentFamily family, string tierId)
+    {
+        if (family == null) return null;
+        for (int i = 0; i < family.Tiers.Count; i++)
+            if (family.Tiers[i].Id == tierId) return family.Tiers[i];
+        return null;
+    }
+
+    private static void Persist(SaveData save)
+    {
+        if (GameManager.Instance != null &&
+            GameManager.Instance.GetSharedSave() == save)
+            GameManager.Instance.SaveGame();
+        else
+            SaveSystem.Save(save);
     }
 
     private void ChangeSkin(int direction)

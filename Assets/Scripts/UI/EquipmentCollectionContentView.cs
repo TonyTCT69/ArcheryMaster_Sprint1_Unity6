@@ -178,25 +178,8 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
             button.targetGraphic=card.GetComponent<Image>();
             FruitGardenUITheme.ConfigureArmoryItemButton(button);
             string tierId=tier.Id;
-            button.onClick.AddListener(()=>{
-                List<string> owned=family.Kind==EquipmentFamilyKind.Weapon
-                    ?save.unlockedBowIds:save.unlockedArrowIds;
-                if(!owned.Contains(tierId))owned.Add(tierId);
-                if(selected==tierId)
-                {
-                    EquipmentUpgradeSystem.TryUpgrade(save,
-                        family.Kind==EquipmentFamilyKind.Weapon
-                            ?CollectionCategory.Bow:CollectionCategory.Arrow,
-                        new EquipmentSkinDefinition{
-                            Id=tierId,DisplayName=tier.DisplayName,
-                            FragmentEquipmentId=tierId,Rarity=tier.Rarity,
-                            FamilyKind=family.Kind});
-                }
-                else EvolvingEquipmentFamilies.EquipTier(save,tierId);
-                if(GameManager.Instance!=null)GameManager.Instance.SaveGame();
-                else SaveSystem.Save(save);
-                PlayClick();Refresh();
-            });
+            button.onClick.AddListener(() =>
+                informationPopup.ShowEvolvingTier(evolvingFamilyId, tierId, button));
             cards.Add(button);
         }
     }

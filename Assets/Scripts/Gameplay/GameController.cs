@@ -562,7 +562,7 @@ public sealed class GameController : MonoBehaviour
     private const float ArrowVisualScale = 1.35f;
     // The bow family uses 256 px arrows at 100 PPU. Keep one gameplay scale
     // for every tier and for both the loaded and launched instances.
-    private const float BowArrowVisualScale = 0.72f;
+    private const float BowArrowVisualScale = 0.58f;
 
     // Échelles de référence des personnages avant le facteur de mise en scène.
     // GameplayLayoutSettings applique le facteur global aux références

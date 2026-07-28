@@ -70,7 +70,7 @@ public sealed class BowArrowEquipmentFamilyTests
             "BowArrowVisualScale",
             BindingFlags.NonPublic | BindingFlags.Static);
         Assert.NotNull(scaleField);
-        Assert.AreEqual(0.72f, (float)scaleField.GetRawConstantValue());
+        Assert.AreEqual(0.58f, (float)scaleField.GetRawConstantValue());
 
         IList tiers = (IList)Field(Property(families, "Arrow"), "Tiers");
         Assert.AreEqual(6, tiers.Count);
