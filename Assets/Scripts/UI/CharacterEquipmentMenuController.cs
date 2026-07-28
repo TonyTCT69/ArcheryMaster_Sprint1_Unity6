@@ -281,6 +281,9 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
             Destroy(crossbowsPlaceholder.gameObject);
         crossbowsView = crossbowsContent.AddComponent<EquipmentCollectionContentView>();
         crossbowsView.Initialize(CollectionCategory.Bow, mainButtons[(int)MainTab.Crossbows], closeButton, itemInformationPopup);
+        CreateFamilySwitch(crossbowsContent.transform, "Arbalètes", "Arcs",
+            () => crossbowsView.SetEvolvingFamily(null),
+            () => crossbowsView.SetEvolvingFamily(EvolvingEquipmentFamilies.BowFamilyId));
 
         GameObject boltsContent = mainContents[(int)MainTab.Bolts];
         Transform boltsPlaceholder = boltsContent.transform.Find("Viewport");
@@ -288,6 +291,9 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
             Destroy(boltsPlaceholder.gameObject);
         boltsView = boltsContent.AddComponent<EquipmentCollectionContentView>();
         boltsView.Initialize(CollectionCategory.Arrow, mainButtons[(int)MainTab.Bolts], closeButton, itemInformationPopup);
+        CreateFamilySwitch(boltsContent.transform, "Carreaux", "Flèches",
+            () => boltsView.SetEvolvingFamily(null),
+            () => boltsView.SetEvolvingFamily(EvolvingEquipmentFamilies.ArrowFamilyId));
 
         TargetSelectionMode[] modes =
         {
@@ -304,6 +310,24 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
             view.InitializeTarget(modes[i], targetButtons[i], closeButton);
             targetViews.Add(view);
         }
+    }
+
+    private void CreateFamilySwitch(Transform parent, string firstLabel,
+        string secondLabel, UnityEngine.Events.UnityAction first,
+        UnityEngine.Events.UnityAction second)
+    {
+        GameObject row=new GameObject("EquipmentFamilyTabs");
+        row.transform.SetParent(parent,false);
+        RectTransform rect=row.AddComponent<RectTransform>();
+        rect.anchorMin=new Vector2(0.5f,1f);rect.anchorMax=new Vector2(0.5f,1f);
+        rect.pivot=new Vector2(0.5f,1f);rect.anchoredPosition=new Vector2(0f,-8f);
+        rect.sizeDelta=new Vector2(720f,58f);
+        HorizontalLayoutGroup layout=row.AddComponent<HorizontalLayoutGroup>();
+        layout.spacing=12f;layout.childControlWidth=true;layout.childControlHeight=true;
+        layout.childForceExpandWidth=true;layout.childForceExpandHeight=true;
+        CreateButton("ExistingFamilyTab",row.transform,firstLabel,22,first);
+        CreateButton("EvolvingFamilyTab",row.transform,secondLabel,22,second);
+        row.transform.SetAsLastSibling();
     }
 
     private void CreateTargetTabs(Transform targets)

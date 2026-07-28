@@ -15,6 +15,14 @@ public sealed class SaveData
     public string selectedWeaponSkinId = "";
     public string selectedProjectileId = "";
     public string selectedProjectileSkinId = "";
+    public string selectedBowId = "bow_common";
+    public string selectedArrowId = "arrow_common";
+    public string lastSelectedCrossbowId = "weapon_skin_crossbow_base";
+    public string lastSelectedBowId = "bow_common";
+    public string lastSelectedBoltId = "projectile_skin_bolt_base";
+    public string lastSelectedArrowId = "arrow_common";
+    public System.Collections.Generic.List<string> unlockedBowIds = new System.Collections.Generic.List<string>();
+    public System.Collections.Generic.List<string> unlockedArrowIds = new System.Collections.Generic.List<string>();
     public System.Collections.Generic.List<string> unlockedWeaponSkinIds = new System.Collections.Generic.List<string>();
     public System.Collections.Generic.List<string> unlockedProjectileSkinIds = new System.Collections.Generic.List<string>();
     public System.Collections.Generic.List<TargetHitCountData> targetHitCountsById = new System.Collections.Generic.List<TargetHitCountData>();
@@ -35,6 +43,7 @@ public sealed class SaveData
     public int statisticsMigrationVersion = 0;
     public int equipmentCustomizationVersion = 0;
     public int singleBoltMigrationVersion = 0;
+    public int evolvingFamiliesMigrationVersion = 0;
     public bool goldTargetFeatureUnlocked = false;
     public bool goldHealingVialFeatureUnlocked = false;
     public System.Collections.Generic.List<string> unlockedSpecialGoldTargetIds =
@@ -211,6 +220,7 @@ public sealed class SaveData
         if (unlockedCrossbowSkinIds == null) unlockedCrossbowSkinIds = new System.Collections.Generic.List<string>();
         if (unlockedBoltSkinIds == null) unlockedBoltSkinIds = new System.Collections.Generic.List<string>();
         BoltEvolutionSystem.MigrateLegacyProgression(this);
+        EvolvingEquipmentFamilies.Sanitize(this);
         EquipmentFragmentInventory.Sanitize(this);
         if (lastFragmentRewards == null)
             lastFragmentRewards = new System.Collections.Generic.List<EquipmentFragmentReward>();

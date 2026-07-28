@@ -1289,6 +1289,7 @@ public sealed class GameController : MonoBehaviour
 
         activeCharacterId = archerSkin;
         EquipmentCustomization.Migrate(save);
+        EvolvingEquipmentFamilies.Sanitize(save);
         activeCrossbowId = EquipmentCustomization.GetLegacyId(
             EquipmentCustomization.GetFamily(CollectionCategory.Bow), save.selectedWeaponSkinId);
         activeBoltId = EquipmentCustomization.GetLegacyId(
@@ -1376,6 +1377,17 @@ public sealed class GameController : MonoBehaviour
 
         int bowIndex = Mathf.Clamp(activeCrossbowId,0,bowSprites.Length - 1);
         bowSprite = bowSprites[bowIndex];
+        bool usingBowFamily =
+            save.selectedWeaponId == EvolvingEquipmentFamilies.BowFamilyId;
+        if (usingBowFamily)
+        {
+            EvolvingEquipmentFamily bowFamily = EvolvingEquipmentFamilies.Bow;
+            EvolvingEquipmentTier equippedBow = bowFamily.Tiers.Find(
+                tier => tier.Id == save.selectedBowId);
+            if (equippedBow == null) equippedBow = bowFamily.Tiers[0];
+            bowSprite = LoadSprite(
+                equippedBow.GameplayResourcePath.Replace("Textures/", ""), 100f);
+        }
         EquipmentSkinDefinition evolvedBolt =
             BoltEvolutionSystem.GetVisualSkin(save, save.selectedProjectileSkinId);
         int arrowIndex = evolvedBolt != null
@@ -1386,6 +1398,15 @@ public sealed class GameController : MonoBehaviour
             "Gameplay/Arrows/arrow_" + arrowSpriteIndex,
             720f
         );
+        if (usingBowFamily)
+        {
+            EvolvingEquipmentFamily arrowFamily = EvolvingEquipmentFamilies.Arrow;
+            EvolvingEquipmentTier equippedArrow = arrowFamily.Tiers.Find(
+                tier => tier.Id == save.selectedArrowId);
+            if (equippedArrow == null) equippedArrow = arrowFamily.Tiers[0];
+            arrowSprite = LoadSprite(
+                equippedArrow.GameplayResourcePath.Replace("Textures/", ""), 100f);
+        }
         // Les sprites 4 et 5 seront fournis par l'utilisateur. Le carreau neutre
         // existant évite toute référence manquante jusque-là.
         if (arrowSprite == null)
@@ -1822,7 +1843,10 @@ public sealed class GameController : MonoBehaviour
             new Vector3(weaponOffset.x, weaponOffset.y, 0f);
         bowPivot.localPosition = bowRestLocalPosition;
 
-        weaponRig = new GameObject("CrossbowAnchor").transform;
+        bool usingBowFamily =
+            save.selectedWeaponId == EvolvingEquipmentFamilies.BowFamilyId;
+        weaponRig = new GameObject(
+            usingBowFamily ? "BowVisualRoot" : "CrossbowAnchor").transform;
         weaponRig.SetParent(bowPivot, false);
         if (activeWeaponVisualProfile != null)
         {
@@ -1831,6 +1855,11 @@ public sealed class GameController : MonoBehaviour
             weaponRig.localRotation = Quaternion.Euler(
                 0f, 0f, activeWeaponVisualProfile.idleWeaponRotation);
             weaponRig.localScale = Vector3.one;
+        }
+        if (usingBowFamily)
+        {
+            weaponRig.localPosition += new Vector3(-0.04f, 0.03f, 0f);
+            weaponRig.localRotation *= Quaternion.Euler(0f, 0f, -4f);
         }
         bowRenderer = CreateSprite(
             "EquippedWeapon",
@@ -1857,17 +1886,21 @@ public sealed class GameController : MonoBehaviour
             if (goldCrossbow != null) bowRenderer.sprite = goldCrossbow;
         }
 
-        boltMount = new GameObject("BoltAnchor").transform;
+        boltMount = new GameObject(
+            usingBowFamily ? "ArrowAnchor" : "BoltAnchor").transform;
         boltMount.SetParent(weaponRig, false);
         Vector2 boltMountOffset = activeWeaponVisualProfile != null
             ? activeWeaponVisualProfile.loadedBoltOffset
             : Vector2.zero;
         boltMount.localPosition =
             new Vector3(boltMountOffset.x, boltMountOffset.y, 0f);
+        if (usingBowFamily)
+            boltMount.localPosition += new Vector3(-0.08f, 0.015f, 0f);
         boltMount.localRotation = Quaternion.identity;
         boltMount.localScale = Vector3.one;
 
-        arrowSpawn = new GameObject("ProjectileSpawnPoint").transform;
+        arrowSpawn = new GameObject(
+            usingBowFamily ? "ArrowSpawnPoint" : "ProjectileSpawnPoint").transform;
         arrowSpawn.SetParent(boltMount, false);
         // The spawn is expressed only along BoltMount's rail frame and keeps
         // an identity rotation, so its world +X is the physical shot axis.
@@ -1876,6 +1909,8 @@ public sealed class GameController : MonoBehaviour
             : gameplayLayout.FirePointOffset;
         arrowSpawn.localPosition =
             new Vector3(firePointOffset.x, firePointOffset.y, 0f);
+        if (usingBowFamily)
+            arrowSpawn.localPosition += new Vector3(0.06f, 0f, 0f);
         arrowSpawn.localRotation = Quaternion.identity;
         arrowSpawn.localScale = Vector3.one;
 

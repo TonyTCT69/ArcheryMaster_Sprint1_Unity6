@@ -24,6 +24,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
     private Button tabButton;
     private Button menuCloseButton;
     private ItemInformationPopup informationPopup;
+    private string evolvingFamilyId;
 
     public void Initialize(CollectionCategory equipmentCategory, Button ownerTab, Button closeButton, ItemInformationPopup popup)
     {
@@ -32,6 +33,12 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         menuCloseButton = closeButton;
         informationPopup = popup;
         Build();
+    }
+
+    public void SetEvolvingFamily(string familyId)
+    {
+        evolvingFamilyId = familyId;
+        Refresh();
     }
 
     public void InitializeTarget(TargetSelectionMode mode, Button ownerTab, Button closeButton)
@@ -91,6 +98,13 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         IReadOnlyList<CollectionItemData> items = CollectionManager.Instance.GetDisplayItems(category);
         if (!filtersTargets && (category == CollectionCategory.Bow || category == CollectionCategory.Arrow))
         {
+            if (!string.IsNullOrEmpty(evolvingFamilyId))
+            {
+                CreateEvolvingCards();
+                Canvas.ForceUpdateCanvases();
+                ConfigureNavigation();
+                return;
+            }
             CreateFamilyCard();
             Canvas.ForceUpdateCanvases();
             ConfigureNavigation();
@@ -116,6 +130,73 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
                     break;
                 }
             }
+        }
+    }
+
+    private void CreateEvolvingCards()
+    {
+        SaveData save = GameManager.Instance != null
+            ? GameManager.Instance.GetSharedSave() : SaveSystem.Load();
+        EvolvingEquipmentFamilies.Sanitize(save);
+        EvolvingEquipmentFamily family = EvolvingEquipmentFamilies.Get(evolvingFamilyId);
+        if (family == null) return;
+        string selected = family.Kind == EquipmentFamilyKind.Weapon
+            ? save.selectedBowId : save.selectedArrowId;
+        for (int i = 0; i < family.Tiers.Count; i++)
+        {
+            EvolvingEquipmentTier tier = family.Tiers[i];
+            GameObject card = CreateImage("Tier_" + tier.Id, content,
+                FruitGardenUITheme.GetPanelSprite(), new Color(0.72f,0.57f,0.34f,1f));
+            Outline frameOutline = card.AddComponent<Outline>();
+            frameOutline.effectColor = tier.Id == selected
+                ? FruitGardenUITheme.LeafGreen : new Color(0.31f,0.14f,0.04f,1f);
+            GameObject ribbon = CreateImage("NameRibbon", card.transform,
+                FruitGardenUITheme.GetButtonSprite(), Color.white);
+            SetRect(ribbon.GetComponent<RectTransform>(),0.06f,0.84f,0.94f,0.97f);
+            CreateText("Name",ribbon.transform,tier.DisplayName,19,FruitGardenUITheme.Cream);
+            GameObject previewFrame = CreateImage("PreviewFrame",card.transform,
+                FruitGardenUITheme.GetPanelSprite(),new Color(0.16f,0.075f,0.025f,1f));
+            SetRect(previewFrame.GetComponent<RectTransform>(),0.12f,0.39f,0.88f,0.81f);
+            CreatePreview(previewFrame.transform,
+                Resources.Load<Texture2D>(tier.IconResourcePath),true);
+            Text rarityLabel=CreateText("Rarity",card.transform,
+                CollectionManager.GetRarityLabel(tier.Rarity),16,
+                CollectionManager.GetRarityColor(tier.Rarity));
+            SetRect(rarityLabel.rectTransform,0.08f,0.29f,0.92f,0.38f);
+            int level=EquipmentUpgradeSystem.GetLevel(save,tier.Id);
+            int fragments=EquipmentFragmentInventory.GetFragments(save,tier.Id);
+            Text progress=CreateText("Progress",card.transform,
+                "NIVEAU "+level+" / 20\nFRAGMENTS : "+fragments,15,
+                new Color(0.30f,0.20f,0.12f,1f));
+            SetRect(progress.rectTransform,0.06f,0.14f,0.94f,0.29f);
+            GameObject action=CreateImage("Action",card.transform,
+                FruitGardenUITheme.GetButtonSprite(),Color.white);
+            SetRect(action.GetComponent<RectTransform>(),0.10f,0.025f,0.90f,0.13f);
+            CreateText("Status",action.transform,tier.Id==selected?"ÉQUIPÉ":"ÉQUIPER",
+                17,FruitGardenUITheme.Cream);
+            Button button=card.AddComponent<Button>();
+            button.targetGraphic=card.GetComponent<Image>();
+            string tierId=tier.Id;
+            button.onClick.AddListener(()=>{
+                List<string> owned=family.Kind==EquipmentFamilyKind.Weapon
+                    ?save.unlockedBowIds:save.unlockedArrowIds;
+                if(!owned.Contains(tierId))owned.Add(tierId);
+                if(selected==tierId)
+                {
+                    EquipmentUpgradeSystem.TryUpgrade(save,
+                        family.Kind==EquipmentFamilyKind.Weapon
+                            ?CollectionCategory.Bow:CollectionCategory.Arrow,
+                        new EquipmentSkinDefinition{
+                            Id=tierId,DisplayName=tier.DisplayName,
+                            FragmentEquipmentId=tierId,Rarity=tier.Rarity,
+                            FamilyKind=family.Kind});
+                }
+                else EvolvingEquipmentFamilies.EquipTier(save,tierId);
+                if(GameManager.Instance!=null)GameManager.Instance.SaveGame();
+                else SaveSystem.Save(save);
+                PlayClick();Refresh();
+            });
+            cards.Add(button);
         }
     }
 

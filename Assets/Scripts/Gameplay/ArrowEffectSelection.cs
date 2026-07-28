@@ -23,6 +23,14 @@ public static class ArrowEffectSelection
 
             int selected = save != null ? save.selectedEffect : 0;
             if (save != null &&
+                save.selectedProjectileId == EvolvingEquipmentFamilies.ArrowFamilyId)
+            {
+                EvolvingEquipmentFamily family = EvolvingEquipmentFamilies.Arrow;
+                for (int i = 0; i < family.Tiers.Count; i++)
+                    if (family.Tiers[i].Id == save.selectedArrowId)
+                        selected = i;
+            }
+            if (save != null &&
                 BoltEvolutionSystem.IsEvolutionProgression(
                     save.selectedProjectileSkinId))
             {

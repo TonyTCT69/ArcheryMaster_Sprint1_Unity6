@@ -259,6 +259,14 @@ public static class SaveSystem
         public string selectedWeaponSkin = "";
         public string selectedProjectile = "";
         public string selectedProjectileSkin = "";
+        public string selectedBow = "bow_common";
+        public string selectedArrow = "arrow_common";
+        public string lastCrossbow = "weapon_skin_crossbow_base";
+        public string lastBow = "bow_common";
+        public string lastBolt = "projectile_skin_bolt_base";
+        public string lastArrow = "arrow_common";
+        public List<string> unlockedBows = new List<string>();
+        public List<string> unlockedArrows = new List<string>();
         public List<TargetHitCountData> targetHits = new List<TargetHitCountData>();
         public int equipmentVersion;
         public int singleBoltMigrationVersion;
@@ -818,6 +826,14 @@ public static class SaveSystem
             data.selectedWeaponSkinId=state.selectedWeaponSkin??"";
             data.selectedProjectileId=state.selectedProjectile??"";
             data.selectedProjectileSkinId=state.selectedProjectileSkin??"";
+            data.selectedBowId=state.selectedBow??EvolvingEquipmentFamilies.BowCommonId;
+            data.selectedArrowId=state.selectedArrow??EvolvingEquipmentFamilies.ArrowCommonId;
+            data.lastSelectedCrossbowId=state.lastCrossbow??EquipmentCustomization.CrossbowBaseSkinId;
+            data.lastSelectedBowId=state.lastBow??EvolvingEquipmentFamilies.BowCommonId;
+            data.lastSelectedBoltId=state.lastBolt??EquipmentCustomization.BoltBaseSkinId;
+            data.lastSelectedArrowId=state.lastArrow??EvolvingEquipmentFamilies.ArrowCommonId;
+            data.unlockedBowIds=state.unlockedBows??new List<string>();
+            data.unlockedArrowIds=state.unlockedArrows??new List<string>();
             data.targetHitCountsById=state.targetHits??new List<TargetHitCountData>();
             data.equipmentCustomizationVersion=state.equipmentVersion;
             data.singleBoltMigrationVersion=state.singleBoltMigrationVersion;
@@ -876,6 +892,14 @@ public static class SaveSystem
             selectedWeaponSkin=data.selectedWeaponSkinId,
             selectedProjectile=data.selectedProjectileId,
             selectedProjectileSkin=data.selectedProjectileSkinId,
+            selectedBow=data.selectedBowId,
+            selectedArrow=data.selectedArrowId,
+            lastCrossbow=data.lastSelectedCrossbowId,
+            lastBow=data.lastSelectedBowId,
+            lastBolt=data.lastSelectedBoltId,
+            lastArrow=data.lastSelectedArrowId,
+            unlockedBows=data.unlockedBowIds,
+            unlockedArrows=data.unlockedArrowIds,
             targetHits=data.targetHitCountsById,
             equipmentVersion=data.equipmentCustomizationVersion,
             singleBoltMigrationVersion=data.singleBoltMigrationVersion,

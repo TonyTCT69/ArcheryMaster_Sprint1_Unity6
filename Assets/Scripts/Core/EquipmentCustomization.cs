@@ -4,8 +4,8 @@ using System.Linq;
 using UnityEngine;
 
 public enum EquipmentFamilyKind { Weapon, Projectile }
-public enum WeaponType { Crossbow }
-public enum ProjectileType { Bolt }
+public enum WeaponType { Crossbow = 0, Bow = 1 }
+public enum ProjectileType { Bolt = 0, Arrow = 1 }
 public enum SkinUnlockObjectiveType { None, HitTargetType, HitSpecificFruit, HitSpecificVegetable, ReachBestCombo, ReachBestScore, ReachHighestLevel, CompleteGames, HitGoldTargets }
 
 [Serializable] public sealed class SkinUnlockObjectiveDefinition
@@ -99,7 +99,10 @@ public static class EquipmentCustomization
     public static List<string> GetUnlockedSkinIds(SaveData s, CollectionCategory c) { Migrate(s); return c==CollectionCategory.Bow?s.unlockedWeaponSkinIds:s.unlockedProjectileSkinIds; }
     public static void Migrate(SaveData s)
     {
-        if(s==null)return; Ensure(s); s.selectedWeaponId=CrossbowId;s.selectedProjectileId=BoltId;
+        if(s==null)return; Ensure(s);
+        bool usesBow=s.selectedWeaponId==EvolvingEquipmentFamilies.BowFamilyId;
+        if(!usesBow)s.selectedWeaponId=CrossbowId;
+        if(!usesBow)s.selectedProjectileId=BoltId;
         MigrateMask(s.unlockedBowsMask,crossbow.Skins,s.unlockedWeaponSkinIds);MigrateMask(s.unlockedArrowsMask,bolt.Skins,s.unlockedProjectileSkinIds);
         Copy(s.unlockedCrossbowSkinIds,s.unlockedWeaponSkinIds);Copy(s.unlockedBoltSkinIds,s.unlockedProjectileSkinIds);
         Add(s.unlockedWeaponSkinIds,CrossbowBaseSkinId);Add(s.unlockedProjectileSkinIds,BoltBaseSkinId);
@@ -107,7 +110,7 @@ public static class EquipmentCustomization
         if(string.IsNullOrEmpty(s.selectedProjectileSkinId))s.selectedProjectileSkinId=Legacy(bolt,s.selectedArrow,BoltBaseSkinId);
         if(!s.unlockedWeaponSkinIds.Contains(s.selectedWeaponSkinId))s.selectedWeaponSkinId=CrossbowBaseSkinId;
         s.unlockedProjectileSkinIds.RemoveAll(id=>BoltEvolutionSystem.IsLegacyBoltId(id));
-        s.selectedProjectileSkinId=BoltBaseSkinId;
+        if(!usesBow)s.selectedProjectileSkinId=BoltBaseSkinId;
         s.selectedCrossbowSkinId=s.selectedWeaponSkinId;s.selectedBoltSkinId=s.selectedProjectileSkinId;s.equipmentCustomizationVersion=2;
     }
     public static SkinActionState GetState(SaveData s,CollectionCategory c,EquipmentSkinDefinition skin)

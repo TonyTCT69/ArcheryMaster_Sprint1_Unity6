@@ -234,8 +234,11 @@ public static class EquipmentUpgradeSystem
         if (save == null || skin == null ||
             (category != CollectionCategory.Bow && category != CollectionCategory.Arrow) ||
             (category == CollectionCategory.Arrow &&
-             skin.Id != BoltEvolutionSystem.ProgressionId) ||
-            !EquipmentCustomization.GetUnlockedSkinIds(save, category).Contains(skin.Id))
+             skin.Id != BoltEvolutionSystem.ProgressionId &&
+             EvolvingEquipmentFamilies.FindFamilyForTier(skin.Id) == null) ||
+            (!EquipmentCustomization.GetUnlockedSkinIds(save, category).Contains(skin.Id) &&
+             !(save.unlockedBowIds != null && save.unlockedBowIds.Contains(skin.Id)) &&
+             !(save.unlockedArrowIds != null && save.unlockedArrowIds.Contains(skin.Id))))
             return false;
         int level = GetLevel(save, skin.Id);
         if (level >= MaximumLevel)
@@ -574,7 +577,8 @@ public static class EquipmentFragmentRewardService
             return;
         int index = Mathf.Min(pool.Count - 1, Mathf.FloorToInt(rng() * pool.Count));
         EquipmentSkinDefinition selected = pool[index];
-        string rewardId = selected.FamilyKind == EquipmentFamilyKind.Projectile
+        string rewardId = selected.FamilyKind == EquipmentFamilyKind.Projectile &&
+            selected.Id == EquipmentCustomization.BoltBaseSkinId
             ? BoltEvolutionSystem.ProgressionId : selected.FragmentEquipmentId;
         int amount = RollAmount(rarity, rng);
         for (int i = 0; i < rewards.Count; i++)
@@ -610,7 +614,34 @@ public static class EquipmentFragmentRewardService
                     !string.IsNullOrWhiteSpace(skins[i].FragmentEquipmentId))
                     result.Add(skins[i]);
         }
+        AddEvolvingEligible(result, EvolvingEquipmentFamilies.Bow, rarity, level);
+        AddEvolvingEligible(result, EvolvingEquipmentFamilies.Arrow, rarity, level);
         return result;
+    }
+
+    private static void AddEvolvingEligible(List<EquipmentSkinDefinition> result,
+        EvolvingEquipmentFamily family, CollectionRarity rarity, int level)
+    {
+        if (family == null || family.Tiers == null) return;
+        for (int i = 0; i < family.Tiers.Count; i++)
+        {
+            EvolvingEquipmentTier tier = family.Tiers[i];
+            int requiredRank = CollectionRarityRankRequirement.GetMinimumRank(tier.Rarity);
+            if (tier.Rarity != rarity || requiredRank > Mathf.Max(1, level)) continue;
+            UpgradeCost nextCost = EquipmentUpgradeSystem.GetCostForTargetLevel(
+                Mathf.Min(EquipmentUpgradeSystem.MaximumLevel, tier.MinimumLevel + 1));
+            result.Add(new EquipmentSkinDefinition
+            {
+                Id = tier.Id,
+                DisplayName = tier.DisplayName,
+                ResourcePath = tier.GameplayResourcePath,
+                FragmentEquipmentId = tier.Id,
+                Rarity = tier.Rarity,
+                FamilyKind = family.Kind,
+                RequiredRank = requiredRank,
+                RequiredFragments = nextCost.fragmentCost
+            });
+        }
     }
 
     private static CollectionRarity RollRarity(int level, Func<float> rng)
