@@ -13,6 +13,9 @@ public sealed class EquipmentFragmentProgressionTests
     private Type familyType;
     private Type rarityType;
 
+    private static readonly string[] Rarities =
+        { "Common", "Rare", "Epic", "Legendary", "Mythic", "Ancestral" };
+
     [SetUp]
     public void SetUp()
     {
@@ -35,71 +38,97 @@ public sealed class EquipmentFragmentProgressionTests
             save, "equipmentFragments")).Count);
     }
 
-    [TestCase(10)]
-    [TestCase(11)]
-    [TestCase(20)]
-    [TestCase(50)]
-    [TestCase(100)]
-    public void EligibleRunAlwaysHasBowAndArrow(int level)
+    [TestCase(9, 0, 0, 0, 0, 0, 0)]
+    [TestCase(10, 100, 90, 80, 60, 40, 20)]
+    [TestCase(20, 100, 91, 82, 63, 44, 25)]
+    [TestCase(50, 100, 94, 88, 72, 56, 40)]
+    [TestCase(100, 100, 99, 98, 87, 76, 65)]
+    public void EffectiveChancesMatchProgression(
+        int level, int common, int rare, int epic,
+        int legendary, int mythic, int ancestral)
     {
-        object save = EligibleSave();
-        IList rewards = Grant(save, level, 1, Sequence(.99f, .99f, .5f));
-        AssertCategoryCount(rewards, "Weapon", 1);
-        AssertCategoryCount(rewards, "Projectile", 1);
+        int[] expected = { common, rare, epic, legendary, mythic, ancestral };
+        for (int i = 0; i < Rarities.Length; i++)
+            Assert.AreEqual(expected[i], Chance(Rarities[i], level), Rarities[i]);
     }
 
     [Test]
-    public void SameSeedProducesSameRewardsAtEveryEligibleLevel()
+    public void EffectiveChancesAreCappedAtOneHundred()
     {
-        string expected = RewardSignature(10, 80217);
-        Assert.AreEqual(expected, RewardSignature(20, 80217));
-        Assert.AreEqual(expected, RewardSignature(50, 80217));
-        Assert.AreEqual(expected, RewardSignature(100, 80217));
+        foreach (string rarity in Rarities)
+            Assert.AreEqual(100, Chance(rarity, 10000), rarity);
     }
 
-    [TestCase(10)]
-    [TestCase(100)]
-    public void HundredThousandRunsNeverMissEitherCategory(int level)
+    [TestCase("Common", 1, 3)]
+    [TestCase("Rare", 1, 2)]
+    [TestCase("Epic", 1, 2)]
+    [TestCase("Legendary", 1, 1)]
+    [TestCase("Mythic", 1, 1)]
+    [TestCase("Ancestral", 1, 1)]
+    public void QuantityBoundsAreInclusiveAndNeverZero(
+        string rarityName, int minimum, int maximum)
+    {
+        object rarity = Enum.Parse(rarityType, rarityName);
+        Assert.AreEqual(minimum, Static(
+            serviceType, "RollQuantity", rarity, new Func<float>(() => 0f)));
+        Assert.AreEqual(maximum, Static(
+            serviceType, "RollQuantity", rarity, new Func<float>(() => 1f)));
+    }
+
+    [Test]
+    public void CommonRollsGuaranteeBowAndArrowWithoutExtraReward()
+    {
+        object save = EligibleSave();
+        IList rewards = Grant(save, 10, 1, Sequence(.999f));
+        AssertCategoryCount(rewards, "Weapon", 1);
+        AssertCategoryCount(rewards, "Projectile", 1);
+        Assert.AreEqual(2, rewards.Count);
+        foreach (object reward in rewards)
+            Assert.AreEqual("Common", Field(reward, "rarity").ToString());
+    }
+
+    [Test]
+    public void HundredThousandLevelTenRunsNeverMissEitherCategory()
     {
         var random = new Random(20260728);
         object save = EligibleSave();
         for (int run = 1; run <= 100000; run++)
         {
-            IList rewards = Grant(save, level, run,
+            IList rewards = Grant(save, 10, run,
                 () => (float)random.NextDouble());
             AssertCategoryCount(rewards, "Weapon", 1);
             AssertCategoryCount(rewards, "Projectile", 1);
         }
     }
 
-    [Test]
-    public void LowGroupIsEquiprobable()
+    [TestCase(10, 100, 90, 80, 60, 40, 20)]
+    [TestCase(20, 100, 91, 82, 63, 44, 25)]
+    [TestCase(50, 100, 94, 88, 72, 56, 40)]
+    [TestCase(100, 100, 99, 98, 87, 76, 65)]
+    public void DeterministicStatisticsMatchEveryLevel(
+        int level, int common, int rare, int epic,
+        int legendary, int mythic, int ancestral)
     {
-        Dictionary<string, int> counts = RollCounts(
-            "RollLowGroupRarity", 120000, 71);
-        AssertShare(counts, "Common", 1f / 3f, .01f);
-        AssertShare(counts, "Rare", 1f / 3f, .01f);
-        AssertShare(counts, "Epic", 1f / 3f, .01f);
-    }
-
-    [Test]
-    public void HighGroupUsesSixtyThirtyTenWeights()
-    {
-        Dictionary<string, int> counts = RollCounts(
-            "RollHighGroupRarity", 120000, 91);
-        AssertShare(counts, "Legendary", .60f, .01f);
-        AssertShare(counts, "Mythic", .30f, .01f);
-        AssertShare(counts, "Ancestral", .10f, .01f);
-    }
-
-    [Test]
-    public void HighGroupIsSelectedSixtyPercentOverall()
-    {
-        Dictionary<string, int> counts = RollCounts(
-            "RollFragmentRarity", 120000, 111);
-        int high = counts["Legendary"] + counts["Mythic"] +
-            counts["Ancestral"];
-        Assert.AreEqual(.60f, high / 120000f, .01f);
+        int[] expected = { common, rare, epic, legendary, mythic, ancestral };
+        const int simulations = 100000;
+        foreach (string familyName in new[] { "Weapon", "Projectile" })
+        {
+            object family = Enum.Parse(familyType, familyName);
+            var random = new Random(11731 + level + familyName.Length);
+            int[] counts = new int[Rarities.Length];
+            for (int run = 0; run < simulations; run++)
+            {
+                IList rewards = GenerateFamily(
+                    familyName, level, () => (float)random.NextDouble());
+                foreach (object reward in rewards)
+                    counts[Array.IndexOf(
+                        Rarities, Field(reward, "rarity").ToString())]++;
+            }
+            for (int i = 0; i < Rarities.Length; i++)
+                Assert.AreEqual(expected[i] / 100f,
+                    counts[i] / (float)simulations, .01f,
+                    familyName + "/" + Rarities[i]);
+        }
     }
 
     [Test]
@@ -125,8 +154,7 @@ public sealed class EquipmentFragmentProgressionTests
     [Test]
     public void CategoryPoolsAreStrictlySeparated()
     {
-        foreach (string rarityName in new[]
-            { "Common", "Rare", "Epic", "Legendary", "Mythic", "Ancestral" })
+        foreach (string rarityName in Rarities)
         {
             object rarity = Enum.Parse(rarityType, rarityName);
             foreach (string familyName in new[] { "Weapon", "Projectile" })
@@ -170,41 +198,23 @@ public sealed class EquipmentFragmentProgressionTests
             Assert.AreEqual(entry.Value, Fragments(save, entry.Key));
     }
 
-    private Dictionary<string, int> RollCounts(
-        string method, int rolls, int seed)
+    private int Chance(string rarityName, int level)
     {
-        var random = new Random(seed);
-        var counts = new Dictionary<string, int>();
-        for (int i = 0; i < rolls; i++)
-        {
-            string rarity = Static(serviceType, method,
-                new Func<float>(() => (float)random.NextDouble())).ToString();
-            counts[rarity] = counts.ContainsKey(rarity) ?
-                counts[rarity] + 1 : 1;
-        }
-        return counts;
+        return (int)Static(serviceType, "GetEffectiveDropChance",
+            Enum.Parse(rarityType, rarityName), level);
     }
 
-    private static void AssertShare(
-        Dictionary<string, int> counts, string key, float expected,
-        float tolerance)
+    private IList GenerateFamily(
+        string familyName, int level, Func<float> random)
     {
-        int total = 0;
-        foreach (int value in counts.Values) total += value;
-        Assert.AreEqual(expected, counts[key] / (float)total, tolerance, key);
-    }
-
-    private string RewardSignature(int level, int seed)
-    {
-        object save = EligibleSave();
-        var random = new Random(seed);
-        IList rewards = Grant(save, level, 1,
-            () => (float)random.NextDouble());
-        var parts = new List<string>();
-        foreach (object reward in rewards)
-            parts.Add(Field(reward, "equipmentId") + ":" +
-                Field(reward, "amount"));
-        return string.Join("|", parts.ToArray());
+        var rewards = (IList)Activator.CreateInstance(
+            typeof(List<>).MakeGenericType(Require("EquipmentFragmentReward")));
+        Static(serviceType,
+            familyName == "Weapon"
+                ? "GenerateBowFragmentRewards"
+                : "GenerateArrowFragmentRewards",
+            level, random, rewards);
+        return rewards;
     }
 
     private void AssertCategoryCount(

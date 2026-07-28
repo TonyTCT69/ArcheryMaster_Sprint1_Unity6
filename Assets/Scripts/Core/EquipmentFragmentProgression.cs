@@ -392,14 +392,65 @@ public sealed class EquipmentFragmentReward
     }
 }
 
+public sealed class FragmentRarityDropRule
+{
+    public readonly int BaseChancePercent;
+    public readonly int BonusChancePerStep;
+    public readonly int MinimumQuantity;
+    public readonly int MaximumQuantity;
+
+    public FragmentRarityDropRule(
+        int baseChancePercent, int bonusChancePerStep,
+        int minimumQuantity, int maximumQuantity)
+    {
+        BaseChancePercent = baseChancePercent;
+        BonusChancePerStep = bonusChancePerStep;
+        MinimumQuantity = minimumQuantity;
+        MaximumQuantity = maximumQuantity;
+    }
+}
+
 public static class FragmentDropSettings
 {
     public const int MinimumReachedLevel = 10;
-    public const float LowRarityGroupChance = 0.90f;
-    public const float HighRarityGroupChance = 0.60f;
-    public const int LegendaryWeight = 60;
-    public const int MythicWeight = 30;
-    public const int AncestralWeight = 10;
+    public const int LevelsPerBonusStep = 10;
+
+    public static readonly FragmentRarityDropRule Common =
+        new FragmentRarityDropRule(100, 0, 1, 3);
+    public static readonly FragmentRarityDropRule Rare =
+        new FragmentRarityDropRule(90, 1, 1, 2);
+    public static readonly FragmentRarityDropRule Epic =
+        new FragmentRarityDropRule(80, 2, 1, 2);
+    public static readonly FragmentRarityDropRule Legendary =
+        new FragmentRarityDropRule(60, 3, 1, 1);
+    public static readonly FragmentRarityDropRule Mythic =
+        new FragmentRarityDropRule(40, 4, 1, 1);
+    public static readonly FragmentRarityDropRule Ancestral =
+        new FragmentRarityDropRule(20, 5, 1, 1);
+
+    public static readonly CollectionRarity[] OrderedRarities =
+    {
+        CollectionRarity.Common,
+        CollectionRarity.Rare,
+        CollectionRarity.Epic,
+        CollectionRarity.Legendary,
+        CollectionRarity.Mythic,
+        CollectionRarity.Ancestral
+    };
+
+    public static FragmentRarityDropRule GetRule(CollectionRarity rarity)
+    {
+        switch (rarity)
+        {
+            case CollectionRarity.Common: return Common;
+            case CollectionRarity.Rare: return Rare;
+            case CollectionRarity.Epic: return Epic;
+            case CollectionRarity.Legendary: return Legendary;
+            case CollectionRarity.Mythic: return Mythic;
+            case CollectionRarity.Ancestral: return Ancestral;
+            default: throw new ArgumentOutOfRangeException("rarity");
+        }
+    }
 }
 
 public static class EquipmentFragmentInventory
@@ -512,9 +563,8 @@ public static class EquipmentFragmentRewardService
         }
 
         Func<float> rng = random01 ?? (() => UnityEngine.Random.value);
-        var rewards = new List<EquipmentFragmentReward>(2);
-        AddGuaranteedReward(EquipmentFamilyKind.Weapon, rng, rewards);
-        AddGuaranteedReward(EquipmentFamilyKind.Projectile, rng, rewards);
+        List<EquipmentFragmentReward> rewards =
+            GenerateFragmentRewards(levelReached, rng);
 
         save.fragmentGamesWithoutReward = 0;
         for (int i = 0; i < rewards.Count; i++)
@@ -546,78 +596,79 @@ public static class EquipmentFragmentRewardService
             new EquipmentFragmentReward();
     }
 
-    private static void AddGuaranteedReward(
-        EquipmentFamilyKind equipmentType, Func<float> rng,
+    public static List<EquipmentFragmentReward> GenerateFragmentRewards(
+        int reachedLevel, Func<float> rng)
+    {
+        if (rng == null)
+            throw new ArgumentNullException("rng");
+        var rewards = new List<EquipmentFragmentReward>(12);
+        if (reachedLevel < FragmentDropSettings.MinimumReachedLevel)
+            return rewards;
+        GenerateBowFragmentRewards(reachedLevel, rng, rewards);
+        GenerateArrowFragmentRewards(reachedLevel, rng, rewards);
+        return rewards;
+    }
+
+    public static void GenerateBowFragmentRewards(
+        int reachedLevel, Func<float> rng,
         List<EquipmentFragmentReward> rewards)
     {
-        CollectionRarity rarity = RollFragmentRarity(rng);
-        EquipmentSkinDefinition selected =
-            SelectFragmentEquipment(equipmentType, rarity, rng);
-        if (selected == null)
-            throw new InvalidOperationException(
-                "Missing fragment reward for " + equipmentType + "/" + rarity);
+        GenerateRewardsForEquipmentType(
+            EquipmentFamilyKind.Weapon, reachedLevel, rng, rewards);
+    }
 
-        string rewardId = selected.FragmentEquipmentId;
-        int amount = Mathf.Max(1, RollAmount(rarity, rng));
-        for (int i = 0; i < rewards.Count; i++)
+    public static void GenerateArrowFragmentRewards(
+        int reachedLevel, Func<float> rng,
+        List<EquipmentFragmentReward> rewards)
+    {
+        GenerateRewardsForEquipmentType(
+            EquipmentFamilyKind.Projectile, reachedLevel, rng, rewards);
+    }
+
+    private static void GenerateRewardsForEquipmentType(
+        EquipmentFamilyKind equipmentType, int reachedLevel,
+        Func<float> rng, List<EquipmentFragmentReward> rewards)
+    {
+        if (rng == null)
+            throw new ArgumentNullException("rng");
+        for (int i = 0; i < FragmentDropSettings.OrderedRarities.Length; i++)
         {
-            if (rewards[i].equipmentId != rewardId)
+            CollectionRarity rarity =
+                FragmentDropSettings.OrderedRarities[i];
+            if (!RollPercent(GetEffectiveDropChance(rarity, reachedLevel), rng))
                 continue;
-            rewards[i].amount += amount;
-            return;
+            EquipmentSkinDefinition selected =
+                SelectFragmentEquipment(equipmentType, rarity, rng);
+            if (selected == null)
+                throw new InvalidOperationException(
+                    "Missing fragment reward for " + equipmentType + "/" + rarity);
+            AddOrMergeReward(rewards, selected, RollQuantity(rarity, rng));
         }
-        rewards.Add(new EquipmentFragmentReward
-        {
-            equipmentId = rewardId,
-            equipmentType = selected.FamilyKind,
-            rarity = selected.Rarity,
-            amount = amount,
-            requiredAmount = selected.RequiredFragments
-        });
     }
 
-    public static CollectionRarity RollFragmentRarity(Func<float> rng)
+    public static int GetEffectiveDropChance(
+        CollectionRarity rarity, int reachedLevel)
+    {
+        if (reachedLevel < FragmentDropSettings.MinimumReachedLevel)
+            return 0;
+        FragmentRarityDropRule rule = FragmentDropSettings.GetRule(rarity);
+        int bonusSteps = Mathf.Max(0,
+            (reachedLevel - FragmentDropSettings.MinimumReachedLevel) /
+            FragmentDropSettings.LevelsPerBonusStep);
+        return Mathf.Clamp(
+            rule.BaseChancePercent +
+            bonusSteps * rule.BonusChancePerStep, 0, 100);
+    }
+
+    public static bool RollPercent(int chancePercent, Func<float> rng)
     {
         if (rng == null)
             throw new ArgumentNullException("rng");
-        if (Mathf.Clamp01(rng()) <
-            FragmentDropSettings.HighRarityGroupChance)
-            return RollHighGroupRarity(rng);
-
-        // This second independent roll represents the requested 90% low group
-        // chance. The same group is the guaranteed fallback if it fails.
-        bool lowGroupSucceeded = Mathf.Clamp01(rng()) <
-            FragmentDropSettings.LowRarityGroupChance;
-        if (lowGroupSucceeded)
-            return RollLowGroupRarity(rng);
-        return RollLowGroupRarity(rng);
-    }
-
-    public static CollectionRarity RollLowGroupRarity(Func<float> rng)
-    {
-        if (rng == null)
-            throw new ArgumentNullException("rng");
-        int index = Mathf.Min(2,
-            Mathf.FloorToInt(Mathf.Clamp01(rng()) * 3f));
-        return index == 0 ? CollectionRarity.Common :
-            index == 1 ? CollectionRarity.Rare : CollectionRarity.Epic;
-    }
-
-    public static CollectionRarity RollHighGroupRarity(Func<float> rng)
-    {
-        if (rng == null)
-            throw new ArgumentNullException("rng");
-        int total = FragmentDropSettings.LegendaryWeight +
-            FragmentDropSettings.MythicWeight +
-            FragmentDropSettings.AncestralWeight;
-        int roll = Mathf.Min(total - 1,
-            Mathf.FloorToInt(Mathf.Clamp01(rng()) * total));
-        if (roll < FragmentDropSettings.LegendaryWeight)
-            return CollectionRarity.Legendary;
-        if (roll < FragmentDropSettings.LegendaryWeight +
-            FragmentDropSettings.MythicWeight)
-            return CollectionRarity.Mythic;
-        return CollectionRarity.Ancestral;
+        if (chancePercent <= 0)
+            return false;
+        if (chancePercent >= 100)
+            return true;
+        return Mathf.Clamp01(rng()) * 100f < chancePercent;
     }
 
     public static EquipmentSkinDefinition SelectFragmentEquipment(
@@ -678,26 +729,6 @@ public static class EquipmentFragmentRewardService
         return valid;
     }
 
-    public static float GetRarityWeight(
-        CollectionRarity rarity, int ignoredLevel)
-    {
-        switch (rarity)
-        {
-            case CollectionRarity.Common:
-            case CollectionRarity.Rare:
-            case CollectionRarity.Epic:
-                return 1f;
-            case CollectionRarity.Legendary:
-                return FragmentDropSettings.LegendaryWeight;
-            case CollectionRarity.Mythic:
-                return FragmentDropSettings.MythicWeight;
-            case CollectionRarity.Ancestral:
-                return FragmentDropSettings.AncestralWeight;
-            default:
-                return 0f;
-        }
-    }
-
     private static List<EquipmentSkinDefinition> Eligible(
         EquipmentFamilyKind? equipmentType, CollectionRarity rarity)
     {
@@ -738,18 +769,38 @@ public static class EquipmentFragmentRewardService
             ids.Add(pool[i].FragmentEquipmentId);
     }
 
-    private static int RollAmount(
+    public static int RollQuantity(
         CollectionRarity rarity, Func<float> rng)
     {
-        switch (rarity)
+        if (rng == null)
+            throw new ArgumentNullException("rng");
+        FragmentRarityDropRule rule = FragmentDropSettings.GetRule(rarity);
+        int range = rule.MaximumQuantity - rule.MinimumQuantity + 1;
+        int offset = Mathf.Min(range - 1,
+            Mathf.FloorToInt(Mathf.Clamp01(rng()) * range));
+        return rule.MinimumQuantity + offset;
+    }
+
+    private static void AddOrMergeReward(
+        List<EquipmentFragmentReward> rewards,
+        EquipmentSkinDefinition selected, int amount)
+    {
+        string rewardId = selected.FragmentEquipmentId;
+        for (int i = 0; i < rewards.Count; i++)
         {
-            case CollectionRarity.Common:
-                return 1 + Mathf.FloorToInt(rng() * 3f);
-            case CollectionRarity.Rare:
-                return 1 + Mathf.FloorToInt(rng() * 2f);
-            default:
-                return 1;
+            if (rewards[i].equipmentId != rewardId)
+                continue;
+            rewards[i].amount += amount;
+            return;
         }
+        rewards.Add(new EquipmentFragmentReward
+        {
+            equipmentId = rewardId,
+            equipmentType = selected.FamilyKind,
+            rarity = selected.Rarity,
+            amount = amount,
+            requiredAmount = selected.RequiredFragments
+        });
     }
 
     private static void ClearSavedReward(SaveData save)

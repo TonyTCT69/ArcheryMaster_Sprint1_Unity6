@@ -96,14 +96,14 @@ public sealed class IceArrowTests
     }
 
     [Test]
-    public void RewardCatalogIncludesIceAndRareWeightIsPositive()
+    public void RewardCatalogIncludesIceAndRareChanceIsPositive()
     {
         CollectionAssert.Contains((IEnumerable)Static(
             rewardType, "GetRewardableEquipmentIds"), Id);
         Type rarityType = Require("CollectionRarity");
         object rare = Enum.Parse(rarityType, "Rare");
-        Assert.Greater((float)Static(
-            rewardType, "GetRarityWeight", rare, 1), 0f);
+        Assert.Greater((int)Static(
+            rewardType, "GetEffectiveDropChance", rare, 10), 0);
     }
 
     [Test]
@@ -130,8 +130,15 @@ public sealed class IceArrowTests
 
     private static object Static(Type type,string name,params object[] args)
     {
-        MethodInfo method=type.GetMethod(
-            name,BindingFlags.Public|BindingFlags.Static);
+        MethodInfo method=null;
+        foreach(MethodInfo candidate in type.GetMethods(
+            BindingFlags.Public|BindingFlags.Static))
+            if(candidate.Name==name &&
+                candidate.GetParameters().Length==args.Length)
+            {
+                method=candidate;
+                break;
+            }
         Assert.NotNull(method,type.Name+"."+name);
         return method.Invoke(null,args);
     }
