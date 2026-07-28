@@ -401,8 +401,8 @@ public sealed class ItemInformationPopup : MonoBehaviour
                 equipLabel.text = "CONFIRMER";
                 SetCloseLabel("ANNULER");
                 description.text = "Débloquer " + skin.DisplayName + " ?\n\nCoût :\n" +
-                    skin.RequiredFragments + " fragments\n" +
-                    skin.CoinCost.ToString("N0") + " pièces d'or\n\nAppuyez à nouveau pour confirmer.";
+                    EquipmentUnlockService.RequiredFragmentsToUnlock +
+                    " fragments\n\nAppuyez à nouveau pour confirmer.";
                 return;
             }
             transactionBusy = true;
@@ -437,13 +437,9 @@ public sealed class ItemInformationPopup : MonoBehaviour
         UpgradeCost upgradeCost = maximum
             ? default(UpgradeCost)
             : EquipmentUpgradeSystem.GetCostForTargetLevel(upgradeLevel + 1);
-        bool rankOk = save.playerRank >= skin.RequiredRank;
         int requiredFragments = actionState == SkinActionState.Selected
             ? upgradeCost.fragmentCost : skin.RequiredFragments;
-        int requiredGold = actionState == SkinActionState.Selected
-            ? upgradeCost.goldCost : skin.CoinCost;
-        bool fragmentsOk = maximum || fragments >= requiredFragments;
-        bool goldOk = maximum || save.coins >= requiredGold;
+        int requiredGold = upgradeCost.goldCost;
         description.text = FormatUpgradeBonuses(
                 category, visualSkin.Rarity, upgradeLevel,
                 Mathf.Min(EquipmentUpgradeSystem.MaximumLevel, upgradeLevel + 1));
@@ -462,29 +458,42 @@ public sealed class ItemInformationPopup : MonoBehaviour
                     nextVisual.DisplayName;
             }
         }
-        if (!maximum)
+        bool unlocked = actionState == SkinActionState.Selected ||
+            actionState == SkinActionState.Available;
+        if (!maximum && unlocked)
             description.text +=
                 "\n\nFragments : " + fragments + " / " + requiredFragments +
                 "\nPièces d'or : " + save.coins.ToString("N0") + " / " +
                     requiredGold.ToString("N0");
+        else if (!unlocked)
+            description.text += "\n\nRang requis : " + skin.RequiredRank +
+                "\nFragments : " + fragments + " / " +
+                EquipmentUnlockService.RequiredFragmentsToUnlock;
         state.text = "NIVEAU " + upgradeLevel + " / " +
             EquipmentUpgradeSystem.MaximumLevel;
-        unlockCondition.text = maximum ? "Niveau maximum" :
-            rankOk && fragmentsOk && goldOk
-                ? "Toutes les conditions sont remplies"
-                : "Ressources insuffisantes";
-        equipLabel.text = category == CollectionCategory.Arrow
-            ? actionState == SkinActionState.Selected ? "ÉQUIPÉ" : "ÉQUIPER"
-            : actionState == SkinActionState.Selected
-            ? maximum ? "NIVEAU MAXIMUM" : "AMELIORER"
-            :
-            actionState == SkinActionState.Available ? "SELECTIONNER" :
-            "DEBLOQUER";
-        equipButton.interactable = category == CollectionCategory.Arrow
-            ? actionState != SkinActionState.Selected :
+        unlockCondition.text = actionState == SkinActionState.RankInsufficient
+            ? "Débloqué au rang " + skin.RequiredRank
+            : actionState == SkinActionState.FragmentsInsufficient
+                ? "Il manque " + Mathf.Max(0,
+                    EquipmentUnlockService.RequiredFragmentsToUnlock - fragments) +
+                    " fragments"
+                : actionState == SkinActionState.Unlockable
+                    ? "Prêt à débloquer"
+                    : maximum ? "Niveau maximum" : "Objet débloqué";
+        equipLabel.text = actionState == SkinActionState.Selected
+            ? category == CollectionCategory.Arrow
+                ? "ÉQUIPÉ"
+                : maximum ? "NIVEAU MAXIMUM" : "AMÉLIORER"
+            : actionState == SkinActionState.Available
+                ? "ÉQUIPER"
+                : actionState == SkinActionState.Unlockable
+                    ? "DÉBLOQUER"
+                    : "VERROUILLÉ";
+        equipButton.interactable =
             actionState == SkinActionState.Available ||
             actionState == SkinActionState.Unlockable ||
-            (actionState == SkinActionState.Selected &&
+            (category == CollectionCategory.Bow &&
+             actionState == SkinActionState.Selected &&
              EquipmentUpgradeSystem.CanUpgrade(save, category, skin));
         upgradeButton.gameObject.SetActive(category == CollectionCategory.Arrow);
         upgradeLabel.text = maximum ? "NIVEAU MAXIMUM" : "AMÉLIORER";

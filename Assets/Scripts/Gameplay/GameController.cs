@@ -4194,9 +4194,6 @@ public sealed class GameController : MonoBehaviour
         canShoot = false;
         ResetShotInput(0.30f);
 
-        if (UIManager.Instance != null)
-            UIManager.Instance.ShowGameOver();
-
         if (runWasNewComboRecord)
         {
             ShowNotification(
@@ -4208,6 +4205,8 @@ public sealed class GameController : MonoBehaviour
         EquipmentFragmentRewardService.TryGrantForRun(
             save, Mathf.Max(1, level), save.totalGames);
         SaveProgress();
+        if (UIManager.Instance != null)
+            UIManager.Instance.ShowGameOver();
         AchievementSystem.Synchronize(save);
         OnlineLeaderboardManager.NotifyValidatedGameOver(score);
         AudioManager.Instance.PlayGameOver();

@@ -566,7 +566,7 @@ public static class EquipmentFragmentRewardService
         Func<float> rng, List<EquipmentFragmentReward> rewards)
     {
         CollectionRarity rarity = forcedRarity ?? RollRarity(level, rng);
-        List<EquipmentSkinDefinition> pool = Eligible(rarity, level);
+        List<EquipmentSkinDefinition> pool = Eligible(rarity);
         if (pool.Count == 0)
             return;
         int index = Mathf.Min(pool.Count - 1, Mathf.FloorToInt(rng() * pool.Count));
@@ -592,8 +592,7 @@ public static class EquipmentFragmentRewardService
         });
     }
 
-    private static List<EquipmentSkinDefinition> Eligible(
-        CollectionRarity rarity, int level)
+    private static List<EquipmentSkinDefinition> Eligible(CollectionRarity rarity)
     {
         List<EquipmentSkinDefinition> result = new List<EquipmentSkinDefinition>();
         CollectionCategory[] categories = { CollectionCategory.Bow, CollectionCategory.Arrow };
@@ -603,39 +602,26 @@ public static class EquipmentFragmentRewardService
                 EquipmentCustomization.GetSortedSkins(categories[c]);
             for (int i = 0; i < skins.Count; i++)
                 if (skins[i].Rarity == rarity &&
-                    skins[i].RequiredRank <= Mathf.Max(1, level) &&
                     (skins[i].UnlockedByDefault || skins[i].RequiredFragments > 0) &&
                     !string.IsNullOrWhiteSpace(skins[i].FragmentEquipmentId))
                     result.Add(skins[i]);
         }
-        AddEvolvingEligible(result, EvolvingEquipmentFamilies.Bow, rarity, level);
-        AddEvolvingEligible(result, EvolvingEquipmentFamilies.Arrow, rarity, level);
         return result;
     }
 
-    private static void AddEvolvingEligible(List<EquipmentSkinDefinition> result,
-        EvolvingEquipmentFamily family, CollectionRarity rarity, int level)
+    public static IReadOnlyList<string> GetRewardableEquipmentIds()
     {
-        if (family == null || family.Tiers == null) return;
-        for (int i = 0; i < family.Tiers.Count; i++)
+        List<string> ids = new List<string>();
+        CollectionCategory[] categories = { CollectionCategory.Bow, CollectionCategory.Arrow };
+        for (int c = 0; c < categories.Length; c++)
         {
-            EvolvingEquipmentTier tier = family.Tiers[i];
-            int requiredRank = CollectionRarityRankRequirement.GetMinimumRank(tier.Rarity);
-            if (tier.Rarity != rarity || requiredRank > Mathf.Max(1, level)) continue;
-            UpgradeCost nextCost = EquipmentUpgradeSystem.GetCostForTargetLevel(
-                Mathf.Min(EquipmentUpgradeSystem.MaximumLevel, tier.MinimumLevel + 1));
-            result.Add(new EquipmentSkinDefinition
-            {
-                Id = tier.Id,
-                DisplayName = tier.DisplayName,
-                ResourcePath = tier.GameplayResourcePath,
-                FragmentEquipmentId = tier.Id,
-                Rarity = tier.Rarity,
-                FamilyKind = family.Kind,
-                RequiredRank = requiredRank,
-                RequiredFragments = nextCost.fragmentCost
-            });
+            List<EquipmentSkinDefinition> skins =
+                EquipmentCustomization.GetSortedSkins(categories[c]);
+            for (int i = 0; i < skins.Count; i++)
+                if (!string.IsNullOrWhiteSpace(skins[i].FragmentEquipmentId))
+                    ids.Add(skins[i].FragmentEquipmentId);
         }
+        return ids.AsReadOnly();
     }
 
     private static CollectionRarity RollRarity(int level, Func<float> rng)
@@ -645,7 +631,7 @@ public static class EquipmentFragmentRewardService
         for (int i = 0; i < weights.Length; i++)
         {
             CollectionRarity rarity = (CollectionRarity)i;
-            if (Eligible(rarity, level).Count > 0)
+            if (Eligible(rarity).Count > 0)
                 weights[i] = GetRarityWeight(rarity, level);
             total += weights[i];
         }
@@ -700,8 +686,19 @@ public static class EquipmentFragmentRewardService
     }
 }
 
+public enum UnlockResult
+{
+    Success,
+    RankTooLow,
+    NotEnoughFragments,
+    AlreadyUnlocked,
+    InvalidEquipment
+}
+
 public static class EquipmentUnlockService
 {
+    public const int RequiredFragmentsToUnlock = 10;
+
     public static bool CanUnlock(
         SaveData save, CollectionCategory category, EquipmentSkinDefinition skin)
     {
@@ -709,43 +706,57 @@ public static class EquipmentUnlockService
             EquipmentCustomization.GetUnlockedSkinIds(save, category).Contains(skin.Id))
             return false;
         return save.playerRank >= skin.RequiredRank &&
-            EquipmentFragmentInventory.HasEnoughFragments(
-                save, skin.FragmentEquipmentId, skin.RequiredFragments) &&
-            save.coins >= skin.CoinCost;
+            (skin.UnlockedByDefault ||
+             EquipmentFragmentInventory.HasEnoughFragments(
+                save, skin.FragmentEquipmentId, RequiredFragmentsToUnlock));
     }
 
     public static bool TryUnlock(
         SaveData save, CollectionCategory category, EquipmentSkinDefinition skin)
     {
-        if (!CanUnlock(save, category, skin))
-            return false;
+        return TryUnlockEquipment(save, category, skin) == UnlockResult.Success;
+    }
+
+    public static UnlockResult TryUnlockEquipment(
+        SaveData save, CollectionCategory category, EquipmentSkinDefinition skin)
+    {
+        if (save == null || skin == null)
+            return UnlockResult.InvalidEquipment;
+        List<string> unlocked =
+            EquipmentCustomization.GetUnlockedSkinIds(save, category);
+        if (unlocked.Contains(skin.Id))
+            return UnlockResult.AlreadyUnlocked;
+        if (save.playerRank < skin.RequiredRank)
+            return UnlockResult.RankTooLow;
+        int fragmentCost =
+            skin.UnlockedByDefault ? 0 : RequiredFragmentsToUnlock;
+        if (!EquipmentFragmentInventory.HasEnoughFragments(
+                save, skin.FragmentEquipmentId, fragmentCost))
+            return UnlockResult.NotEnoughFragments;
+
         // Conditions rechecked before either balance is mutated.
-        int oldCoins = save.coins;
         int oldFragments =
             EquipmentFragmentInventory.GetFragments(save, skin.FragmentEquipmentId);
         if (!EquipmentFragmentInventory.SpendFragments(
-                save, skin.FragmentEquipmentId, skin.RequiredFragments))
-            return false;
-        save.coins -= skin.CoinCost;
-        List<string> unlocked = EquipmentCustomization.GetUnlockedSkinIds(save, category);
+                save, skin.FragmentEquipmentId, fragmentCost))
+            return UnlockResult.NotEnoughFragments;
         if (!unlocked.Contains(skin.Id))
             unlocked.Add(skin.Id);
         else
         {
-            save.coins = oldCoins;
             EquipmentFragmentEntry entry = null;
             for (int i = 0; i < save.equipmentFragments.Count; i++)
                 if (save.equipmentFragments[i].equipmentId == skin.FragmentEquipmentId)
                     entry = save.equipmentFragments[i];
             if (entry != null) entry.amount = oldFragments;
-            return false;
+            return UnlockResult.AlreadyUnlocked;
         }
         if (GameManager.Instance != null &&
             GameManager.Instance.GetSharedSave() == save)
             GameManager.Instance.SaveGame();
         else
             SaveSystem.Save(save);
-        return true;
+        return UnlockResult.Success;
     }
 }
 

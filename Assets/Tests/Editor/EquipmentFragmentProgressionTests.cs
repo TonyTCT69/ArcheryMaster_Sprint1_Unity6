@@ -82,6 +82,66 @@ public sealed class EquipmentFragmentProgressionTests
     }
 
     [Test]
+    public void RewardCatalogContainsExactlyTwelveStableBowAndArrowIds()
+    {
+        var actual = new List<string>();
+        foreach (object id in (IEnumerable)Static(
+            serviceType, "GetRewardableEquipmentIds"))
+            actual.Add((string)id);
+        CollectionAssert.AreEquivalent(new[]
+        {
+            "bow_common", "bow_rare", "bow_epic", "bow_legendary",
+            "bow_mythic", "bow_ancestral", "arrow_common", "arrow_rare",
+            "arrow_epic", "arrow_legendary", "arrow_mythic",
+            "arrow_ancestral"
+        }, actual);
+        Assert.AreEqual(12, actual.Count);
+        foreach (string id in actual)
+        {
+            Assert.IsFalse(id.Contains("crossbow"));
+            Assert.IsFalse(id.Contains("bolt"));
+        }
+    }
+
+    [Test]
+    public void EveryRewardHasAnIconAndPositiveRarityWeight()
+    {
+        foreach (string categoryName in new[] { "Bow", "Arrow" })
+        {
+            object category = Enum.Parse(categoryType, categoryName);
+            IList skins = (IList)Static(
+                customizationType, "GetSortedSkins", category);
+            foreach (object skin in skins)
+            {
+                Assert.IsNotEmpty((string)Field(skin, "ResourcePath"));
+                object rarity = Field(skin, "Rarity");
+                Assert.Greater((float)Static(
+                    serviceType, "GetRarityWeight", rarity, 1), 0f);
+            }
+        }
+    }
+
+    [Test]
+    public void LowRankAndActiveEquipmentDoNotFilterHighRarityFragments()
+    {
+        object save = EligibleSave();
+        Set(save, "playerRank", 1);
+        Set(save, "selectedWeaponSkinId", "bow_common");
+        Set(save, "selectedProjectileSkinId", "arrow_common");
+        var random = new Random(9147);
+        var seen = new HashSet<string>();
+        for (int run = 1; run <= 20000; run++)
+        {
+            IList rewards = Grant(save, 100, run,
+                () => (float)random.NextDouble());
+            foreach (object reward in rewards)
+                seen.Add((string)Field(reward, "equipmentId"));
+        }
+        Assert.IsTrue(seen.Contains("bow_ancestral"));
+        Assert.IsTrue(seen.Contains("arrow_ancestral"));
+    }
+
+    [Test]
     public void TenThousandRunsCoverCatalogCategoriesAndMixedRarities()
     {
         object save = EligibleSave();

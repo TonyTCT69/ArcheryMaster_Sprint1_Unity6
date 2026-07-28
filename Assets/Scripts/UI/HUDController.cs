@@ -43,8 +43,9 @@ public sealed class HUDController : MonoBehaviour
     private Text gameOverScoreValue;
     private Text gameOverEarnedXpValue;
     private Text gameOverEarnedCoinsValue;
-    private Text gameOverFragmentValue;
-    private RawImage gameOverFragmentIcon;
+    private GameObject gameOverFragmentPanel;
+    private RectTransform gameOverFragmentContent;
+    private string gameOverFragmentSignature = "";
     private bool gameOverActionHandled;
 
     private Rect lastSafeArea;
@@ -1259,26 +1260,7 @@ public sealed class HUDController : MonoBehaviour
                 )
             );
 
-        gameOverFragmentValue =
-            CreateStatLine(
-                panel,
-                "FRAGMENTS OBTENUS",
-                new Vector2(
-                    0f,
-                    -130f
-                )
-            );
-
-        GameObject fragmentIconObject = new GameObject("FragmentSkinIcon");
-        fragmentIconObject.transform.SetParent(panel, false);
-        gameOverFragmentIcon = fragmentIconObject.AddComponent<RawImage>();
-        gameOverFragmentIcon.raycastTarget = false;
-        RectTransform fragmentIconRect =
-            gameOverFragmentIcon.rectTransform;
-        fragmentIconRect.anchorMin =
-            fragmentIconRect.anchorMax = new Vector2(0.5f, 0.5f);
-        fragmentIconRect.sizeDelta = new Vector2(72f, 72f);
-        fragmentIconRect.anchoredPosition = new Vector2(-335f, -130f);
+        CreateFragmentRewardPanel(panel);
 
         Vector2 gameOverButtonSize =
             new Vector2(
@@ -1325,6 +1307,138 @@ public sealed class HUDController : MonoBehaviour
         gameOverOverlay.SetActive(
             false
         );
+    }
+
+    private void CreateFragmentRewardPanel(RectTransform parent)
+    {
+        gameOverFragmentPanel = new GameObject("FragmentRewardsPanel");
+        gameOverFragmentPanel.transform.SetParent(parent, false);
+        Image background = gameOverFragmentPanel.AddComponent<Image>();
+        background.sprite = FruitGardenUITheme.GetPanelSprite();
+        background.type = background.sprite != null
+            ? Image.Type.Sliced : Image.Type.Simple;
+        background.color = new Color(0.19f, 0.08f, 0.025f, 0.98f);
+        Outline outline = gameOverFragmentPanel.AddComponent<Outline>();
+        outline.effectColor = FruitGardenUITheme.RipeGold;
+        outline.effectDistance = new Vector2(3f, -3f);
+        RectTransform panelRect = background.rectTransform;
+        panelRect.anchorMin = panelRect.anchorMax =
+            new Vector2(0.5f, 0.5f);
+        panelRect.sizeDelta = new Vector2(760f, 210f);
+        panelRect.anchoredPosition = new Vector2(0f, -175f);
+
+        Text title = CreateText(panelRect, "Title", "FRAGMENTS OBTENUS", 22,
+            FontStyle.Bold, TextAnchor.MiddleCenter,
+            FruitGardenUITheme.RipeGold);
+        RectTransform titleRect = title.rectTransform;
+        titleRect.anchorMin = new Vector2(0f, 1f);
+        titleRect.anchorMax = new Vector2(1f, 1f);
+        titleRect.pivot = new Vector2(0.5f, 1f);
+        titleRect.sizeDelta = new Vector2(0f, 42f);
+        titleRect.anchoredPosition = new Vector2(0f, -8f);
+
+        GameObject viewport = new GameObject("Viewport");
+        viewport.transform.SetParent(panelRect, false);
+        RectTransform viewportRect = viewport.AddComponent<RectTransform>();
+        viewportRect.anchorMin = Vector2.zero;
+        viewportRect.anchorMax = Vector2.one;
+        viewportRect.offsetMin = new Vector2(22f, 15f);
+        viewportRect.offsetMax = new Vector2(-22f, -54f);
+        viewport.AddComponent<RectMask2D>();
+
+        GameObject contentObject = new GameObject("Rewards");
+        contentObject.transform.SetParent(viewport.transform, false);
+        gameOverFragmentContent = contentObject.AddComponent<RectTransform>();
+        gameOverFragmentContent.anchorMin = new Vector2(0f, 1f);
+        gameOverFragmentContent.anchorMax = new Vector2(1f, 1f);
+        gameOverFragmentContent.pivot = new Vector2(0.5f, 1f);
+        gameOverFragmentContent.anchoredPosition = Vector2.zero;
+        GridLayoutGroup grid = contentObject.AddComponent<GridLayoutGroup>();
+        grid.cellSize = new Vector2(345f, 66f);
+        grid.spacing = new Vector2(18f, 8f);
+        grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+        grid.constraintCount = 2;
+        grid.childAlignment = TextAnchor.UpperCenter;
+        ContentSizeFitter fitter = contentObject.AddComponent<ContentSizeFitter>();
+        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        ScrollRect scroll = gameOverFragmentPanel.AddComponent<ScrollRect>();
+        scroll.viewport = viewportRect;
+        scroll.content = gameOverFragmentContent;
+        scroll.horizontal = false;
+        scroll.vertical = true;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = 24f;
+    }
+
+    private void RefreshFragmentRewardPanel(
+        System.Collections.Generic.IReadOnlyList<EquipmentFragmentReward> rewards)
+    {
+        if (gameOverFragmentPanel == null || gameOverFragmentContent == null)
+            return;
+        gameOverFragmentPanel.SetActive(rewards != null && rewards.Count > 0);
+        if (rewards == null || rewards.Count == 0)
+        {
+            gameOverFragmentSignature = "";
+            return;
+        }
+
+        System.Text.StringBuilder signature = new System.Text.StringBuilder();
+        for (int i = 0; i < rewards.Count; i++)
+            signature.Append(rewards[i].equipmentId).Append(':')
+                .Append(rewards[i].amount).Append(';');
+        if (signature.ToString() == gameOverFragmentSignature)
+            return;
+        gameOverFragmentSignature = signature.ToString();
+
+        for (int i = gameOverFragmentContent.childCount - 1; i >= 0; i--)
+            Destroy(gameOverFragmentContent.GetChild(i).gameObject);
+        for (int i = 0; i < rewards.Count; i++)
+        {
+            EquipmentFragmentReward reward = rewards[i];
+            CollectionCategory category =
+                reward.equipmentType == EquipmentFamilyKind.Weapon
+                    ? CollectionCategory.Bow : CollectionCategory.Arrow;
+            EquipmentSkinDefinition skin =
+                EquipmentCustomization.GetSkin(category, reward.equipmentId);
+            if (skin == null)
+                continue;
+
+            GameObject row = new GameObject("Reward_" + reward.equipmentId);
+            row.transform.SetParent(gameOverFragmentContent, false);
+            Image rowBackground = row.AddComponent<Image>();
+            rowBackground.sprite = FruitGardenUITheme.GetButtonSprite();
+            rowBackground.type = rowBackground.sprite != null
+                ? Image.Type.Sliced : Image.Type.Simple;
+            rowBackground.color = new Color(0.31f, 0.14f, 0.04f, 0.92f);
+
+            GameObject iconObject = new GameObject("Icon");
+            iconObject.transform.SetParent(row.transform, false);
+            RawImage icon = iconObject.AddComponent<RawImage>();
+            icon.texture = Resources.Load<Texture2D>(skin.ResourcePath);
+            icon.raycastTarget = false;
+            RectTransform iconRect = icon.rectTransform;
+            iconRect.anchorMin = iconRect.anchorMax = new Vector2(0f, 0.5f);
+            iconRect.pivot = new Vector2(0f, 0.5f);
+            iconRect.sizeDelta = new Vector2(54f, 54f);
+            iconRect.anchoredPosition = new Vector2(9f, 0f);
+
+            Text name = CreateText(row.transform, "Name", skin.DisplayName, 17,
+                FontStyle.Bold, TextAnchor.MiddleLeft, Color.white);
+            name.rectTransform.anchorMin = Vector2.zero;
+            name.rectTransform.anchorMax = Vector2.one;
+            name.rectTransform.offsetMin = new Vector2(72f, 5f);
+            name.rectTransform.offsetMax = new Vector2(-72f, -5f);
+
+            Text amount = CreateText(row.transform, "Amount",
+                "x" + reward.amount, 25, FontStyle.Bold,
+                TextAnchor.MiddleCenter, FruitGardenUITheme.RipeGold);
+            RectTransform amountRect = amount.rectTransform;
+            amountRect.anchorMin = amountRect.anchorMax = new Vector2(1f, 0.5f);
+            amountRect.pivot = new Vector2(1f, 0.5f);
+            amountRect.sizeDelta = new Vector2(66f, 54f);
+            amountRect.anchoredPosition = new Vector2(-8f, 0f);
+        }
     }
 
     private GameObject CreateModalRoot(
@@ -1814,38 +1928,7 @@ public sealed class HUDController : MonoBehaviour
                     GameManager.Instance != null
                         ? GameManager.Instance.GetSharedSave()
                         : SaveSystem.Load());
-            if (fragmentRewards.Count > 0)
-            {
-                System.Text.StringBuilder rewardText = new System.Text.StringBuilder();
-                EquipmentSkinDefinition firstSkin = null;
-                for (int i = 0; i < fragmentRewards.Count; i++)
-                {
-                    EquipmentFragmentReward fragmentReward = fragmentRewards[i];
-                    CollectionCategory category =
-                        fragmentReward.equipmentType == EquipmentFamilyKind.Weapon
-                            ? CollectionCategory.Bow : CollectionCategory.Arrow;
-                    EquipmentSkinDefinition skin =
-                        EquipmentCustomization.GetSkin(category, fragmentReward.equipmentId);
-                    if (firstSkin == null)
-                        firstSkin = skin;
-                    if (rewardText.Length > 0)
-                        rewardText.Append("\n");
-                    rewardText.Append(skin != null ? skin.DisplayName : fragmentReward.equipmentId);
-                    rewardText.Append(" [").Append(fragmentReward.rarity).Append("]  +");
-                    rewardText.Append(fragmentReward.amount);
-                }
-                gameOverFragmentValue.text = rewardText.ToString();
-                gameOverFragmentIcon.texture = firstSkin != null
-                    ? Resources.Load<Texture2D>(firstSkin.ResourcePath)
-                    : null;
-                gameOverFragmentIcon.gameObject.SetActive(
-                    gameOverFragmentIcon.texture != null);
-            }
-            else
-            {
-                gameOverFragmentValue.text = "Aucun fragment obtenu";
-                gameOverFragmentIcon.gameObject.SetActive(false);
-            }
+            RefreshFragmentRewardPanel(fragmentRewards);
         }
 
         pauseButton.gameObject.SetActive(

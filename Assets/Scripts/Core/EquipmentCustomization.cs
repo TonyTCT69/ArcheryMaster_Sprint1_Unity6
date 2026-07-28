@@ -119,11 +119,11 @@ public static class EquipmentCustomization
         if(!EquipmentRankAccess.CanUseEquipment(s,skin))return SkinActionState.RankInsufficient;
         if(GetSelectedSkinId(s,c)==skin.Id)return SkinActionState.Selected;if(GetUnlockedSkinIds(s,c).Contains(skin.Id))return SkinActionState.Available;
         if(!EquipmentFragmentInventory.HasEnoughFragments(s,skin.FragmentEquipmentId,skin.RequiredFragments))return SkinActionState.FragmentsInsufficient;
-        return s.coins<skin.CoinCost?SkinActionState.CoinsInsufficient:SkinActionState.Unlockable;
+        return SkinActionState.Unlockable;
     }
     public static bool TryUnlock(SaveData s,CollectionCategory c,string id)
     {
-        var skin=GetSkin(c,id);if(s==null||skin==null)return false;var list=GetUnlockedSkinIds(s,c);if(list.Contains(id))return true;
+        var skin=GetSkin(c,id);if(s==null||skin==null)return false;var list=GetUnlockedSkinIds(s,c);if(list.Contains(id))return false;
         return EquipmentUnlockService.TryUnlock(s,c,skin);
     }
     public static bool Select(SaveData s,CollectionCategory c,string id)
@@ -140,18 +140,8 @@ public static class EquipmentCustomization
     }
     public static string TargetStableId(int id){switch(id){case 0:return "apple";case 1:return "grapes";case 2:return "pineapple";case 3:return "banana";case 4:return "watermelon";case 6:return "lemon";case 7:return "orange";case 8:return "pear";case 9:return "strawberry";case 10:return "tomato";case 11:return "carrot";case 12:return "pepper";case 13:return "cucumber";case 14:return "eggplant";case 15:return "onion";case 16:return "corn";case 17:return "broccoli";case 18:return "raspberry";case 19:return "cherries";case 20:return "melon";case 21:return "lychee";case 22:return "mango";case 23:return "dragon_fruit";case 24:return "papaya";case 25:return "guava";default:return "target_"+id;}}
     public static int GetLegacyId(EquipmentFamilyDefinition f,string id){if(f!=null)foreach(var s in f.Skins)if(s.Id==id&&s.LegacyId>=0)return s.LegacyId;return 0;}
-    private static EquipmentFamilyDefinition Family(string id,string name,EquipmentFamilyKind kind,string compatible,EquipmentSkinDefinition[] skins){for(int i=0;i<skins.Length;i++)if(skins[i]!=null){skins[i].DisplayOrder=i;skins[i].FamilyKind=kind;skins[i].FragmentEquipmentId=skins[i].Id;if(!skins[i].UnlockedByDefault&&skins[i].LegacyId>=0){skins[i].RequiredFragments=FragmentCost(kind,skins[i].Rarity);skins[i].CoinCost=GoldCost(kind,skins[i].Rarity);}else skins[i].RequiredFragments=0;}return new EquipmentFamilyDefinition{Id=id,DisplayName=name,Kind=kind,CompatibleFamilyId=compatible,WeaponType=WeaponType.Bow,ProjectileType=ProjectileType.Arrow,Skins=new List<EquipmentSkinDefinition>(skins)};}
+    private static EquipmentFamilyDefinition Family(string id,string name,EquipmentFamilyKind kind,string compatible,EquipmentSkinDefinition[] skins){for(int i=0;i<skins.Length;i++)if(skins[i]!=null){skins[i].DisplayOrder=i;skins[i].FamilyKind=kind;skins[i].FragmentEquipmentId=skins[i].Id;if(!skins[i].UnlockedByDefault&&skins[i].LegacyId>=0){skins[i].RequiredFragments=EquipmentUnlockService.RequiredFragmentsToUnlock;skins[i].CoinCost=0;}else skins[i].RequiredFragments=0;}return new EquipmentFamilyDefinition{Id=id,DisplayName=name,Kind=kind,CompatibleFamilyId=compatible,WeaponType=WeaponType.Bow,ProjectileType=ProjectileType.Arrow,Skins=new List<EquipmentSkinDefinition>(skins)};}
     private static EquipmentSkinDefinition Skin(string id,string name,CollectionRarity rarity,string path,int rank,SkinUnlockObjectiveType type,int required,int cost,int legacy,bool def=false,string target=""){return new EquipmentSkinDefinition{Id=id,DisplayName=name,Rarity=rarity,ResourcePath=path,RequiredRank=rank,UnlockObjective=new SkinUnlockObjectiveDefinition(type,required,target),CoinCost=cost,LegacyId=legacy,UnlockedByDefault=def};}
-    private static int FragmentCost(EquipmentFamilyKind kind,CollectionRarity rarity)
-    {
-        if(kind==EquipmentFamilyKind.Projectile){switch(rarity){case CollectionRarity.Common:return 8;case CollectionRarity.Rare:return 16;case CollectionRarity.Epic:return 28;case CollectionRarity.Legendary:return 45;case CollectionRarity.Mythic:return 65;default:return 100;}}
-        switch(rarity){case CollectionRarity.Common:return 10;case CollectionRarity.Rare:return 20;case CollectionRarity.Epic:return 35;case CollectionRarity.Legendary:return 55;case CollectionRarity.Mythic:return 80;default:return 120;}
-    }
-    private static int GoldCost(EquipmentFamilyKind kind,CollectionRarity rarity)
-    {
-        if(kind==EquipmentFamilyKind.Projectile){switch(rarity){case CollectionRarity.Common:return 350;case CollectionRarity.Rare:return 1000;case CollectionRarity.Epic:return 2500;case CollectionRarity.Legendary:return 5000;case CollectionRarity.Mythic:return 9000;default:return 15000;}}
-        switch(rarity){case CollectionRarity.Common:return 500;case CollectionRarity.Rare:return 1500;case CollectionRarity.Epic:return 3500;case CollectionRarity.Legendary:return 7000;case CollectionRarity.Mythic:return 12000;default:return 20000;}
-    }
     private static void Ensure(SaveData s){if(s.unlockedWeaponSkinIds==null)s.unlockedWeaponSkinIds=new List<string>();if(s.unlockedProjectileSkinIds==null)s.unlockedProjectileSkinIds=new List<string>();if(s.targetHitCountsById==null)s.targetHitCountsById=new List<TargetHitCountData>();}
     private static void MigrateMask(int mask,List<EquipmentSkinDefinition> skins,List<string> to){foreach(var skin in skins)if(skin.LegacyId>=0&&(mask&(1<<skin.LegacyId))!=0)Add(to,skin.Id);}
     private static string Legacy(EquipmentFamilyDefinition f,int legacy,string fallback){foreach(var s in f.Skins)if(s.LegacyId==legacy)return s.Id;return fallback;}
