@@ -505,6 +505,14 @@ public sealed class GameController : MonoBehaviour
     private float bowReleaseStrength;
     private float bowReleaseSeed;
     private float bowReleaseBaseLocalAngle;
+    private float currentAimAngle;
+    private float lockedShotAngle;
+    private Vector2 lockedShotDirection;
+    private Vector3 lockedSpawnPosition;
+    private Quaternion lockedSpawnRotation;
+    private Quaternion lockedAimRootRotation;
+    private bool isShotAngleLocked;
+    private bool projectileReleased;
 
     private int lastXpGain;
     private int earnedXpThisRun;
@@ -876,6 +884,12 @@ public sealed class GameController : MonoBehaviour
         {
             ReleaseTouchShot();
         }
+    }
+
+    private void LateUpdate()
+    {
+        if (isShotAngleLocked && !projectileReleased && bowPivot != null)
+            bowPivot.rotation = lockedAimRootRotation;
     }
 
     private void HandleMenuButtons()
@@ -2938,6 +2952,9 @@ public sealed class GameController : MonoBehaviour
             NormalizeAngle(
                 bowPivot.eulerAngles.z
             );
+        currentAimAngle = GetCurrentShotAngle();
+        isShotAngleLocked = false;
+        projectileReleased = false;
 
         // Aucun changement de cadrage pendant la charge.
         targetCameraSize = normalCameraSize;
@@ -3057,6 +3074,33 @@ public sealed class GameController : MonoBehaviour
                 0f,
                 angle
             );
+        currentAimAngle = GetCurrentShotAngle();
+    }
+
+    private float GetCurrentShotAngle()
+    {
+        Vector2 direction = arrowSpawn != null
+            ? (Vector2)arrowSpawn.right
+            : (Vector2)bowPivot.right;
+        return Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+    }
+
+    private void LockShotAimSnapshot()
+    {
+        currentAimAngle = GetCurrentShotAngle();
+        lockedShotAngle = currentAimAngle;
+        lockedShotDirection = DirectionFromAngle(lockedShotAngle);
+        lockedSpawnPosition = arrowSpawn.position;
+        lockedSpawnRotation = Quaternion.Euler(0f, 0f, lockedShotAngle);
+        lockedAimRootRotation = bowPivot.rotation;
+        isShotAngleLocked = true;
+        projectileReleased = false;
+    }
+
+    private static Vector2 DirectionFromAngle(float angle)
+    {
+        float radians = angle * Mathf.Deg2Rad;
+        return new Vector2(Mathf.Cos(radians), Mathf.Sin(radians)).normalized;
     }
 
     private static float NormalizeAngle(
@@ -3099,9 +3143,7 @@ public sealed class GameController : MonoBehaviour
 
         // V3 : arbalètes et carreaux sont uniquement cosmétiques.
         float power = GetFinalShotPower();
-        Vector3 spawnPosition = arrowSpawn.position;
-        Quaternion spawnRotation = arrowSpawn.rotation;
-        Vector2 launchDirection = ((Vector2)arrowSpawn.right).normalized;
+        LockShotAimSnapshot();
 
         SetEvoraWeaponAnimationState(EvoraWeaponAnimationState.Fire);
         if (activeWeaponVisualProfile != null)
@@ -3112,9 +3154,9 @@ public sealed class GameController : MonoBehaviour
                 loadedArrowBody,
                 arrowController,
                 power,
-                spawnPosition,
-                spawnRotation,
-                launchDirection));
+                lockedSpawnPosition,
+                lockedSpawnRotation,
+                lockedShotDirection));
             return;
         }
 
@@ -3123,9 +3165,9 @@ public sealed class GameController : MonoBehaviour
             loadedArrowBody,
             arrowController,
             power,
-            spawnPosition,
-            spawnRotation,
-            launchDirection);
+            lockedSpawnPosition,
+            lockedSpawnRotation,
+            lockedShotDirection);
     }
 
     private IEnumerator ReleaseLoadedBoltAtAnimationEvent(
@@ -3148,20 +3190,14 @@ public sealed class GameController : MonoBehaviour
             yield break;
         }
 
-        Vector3 eventSpawnPosition = arrowSpawn != null
-            ? arrowSpawn.position : spawnPosition;
-        Quaternion eventSpawnRotation = arrowSpawn != null
-            ? arrowSpawn.rotation : spawnRotation;
-        Vector2 eventLaunchDirection = arrowSpawn != null
-            ? ((Vector2)arrowSpawn.right).normalized : launchDirection;
         AnimationEvent_ReleaseLoadedBolt(
             bolt,
             boltBody,
             arrowController,
             power,
-            eventSpawnPosition,
-            eventSpawnRotation,
-            eventLaunchDirection);
+            spawnPosition,
+            spawnRotation,
+            launchDirection);
     }
 
     // Equivalent procédural d'un Animation Event : l'arme reste dynamique,
@@ -3176,6 +3212,8 @@ public sealed class GameController : MonoBehaviour
         Vector2 launchDirection)
     {
         evoraReleaseEventPending = false;
+        projectileReleased = true;
+        evoraWeaponAnimationStartedAt = Time.unscaledTime;
         SpriteRenderer projectileRenderer = bolt.GetComponent<SpriteRenderer>();
         if (projectileRenderer != null)
             projectileRenderer.enabled = true;
@@ -3188,6 +3226,7 @@ public sealed class GameController : MonoBehaviour
         bolt.transform.SetPositionAndRotation(spawnPosition, spawnRotation);
         boltBody.bodyType = RigidbodyType2D.Dynamic;
         boltBody.linearVelocity = launchDirection * power;
+        isShotAngleLocked = false;
 
         TrailRenderer trail = bolt.GetComponent<TrailRenderer>();
         if (trail != null)
@@ -3311,6 +3350,16 @@ public sealed class GameController : MonoBehaviour
                 bodyRotation = activeWeaponVisualProfile.aimBodyRotation;
                 break;
             case EvoraWeaponAnimationState.Fire:
+                if (evoraReleaseEventPending)
+                {
+                    weaponPosition =
+                        activeWeaponVisualProfile.aimingWeaponOffset;
+                    weaponRotation =
+                        activeWeaponVisualProfile.aimingWeaponRotation;
+                    bodyPosition = activeWeaponVisualProfile.aimBodyOffset;
+                    bodyRotation = activeWeaponVisualProfile.aimBodyRotation;
+                    break;
+                }
                 float fireT = Smooth01(
                     elapsed / activeWeaponVisualProfile.recoilDuration);
                 weaponPosition = Vector2.Lerp(
