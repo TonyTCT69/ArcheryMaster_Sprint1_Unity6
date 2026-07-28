@@ -98,6 +98,13 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         IReadOnlyList<CollectionItemData> items = CollectionManager.Instance.GetDisplayItems(category);
         if (!filtersTargets && (category == CollectionCategory.Bow || category == CollectionCategory.Arrow))
         {
+            if (category == CollectionCategory.Arrow)
+            {
+                CreateProjectileCards();
+                Canvas.ForceUpdateCanvases();
+                ConfigureNavigation();
+                return;
+            }
             if (!string.IsNullOrEmpty(evolvingFamilyId))
             {
                 CreateEvolvingCards();
@@ -130,6 +137,83 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
                     break;
                 }
             }
+        }
+    }
+
+    private void CreateProjectileCards()
+    {
+        SaveData save = GameManager.Instance != null
+            ? GameManager.Instance.GetSharedSave() : SaveSystem.Load();
+        if (save == null) return;
+        EquipmentCustomization.Migrate(save);
+        List<EquipmentSkinDefinition> projectiles =
+            EquipmentCustomization.GetSortedSkins(CollectionCategory.Arrow);
+        string selected = EquipmentCustomization.GetSelectedSkinId(
+            save, CollectionCategory.Arrow);
+        for (int i = 0; i < projectiles.Count; i++)
+        {
+            EquipmentSkinDefinition projectile = projectiles[i];
+            SkinActionState actionState = EquipmentCustomization.GetState(
+                save, CollectionCategory.Arrow, projectile);
+            bool equipped = projectile.Id == selected &&
+                actionState == SkinActionState.Selected;
+            int fragments = EquipmentFragmentInventory.GetFragments(
+                save, projectile.FragmentEquipmentId);
+
+            GameObject card = CreateImage("Projectile_" + projectile.Id, content,
+                FruitGardenUITheme.GetPanelSprite(),
+                new Color(0.72f, 0.57f, 0.34f, 1f));
+            Outline frameOutline = card.AddComponent<Outline>();
+            frameOutline.effectColor = equipped
+                ? FruitGardenUITheme.LeafGreen
+                : new Color(0.31f, 0.14f, 0.04f, 1f);
+            frameOutline.enabled = equipped;
+            GameObject ribbon = CreateImage("NameRibbon", card.transform,
+                FruitGardenUITheme.GetButtonSprite(), Color.white);
+            SetRect(ribbon.GetComponent<RectTransform>(), 0.06f, 0.84f, 0.94f, 0.97f);
+            CreateText("Name", ribbon.transform, projectile.DisplayName, 19,
+                FruitGardenUITheme.Cream);
+            GameObject previewFrame = CreateImage("PreviewFrame", card.transform,
+                FruitGardenUITheme.GetPanelSprite(),
+                new Color(0.16f, 0.075f, 0.025f, 1f));
+            SetRect(previewFrame.GetComponent<RectTransform>(),
+                0.12f, 0.39f, 0.88f, 0.81f);
+            CreatePreview(previewFrame.transform,
+                Resources.Load<Texture2D>(projectile.ResourcePath), true);
+            Text rarityLabel = CreateText("Rarity", card.transform,
+                CollectionManager.GetRarityLabel(projectile.Rarity), 16,
+                CollectionManager.GetRarityColor(projectile.Rarity));
+            SetRect(rarityLabel.rectTransform, 0.08f, 0.29f, 0.92f, 0.38f);
+            Text progress = CreateText("Progress", card.transform,
+                actionState == SkinActionState.RankInsufficient
+                    ? "RANG REQUIS : " + projectile.RequiredRank +
+                      "\nFRAGMENTS : " + fragments + " / " +
+                      projectile.RequiredFragments
+                    : "FRAGMENTS : " + fragments + " / " +
+                      projectile.RequiredFragments,
+                15, new Color(0.30f, 0.20f, 0.12f, 1f));
+            SetRect(progress.rectTransform, 0.06f, 0.14f, 0.94f, 0.29f);
+            GameObject action = CreateImage("Action", card.transform,
+                FruitGardenUITheme.GetButtonSprite(),
+                equipped ? FruitGardenUITheme.LeafGreen :
+                actionState == SkinActionState.RankInsufficient
+                    ? new Color(0.42f, 0.39f, 0.34f, 1f) : Color.white);
+            SetRect(action.GetComponent<RectTransform>(),
+                0.08f, 0.025f, 0.92f, 0.145f);
+            string status = equipped ? "ÉQUIPÉ" :
+                actionState == SkinActionState.Available ? "ÉQUIPER" :
+                actionState == SkinActionState.Unlockable ? "DÉBLOQUER" :
+                actionState == SkinActionState.FragmentsInsufficient
+                    ? "FRAGMENTS INSUFFISANTS" : "VERROUILLÉ";
+            CreateText("Status", action.transform, status, 17,
+                FruitGardenUITheme.Cream);
+            Button button = card.AddComponent<Button>();
+            button.targetGraphic = card.GetComponent<Image>();
+            FruitGardenUITheme.ConfigureArmoryItemButton(button);
+            string projectileId = projectile.Id;
+            button.onClick.AddListener(() => informationPopup.ShowSkin(
+                CollectionCategory.Arrow, projectileId, button));
+            cards.Add(button);
         }
     }
 

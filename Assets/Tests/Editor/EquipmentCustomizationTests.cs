@@ -85,7 +85,7 @@ public sealed class EquipmentCustomizationTests
     }
 
     [TestCase("Bow", "Common,Rare,Epic,Legendary,Mythic,Ancestral")]
-    [TestCase("Arrow", "Common,Rare,Epic,Legendary,Mythic,Ancestral")]
+    [TestCase("Arrow", "Common,Rare,Rare,Epic,Legendary,Mythic,Ancestral")]
     public void ArmorySkinCatalogsUseOfficialRarityOrder(
         string category,
         string expected)

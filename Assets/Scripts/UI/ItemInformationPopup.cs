@@ -140,6 +140,12 @@ public sealed class ItemInformationPopup : MonoBehaviour
 
     public void ShowFamily(CollectionCategory selectedCategory, Button source)
     {
+        ShowSkin(selectedCategory, null, source);
+    }
+
+    public void ShowSkin(
+        CollectionCategory selectedCategory, string skinId, Button source)
+    {
         EquipmentFamilyDefinition family = EquipmentCustomization.GetFamily(selectedCategory);
         if (root == null || family == null) return;
         category = selectedCategory;
@@ -154,7 +160,9 @@ public sealed class ItemInformationPopup : MonoBehaviour
         string selected = EquipmentCustomization.GetSelectedSkinId(CurrentSave(), category);
         skinIndex = 0;
         for (int i = 0; i < displayedSkins.Count; i++)
-            if (displayedSkins[i].Id == selected) skinIndex = i;
+            if (displayedSkins[i].Id ==
+                (string.IsNullOrEmpty(skinId) ? selected : skinId))
+                skinIndex = i;
         bool singleArrow = category == CollectionCategory.Arrow;
         previousButton.gameObject.SetActive(!singleArrow);
         nextButton.gameObject.SetActive(!singleArrow);

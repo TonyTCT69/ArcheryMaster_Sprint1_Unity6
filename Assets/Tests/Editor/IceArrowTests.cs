@@ -31,11 +31,20 @@ public sealed class IceArrowTests
     public void CatalogDefinitionIsComplete()
     {
         object arrow = Enum.Parse(categoryType, "Arrow");
+        IList sorted = (IList)Static(customizationType, "GetSortedSkins", arrow);
         object ice = Static(customizationType, "GetSkin", arrow, Id);
         Assert.NotNull(ice);
+        Assert.AreEqual(7, sorted.Count);
+        Assert.AreEqual(Id, Field(sorted[2], "Id"));
+        Assert.AreEqual("arrow_rare", Field(sorted[1], "Id"));
+        Assert.AreEqual("arrow_epic", Field(sorted[3], "Id"));
+        Assert.AreEqual("Projectile", Field(ice, "FamilyKind").ToString());
         Assert.AreEqual("Rare", Field(ice, "Rarity").ToString());
         Assert.AreEqual(20, Field(ice, "RequiredRank"));
         Assert.AreEqual(10, Field(ice, "RequiredFragments"));
+        Assert.AreEqual(2, Field(ice, "DisplayOrder"));
+        Assert.AreEqual(Id, Field(ice, "FragmentEquipmentId"));
+        Assert.AreEqual("Flèche de glace", Field(ice, "DisplayName"));
         Assert.AreEqual(6f, Static(powerType,
             "GetArrowPowerModifierPercent", 1));
         Assert.NotNull(Resources.Load<Texture2D>((string)Field(ice, "ResourcePath")));
@@ -46,6 +55,27 @@ public sealed class IceArrowTests
         Assert.IsNotEmpty((string)Field(effect, "TrailPrefabId"));
         Assert.IsNotEmpty((string)Field(effect, "ImpactPrefabId"));
         Assert.IsNotEmpty((string)Field(effect, "Description"));
+    }
+
+    [TestCase(1,0,"RankInsufficient")]
+    [TestCase(19,10,"RankInsufficient")]
+    [TestCase(20,0,"FragmentsInsufficient")]
+    [TestCase(20,10,"Unlockable")]
+    public void LockedIceArrowAlwaysRemainsInProjectileCatalog(
+        int rank, int fragments, string expectedState)
+    {
+        object save = Activator.CreateInstance(saveType);
+        saveType.GetField("playerRank").SetValue(save, rank);
+        Static(customizationType, "Migrate", save);
+        Static(inventoryType, "AddFragments", save, Id, fragments);
+        object arrow = Enum.Parse(categoryType, "Arrow");
+        IList sorted = (IList)Static(customizationType, "GetSortedSkins", arrow);
+        object ice = Static(customizationType, "GetSkin", arrow, Id);
+
+        Assert.AreEqual(7, sorted.Count);
+        Assert.AreEqual(Id, Field(sorted[2], "Id"));
+        Assert.AreEqual(expectedState,
+            Static(customizationType, "GetState", save, arrow, ice).ToString());
     }
 
     [TestCase(19,10,false,10)]
@@ -116,8 +146,10 @@ public sealed class IceArrowTests
     private static object Property(object target,string name)
     {
         PropertyInfo property=target.GetType().GetProperty(name);
-        Assert.NotNull(property,target.GetType().Name+"."+name);
-        return property.GetValue(target,null);
+        if(property!=null)return property.GetValue(target,null);
+        FieldInfo field=target.GetType().GetField(name);
+        Assert.NotNull(field,target.GetType().Name+"."+name);
+        return field.GetValue(target);
     }
 
     private static Type Require(string name)
