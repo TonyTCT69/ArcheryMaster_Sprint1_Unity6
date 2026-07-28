@@ -133,6 +133,21 @@ public sealed class ArenaSelectionTests
         Assert.AreEqual(4, (int)Enum.Parse(tab, "Targets"));
     }
 
+    [Test]
+    public void ArenaViewUsesAResponsiveThreeColumnVerticalGrid()
+    {
+        string source = System.IO.File.ReadAllText(
+            "Assets/Scripts/UI/ArenaSelectionContentView.cs");
+        StringAssert.Contains("GridLayoutGroup.Constraint.FixedColumnCount", source);
+        StringAssert.Contains("constraintCount = ColumnCount", source);
+        StringAssert.Contains("private const int ColumnCount = 3", source);
+        StringAssert.Contains("scroll.horizontal = false", source);
+        StringAssert.Contains("scroll.vertical = true", source);
+        StringAssert.Contains("scroll.inertia = true", source);
+        StringAssert.Contains("ContentSizeFitter.FitMode.PreferredSize", source);
+        StringAssert.Contains("OnRectTransformDimensionsChange", source);
+    }
+
     private static Type Require(string name)
     {
         Type type = Type.GetType(name + ", Assembly-CSharp");

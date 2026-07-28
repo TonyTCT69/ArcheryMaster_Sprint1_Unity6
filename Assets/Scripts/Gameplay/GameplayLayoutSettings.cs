@@ -123,6 +123,33 @@ public sealed class GameplayLayoutSettings
         boltSortingOrder = 10
     };
 
+    [SerializeField]
+    private CharacterWeaponVisualProfile rowanWeaponVisual = new CharacterWeaponVisualProfile
+    {
+        idleWeaponOffset = Vector2.zero,
+        idleWeaponRotation = 0f,
+        aimingWeaponOffset = new Vector2(0.018f, 0.012f),
+        aimingWeaponRotation = -1.5f,
+        loadedBoltOffset = new Vector2(0f, 0.0615f),
+        muzzleOffset = new Vector2(0.62f, 0f),
+        aimBodyOffset = Vector2.zero,
+        aimBodyRotation = 0f,
+        recoilWeaponOffset = new Vector2(-0.045f, -0.006f),
+        recoilBodyOffset = new Vector2(-0.012f, 0f),
+        recoilWeaponRotation = -1.8f,
+        recoilBodyRotation = 0.35f,
+        reloadWeaponOffset = new Vector2(-0.028f, -0.018f),
+        reloadWeaponRotation = -2.5f,
+        aimDuration = 0.14f,
+        fireAnticipationDuration = 0.055f,
+        recoilDuration = 0.09f,
+        recoverDuration = 0.12f,
+        reloadDuration = 0.14f,
+        returnToIdleDuration = 0.14f,
+        weaponSortingOrder = 8,
+        boltSortingOrder = 9
+    };
+
     public float ShooterScaleMultiplier => shooterScaleMultiplier;
     public float VictimScaleMultiplier => victimScaleMultiplier;
     public float ShooterScreenMargin => shooterScreenMargin;
@@ -179,6 +206,8 @@ public sealed class GameplayLayoutSettings
 
     public CharacterWeaponVisualProfile GetWeaponVisualProfile(int characterId)
     {
+        if (characterId == 0)
+            return rowanWeaponVisual;
         return characterId == 1 ? evoraWeaponVisual : null;
     }
 

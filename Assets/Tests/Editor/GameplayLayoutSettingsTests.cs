@@ -109,6 +109,33 @@ public sealed class GameplayLayoutSettingsTests
     }
 
     [Test]
+    public void RowanProfileKeepsBodyStableAndAlignsBoltWithMuzzle()
+    {
+        object profile = settingsType
+            .GetMethod("GetWeaponVisualProfile")
+            .Invoke(settings, new object[] { 0 });
+        Assert.IsNotNull(profile);
+        Type profileType = profile.GetType();
+        Vector2 bodyOffset = (Vector2)profileType
+            .GetField("aimBodyOffset").GetValue(profile);
+        Vector2 mount = (Vector2)profileType
+            .GetField("loadedBoltOffset").GetValue(profile);
+        Vector2 muzzle = (Vector2)profileType
+            .GetField("muzzleOffset").GetValue(profile);
+
+        Assert.That(bodyOffset, Is.EqualTo(Vector2.zero));
+        Assert.That(mount, Is.EqualTo(new Vector2(0f, 0.0615f)));
+        Assert.That(mount + muzzle,
+            Is.EqualTo(new Vector2(0.62f, 0.0615f)));
+        Assert.That((float)profileType.GetField("aimDuration").GetValue(profile),
+            Is.InRange(0.10f, 0.20f));
+        Assert.That((float)profileType.GetField("recoilDuration").GetValue(profile),
+            Is.InRange(0.08f, 0.12f));
+        Assert.That((float)profileType.GetField("returnToIdleDuration").GetValue(profile),
+            Is.InRange(0.10f, 0.20f));
+    }
+
+    [Test]
     public void OneCentimeterUsesStandardUnityWorldScale()
     {
         FieldInfo field = settingsType.GetField("CentimeterInWorldUnits");
