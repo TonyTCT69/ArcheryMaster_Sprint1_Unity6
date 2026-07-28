@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 public enum AchievementCategory { Progression, Score, Combo, Endurance, Collection, Special }
-public enum AchievementConditionType { GamesPlayed, TotalTargetsHit, TotalFruitsHit, TotalVegetablesHit, SpecificTargetHit, BestCombo, BestScore, HighestLevel, CurrentRank, TotalExperience, SpecialTargetsHit, VictimHits, BowsUnlocked, ArrowsUnlocked, AvatarsUnlocked, GoldTargetsHit, GoldHealingVialsCollected }
+public enum AchievementConditionType { GamesPlayed, TotalTargetsHit, TotalFruitsHit, TotalVegetablesHit, SpecificTargetHit, BestCombo, BestScore, HighestLevel, CurrentRank, TotalExperience, SpecialTargetsHit, VictimHits, BowsUnlocked, ArrowsUnlocked, AvatarsUnlocked, GoldTargetsHit, GoldHealingVialsCollected, IceArrowUnlocked, IceArrowFruitHits }
 public enum AchievementRewardType { ProfileTitle, Avatar, GoldTargetFeature, GoldHealingVialFeature }
 public enum AchievementDifficulty { Easy, Medium, Hard, VeryHard, Exceptional }
 public enum AchievementFragmentType { None, Bow, Arrow, RandomEquipment }
@@ -131,6 +131,9 @@ public static class AchievementSystem
 
     public static readonly RuntimeAchievementDefinition[] All =
     {
+        A("ice_arrow_unlock","Cœur de glace","Débloquez la Flèche de glace.",AchievementCategory.Collection,AchievementConditionType.IceArrowUnlocked,1,AchievementDifficulty.Medium,Reward(400,3,AchievementFragmentType.Arrow)),
+        A("ice_arrow_hits_10","Première gelée","Détruisez 10 fruits avec la Flèche de glace.",AchievementCategory.Special,AchievementConditionType.IceArrowFruitHits,10,AchievementDifficulty.Medium,Reward(500,4,AchievementFragmentType.Arrow)),
+        A("ice_arrow_hits_100","Hiver éternel","Détruisez 100 fruits avec la Flèche de glace.",AchievementCategory.Special,AchievementConditionType.IceArrowFruitHits,100,AchievementDifficulty.Hard,Reward(1200,7,AchievementFragmentType.Arrow)),
         A("best_combo_5","Première série","Atteignez un combo de 5.",AchievementCategory.Combo,AchievementConditionType.BestCombo,5,AchievementDifficulty.Easy,Reward(200)),
         A("best_combo_10","Combo confirmé","Atteignez un combo de 10.",AchievementCategory.Combo,AchievementConditionType.BestCombo,10,AchievementDifficulty.Medium,Reward(500,4,AchievementFragmentType.Arrow,"bow_novice")),
         A("score_1000","Premier millier","Obtenez un score de 1 000.",AchievementCategory.Score,AchievementConditionType.BestScore,1000,AchievementDifficulty.Easy,Reward(200,2,AchievementFragmentType.RandomEquipment,"","avatar_champion")),
@@ -179,7 +182,11 @@ public static class AchievementSystem
         {
             var d=All[i]; if(!known.Add(d.Id)){Debug.LogError("Identifiant de succès dupliqué : "+d.Id);continue;}
             var p=Find(save,d.Id)??Add(save,d.Id);
-            p.currentValue=Math.Max(p.currentValue,GetOfficialValue(save,d));
+            long official=d.Condition==AchievementConditionType.IceArrowUnlocked
+                ? (save.unlockedProjectileSkinIds!=null&&save.unlockedProjectileSkinIds.Contains("arrow_ice_rare")?1:0)
+                : d.Condition==AchievementConditionType.IceArrowFruitHits
+                    ? save.iceArrowFruitHits : GetOfficialValue(save,d);
+            p.currentValue=Math.Max(p.currentValue,official);
             if(!p.isCompleted&&p.currentValue>=d.Target)
             {p.isCompleted=true;p.completedAtUnixTime=DateTimeOffset.UtcNow.ToUnixTimeSeconds();AchievementEvents.RaiseCompleted(d);}
         }

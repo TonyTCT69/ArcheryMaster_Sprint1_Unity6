@@ -82,7 +82,7 @@ public sealed class EquipmentFragmentProgressionTests
     }
 
     [Test]
-    public void RewardCatalogContainsExactlyTwelveStableBowAndArrowIds()
+    public void RewardCatalogContainsExactlyThirteenStableBowAndArrowIds()
     {
         var actual = new List<string>();
         foreach (object id in (IEnumerable)Static(
@@ -93,9 +93,9 @@ public sealed class EquipmentFragmentProgressionTests
             "bow_common", "bow_rare", "bow_epic", "bow_legendary",
             "bow_mythic", "bow_ancestral", "arrow_common", "arrow_rare",
             "arrow_epic", "arrow_legendary", "arrow_mythic",
-            "arrow_ancestral"
+            "arrow_ancestral", "arrow_ice_rare"
         }, actual);
-        Assert.AreEqual(12, actual.Count);
+        Assert.AreEqual(13, actual.Count);
         foreach (string id in actual)
         {
             Assert.IsFalse(id.Contains("crossbow"));

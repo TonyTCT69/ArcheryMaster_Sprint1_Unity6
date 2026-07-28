@@ -1,0 +1,132 @@
+using System;
+using System.Collections;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+
+public sealed class IceArrowTests
+{
+    private const string Id = "arrow_ice_rare";
+    private Type customizationType;
+    private Type categoryType;
+    private Type inventoryType;
+    private Type rewardType;
+    private Type powerType;
+    private Type achievementType;
+    private Type saveType;
+
+    [SetUp]
+    public void SetUp()
+    {
+        customizationType = Require("EquipmentCustomization");
+        categoryType = Require("CollectionCategory");
+        inventoryType = Require("EquipmentFragmentInventory");
+        rewardType = Require("EquipmentFragmentRewardService");
+        powerType = Require("EquipmentShotPowerModifiers");
+        achievementType = Require("AchievementSystem");
+        saveType = Require("SaveData");
+    }
+
+    [Test]
+    public void CatalogDefinitionIsComplete()
+    {
+        object arrow = Enum.Parse(categoryType, "Arrow");
+        object ice = Static(customizationType, "GetSkin", arrow, Id);
+        Assert.NotNull(ice);
+        Assert.AreEqual("Rare", Field(ice, "Rarity").ToString());
+        Assert.AreEqual(20, Field(ice, "RequiredRank"));
+        Assert.AreEqual(10, Field(ice, "RequiredFragments"));
+        Assert.AreEqual(6f, Static(powerType,
+            "GetArrowPowerModifierPercent", 1));
+        Assert.NotNull(Resources.Load<Texture2D>((string)Field(ice, "ResourcePath")));
+        Assert.NotNull(Resources.Load<Texture2D>(
+            (string)Field(ice, "GameplayResourcePath")));
+        object effect = Field(ice, "Effect");
+        Assert.NotNull(effect);
+        Assert.IsNotEmpty((string)Field(effect, "TrailPrefabId"));
+        Assert.IsNotEmpty((string)Field(effect, "ImpactPrefabId"));
+        Assert.IsNotEmpty((string)Field(effect, "Description"));
+    }
+
+    [TestCase(19,10,false,10)]
+    [TestCase(20,9,false,9)]
+    [TestCase(20,10,true,0)]
+    public void UnlockRequiresRankAndFragments(
+        int rank, int fragments, bool expected, int remaining)
+    {
+        object save = Activator.CreateInstance(saveType);
+        saveType.GetField("playerRank").SetValue(save, rank);
+        Static(customizationType, "Migrate", save);
+        Static(inventoryType, "AddFragments", save, Id, fragments);
+        object arrow = Enum.Parse(categoryType, "Arrow");
+        Assert.AreEqual(expected,
+            Static(customizationType, "TryUnlock", save, arrow, Id));
+        Assert.AreEqual(remaining,
+            Static(inventoryType, "GetFragments", save, Id));
+    }
+
+    [Test]
+    public void RewardCatalogIncludesIceAndRareWeightIsPositive()
+    {
+        CollectionAssert.Contains((IEnumerable)Static(
+            rewardType, "GetRewardableEquipmentIds"), Id);
+        Type rarityType = Require("CollectionRarity");
+        object rare = Enum.Parse(rarityType, "Rare");
+        Assert.Greater((float)Static(
+            rewardType, "GetRarityWeight", rare, 1), 0f);
+    }
+
+    [Test]
+    public void AchievementsHaveRequiredThresholds()
+    {
+        IEnumerable definitions = (IEnumerable)achievementType
+            .GetField("All", BindingFlags.Public | BindingFlags.Static)
+            .GetValue(null);
+        AssertThreshold(definitions, "ice_arrow_unlock", 1);
+        AssertThreshold(definitions, "ice_arrow_hits_10", 10);
+        AssertThreshold(definitions, "ice_arrow_hits_100", 100);
+    }
+
+    private static void AssertThreshold(IEnumerable definitions,string id,int target)
+    {
+        foreach(object definition in definitions)
+            if((string)Property(definition,"Id")==id)
+            {
+                Assert.AreEqual(target,Property(definition,"Target"));
+                return;
+            }
+        Assert.Fail("Succès absent : "+id);
+    }
+
+    private static object Static(Type type,string name,params object[] args)
+    {
+        MethodInfo method=type.GetMethod(
+            name,BindingFlags.Public|BindingFlags.Static);
+        Assert.NotNull(method,type.Name+"."+name);
+        return method.Invoke(null,args);
+    }
+
+    private static object Field(object target,string name)
+    {
+        FieldInfo field=target.GetType().GetField(name);
+        Assert.NotNull(field,target.GetType().Name+"."+name);
+        return field.GetValue(target);
+    }
+
+    private static object Property(object target,string name)
+    {
+        PropertyInfo property=target.GetType().GetProperty(name);
+        Assert.NotNull(property,target.GetType().Name+"."+name);
+        return property.GetValue(target,null);
+    }
+
+    private static Type Require(string name)
+    {
+        foreach(Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            Type type=assembly.GetType(name);
+            if(type!=null)return type;
+        }
+        throw new InvalidOperationException("Type missing: "+name);
+    }
+}

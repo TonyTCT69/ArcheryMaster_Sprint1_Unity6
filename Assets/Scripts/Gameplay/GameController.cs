@@ -1403,14 +1403,20 @@ public sealed class GameController : MonoBehaviour
         }
         EquipmentSkinDefinition evolvedArrow =
             ArrowEvolutionSystem.GetVisualSkin(save, save.selectedProjectileSkinId);
+        EquipmentSkinDefinition selectedArrowSkin =
+            EquipmentCustomization.GetSkin(CollectionCategory.Arrow,
+                save.selectedProjectileSkinId);
+        if (selectedArrowSkin != null &&
+            !string.IsNullOrWhiteSpace(selectedArrowSkin.GameplayResourcePath))
+            evolvedArrow = selectedArrowSkin;
         int arrowIndex = evolvedArrow != null
             ? evolvedArrow.LegacyId : activeArrowId;
 
         int arrowSpriteIndex = arrowIndex >= 4 ? arrowIndex + 1 : arrowIndex;
-        arrowSprite = LoadSprite(
-            "Gameplay/Arrows/arrow_" + arrowSpriteIndex,
-            720f
-        );
+        arrowSprite = selectedArrowSkin != null &&
+            !string.IsNullOrWhiteSpace(selectedArrowSkin.GameplayResourcePath)
+            ? LoadSprite(selectedArrowSkin.GameplayResourcePath.Replace("Textures/",""),100f)
+            : LoadSprite("Gameplay/Arrows/arrow_" + arrowSpriteIndex,720f);
         if (usingBowFamily)
         {
             EvolvingEquipmentFamily arrowFamily = EvolvingEquipmentFamilies.Arrow;
@@ -3992,8 +3998,14 @@ public sealed class GameController : MonoBehaviour
             effectsRoot
         );
 
-        StartCoroutine(AnimateFruitImpact());
+        bool iceArrow = save.selectedProjectileSkinId == "arrow_ice_rare";
+        StartCoroutine(AnimateFruitImpact(iceArrow));
         SpawnFruitSplit(impactPoint);
+        if (iceArrow)
+        {
+            save.iceArrowFruitHits++;
+            SpawnIceImpact(impactPoint, perfect);
+        }
 
         SpawnImpactEffect(impactPoint, perfect);
         SaveProgress();
@@ -4765,7 +4777,7 @@ public sealed class GameController : MonoBehaviour
             Destroy(flash.gameObject);
     }
 
-    private IEnumerator AnimateFruitImpact()
+    private IEnumerator AnimateFruitImpact(bool frozen=false)
     {
         if (fruit == null)
             yield break;
@@ -4786,6 +4798,8 @@ public sealed class GameController : MonoBehaviour
             if (fruitRenderer != null)
             {
                 Color color = fruitRenderer.color;
+                if (frozen)
+                    color = Color.Lerp(color,new Color(0.48f,0.86f,1f,color.a),0.82f);
                 color.a = 1f - Mathf.Clamp01((t - 0.45f) / 0.55f);
                 fruitRenderer.color = color;
             }
@@ -4796,6 +4810,16 @@ public sealed class GameController : MonoBehaviour
             fruit.localScale = originalScale;
             fruit.gameObject.SetActive(false);
         }
+    }
+
+    private void SpawnIceImpact(Vector2 position, bool perfect)
+    {
+        int count=perfect?12:8;
+        for(int i=0;i<count;i++)
+            CreateEffectPieceTinted(fragmentSprite,position,0.8f,
+                perfect?3.8f:3.0f,Random.Range(0.22f,0.38f),
+                Color.Lerp(new Color(0.35f,0.82f,1f),Color.white,
+                    Random.Range(0.15f,0.65f)),Random.Range(0.12f,0.25f),0.72f);
     }
 
     private void SpawnElementalImpactBurst(

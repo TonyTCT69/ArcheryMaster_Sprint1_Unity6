@@ -7,7 +7,8 @@ public enum EquippedArrowEffect
     Royal = 2,
     Hunting = 3,
     DragonScale = 4,
-    Divine = 5
+    Divine = 5,
+    Ice = 6
 }
 
 public static class ArrowEffectSelection
@@ -22,6 +23,8 @@ public static class ArrowEffectSelection
                 : SaveSystem.Load();
 
             int selected = save != null ? save.selectedEffect : 0;
+            if (save != null && save.selectedProjectileSkinId == "arrow_ice_rare")
+                return EquippedArrowEffect.Ice;
             if (save != null &&
                 save.selectedProjectileId == EvolvingEquipmentFamilies.ArrowFamilyId)
             {
@@ -46,7 +49,7 @@ public static class ArrowEffectSelection
                 Mathf.Clamp(
                     selected,
                     0,
-                    5
+                    6
                 );
         }
     }
@@ -69,6 +72,8 @@ public static class ArrowEffectSelection
 
             case EquippedArrowEffect.Divine:
                 return new Color(1f,0.93f,0.68f);
+            case EquippedArrowEffect.Ice:
+                return new Color(0.42f,0.88f,1f);
 
             default:
                 return new Color(0.72f,0.76f,0.78f);
@@ -84,6 +89,7 @@ public static class ArrowEffectSelection
             case EquippedArrowEffect.Phoenix: return 0.30f;
             case EquippedArrowEffect.DragonScale: return 0.18f;
             case EquippedArrowEffect.Divine: return 0.34f;
+            case EquippedArrowEffect.Ice: return 0.24f;
             default: return 0.10f;
         }
     }
@@ -97,6 +103,7 @@ public static class ArrowEffectSelection
             case EquippedArrowEffect.Phoenix: return 0.085f;
             case EquippedArrowEffect.DragonScale: return 0.070f;
             case EquippedArrowEffect.Divine: return 0.095f;
+            case EquippedArrowEffect.Ice: return 0.060f;
             default: return 0.025f;
         }
     }

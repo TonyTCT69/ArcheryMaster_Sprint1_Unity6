@@ -73,6 +73,7 @@ public sealed class SaveData
     public int totalGames = 0;
     public int totalShots = 0;
     public int totalHits = 0;
+    public int iceArrowFruitHits = 0;
     public int totalMisses = 0;
     // Temps actif cumulé en gameplay. Double conserve une précision stable
     // même après plusieurs milliers d'heures.

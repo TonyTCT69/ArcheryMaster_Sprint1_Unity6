@@ -317,6 +317,8 @@ public sealed class ItemInformationPopup : MonoBehaviour
         description.text = FormatUpgradeBonuses(
             category, tier.Rarity, level,
             Mathf.Min(EquipmentUpgradeSystem.MaximumLevel, level + 1));
+        if (category == CollectionCategory.Arrow)
+            description.text += "\n\n" + FormatArrowEffect(tier.Id);
         if (!maximum)
             description.text += "\n\nFragments : " + fragments + " / " +
                 cost.fragmentCost + "\nPièces d'or : " +
@@ -336,6 +338,17 @@ public sealed class ItemInformationPopup : MonoBehaviour
         upgradeLabel.text = maximum ? "NIVEAU MAXIMUM" : "AMÉLIORER";
         upgradeButton.interactable = rankUnlocked && unlocked && !maximum &&
             EquipmentUpgradeSystem.CanUpgrade(save, category, skin);
+    }
+
+    private static string FormatArrowEffect(string arrowId)
+    {
+        ProjectileEffectDefinition effect =
+            EquipmentCustomization.GetProjectileEffect(arrowId);
+        if (effect == null || string.IsNullOrWhiteSpace(effect.DisplayName))
+            return "Effet : Aucun effet spécial";
+        return "Effet : " + effect.DisplayName + "\n" +
+            (string.IsNullOrWhiteSpace(effect.Description)
+                ? "Aucun effet spécial." : effect.Description);
     }
 
     private static EquipmentSkinDefinition EvolvingSkin(
@@ -443,6 +456,8 @@ public sealed class ItemInformationPopup : MonoBehaviour
         description.text = FormatUpgradeBonuses(
                 category, visualSkin.Rarity, upgradeLevel,
                 Mathf.Min(EquipmentUpgradeSystem.MaximumLevel, upgradeLevel + 1));
+        if (category == CollectionCategory.Arrow)
+            description.text += "\n\n" + FormatArrowEffect(skin.Id);
         if (category == CollectionCategory.Arrow &&
             ArrowEvolutionSystem.IsEvolutionProgression(skin.Id) && !maximum)
         {
