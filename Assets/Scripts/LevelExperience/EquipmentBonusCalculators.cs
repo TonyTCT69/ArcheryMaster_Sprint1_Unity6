@@ -35,6 +35,46 @@ public static class GameplayTuning
     public const float DefaultShotPower = 24f;
 }
 
+public static class EquipmentShotPowerModifiers
+{
+    public static float GetBowPowerModifierPercent(int rarity)
+    {
+        switch (rarity)
+        {
+            case 1: return 3f;
+            case 2: return 6f;
+            case 3: return 9f;
+            case 4: return 12f;
+            case 5: return 15f;
+            default: return 0f;
+        }
+    }
+
+    public static float GetArrowPowerModifierPercent(int rarity)
+    {
+        switch (rarity)
+        {
+            case 0: return 10f;
+            case 1: return 6f;
+            case 2: return 2f;
+            case 3: return -2f;
+            case 4: return -6f;
+            case 5: return -10f;
+            default: return 0f;
+        }
+    }
+
+    public static float CalculateEffectiveShotPower(
+        float chargedPower,
+        float bowModifierPercent,
+        float arrowModifierPercent)
+    {
+        float equipmentPowerModifier =
+            bowModifierPercent + arrowModifierPercent;
+        return chargedPower * (1f + equipmentPowerModifier / 100f);
+    }
+}
+
 public static class RunRewardCalculator
 {
     public static int CalculateExperience(int baseExperience, int allowedFlatBonuses, float projectileBonus)

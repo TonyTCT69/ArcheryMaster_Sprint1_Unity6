@@ -496,6 +496,15 @@ public sealed class ItemInformationPopup : MonoBehaviour
         CollectionCategory selectedCategory, CollectionRarity selectedRarity,
         int currentLevel, int nextLevel)
     {
+        float shotPowerModifier = selectedCategory == CollectionCategory.Bow
+            ? EquipmentShotPowerModifiers.GetBowPowerModifierPercent(
+                (int)selectedRarity)
+            : EquipmentShotPowerModifiers.GetArrowPowerModifierPercent(
+                (int)selectedRarity);
+        string shotPowerText = "Puissance de tir : " +
+            (shotPowerModifier > 0f ? "+" : "") +
+            shotPowerModifier.ToString("0") + " %";
+
         if (selectedCategory == CollectionCategory.Bow)
         {
             int currentScore = Mathf.RoundToInt(
@@ -506,7 +515,8 @@ public sealed class ItemInformationPopup : MonoBehaviour
                 EquipmentUpgradeSystem.GetBowGoldBonus(currentLevel) * 100f);
             int nextGold = Mathf.RoundToInt(
                 EquipmentUpgradeSystem.GetBowGoldBonus(nextLevel) * 100f);
-            return "Bonus de score : +" + currentScore + " % -> +" + nextScore +
+            return shotPowerText + "\nBonus de score : +" +
+                currentScore + " % -> +" + nextScore +
                 " %\nBonus de pièces : +" + currentGold + " % -> +" + nextGold +
                 " %";
         }
@@ -521,7 +531,8 @@ public sealed class ItemInformationPopup : MonoBehaviour
             EquipmentUpgradeSystem.GetArrowGoldBonus(currentLevel)) * 100f);
         int nextGoldBonus = Mathf.RoundToInt((baseBonuses.goldBonus +
             EquipmentUpgradeSystem.GetArrowGoldBonus(nextLevel)) * 100f);
-        return "Bonus d'EXP : +" + currentExperience + " % -> +" +
+        return shotPowerText + "\nBonus d'EXP : +" +
+            currentExperience + " % -> +" +
             nextExperience + " %\nBonus de pièces : +" + currentGoldBonus +
             " % -> +" + nextGoldBonus + " %";
     }

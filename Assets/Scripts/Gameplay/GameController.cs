@@ -414,8 +414,9 @@ public sealed class GameController : MonoBehaviour
     private bool canShoot = true;
     private float chargeStart;
     private float charge01;
-    private float currentShotPower;
-    private float lockedShotPower;
+    private float chargedShotPower;
+    private float lockedChargedShotPower;
+    private float lockedEffectiveShotPower;
 
     // Contrôle tactile mobile :
     // - la hauteur du doigt oriente l'arc ;
@@ -749,8 +750,9 @@ public sealed class GameController : MonoBehaviour
     {
         charging = false;
         charge01 = 0f;
-        currentShotPower = MinPower;
-        lockedShotPower = MinPower;
+        chargedShotPower = MinPower;
+        lockedChargedShotPower = MinPower;
+        lockedEffectiveShotPower = MinPower;
         pointerWasDown = false;
         if (loadedArrow != null)
             SetEvoraWeaponAnimationState(
@@ -2976,8 +2978,9 @@ public sealed class GameController : MonoBehaviour
         charging = true;
         chargeStart = Time.time;
         charge01 = 0f;
-        currentShotPower = CalculateShotPower(charge01);
-        lockedShotPower = currentShotPower;
+        chargedShotPower = CalculateShotPower(charge01);
+        lockedChargedShotPower = chargedShotPower;
+        lockedEffectiveShotPower = chargedShotPower;
 
         shotDragStart =
             PointerPosition();
@@ -3064,7 +3067,7 @@ public sealed class GameController : MonoBehaviour
         UpdateLoadedArrowPullback();
         if (charge01 >= MinimumReleasePower)
         {
-            lockedShotPower = currentShotPower;
+            LockEffectiveShotPower();
             Shoot();
             return;
         }
@@ -3188,8 +3191,8 @@ public sealed class GameController : MonoBehaviour
         canShoot = false;
         SetTrajectoryVisible(false);
 
-        // V3 : arcs et flèches sont uniquement cosmétiques.
-        float power = lockedShotPower;
+        // Equipment modifiers were locked at input release.
+        float power = lockedEffectiveShotPower;
         LockShotAimSnapshot();
 
         SetEvoraWeaponAnimationState(EvoraWeaponAnimationState.Fire);
@@ -3298,8 +3301,9 @@ public sealed class GameController : MonoBehaviour
             loadedArrowBody = null;
         }
         charge01 = 0f;
-        currentShotPower = MinPower;
-        lockedShotPower = MinPower;
+        chargedShotPower = MinPower;
+        lockedChargedShotPower = MinPower;
+        lockedEffectiveShotPower = MinPower;
     }
 
     private void SetEvoraWeaponAnimationState(
@@ -3697,8 +3701,8 @@ public sealed class GameController : MonoBehaviour
 
     private void UpdateTrajectory()
     {
-        // V3 : arcs et flèches sont uniquement cosmétiques.
-        float power = currentShotPower;
+        // The aiming preview intentionally reflects player charge only.
+        float power = chargedShotPower;
 
         Vector2 velocity = (Vector2)arrowSpawn.right * power;
         Vector2 start = arrowSpawn.position;
@@ -3726,12 +3730,34 @@ public sealed class GameController : MonoBehaviour
         float horizontalPull = Mathf.Max(
             0f, shotDragStart.x - shotPointerPosition.x);
         charge01 = Mathf.Clamp01(horizontalPull / requiredDrag);
-        currentShotPower = CalculateShotPower(charge01);
+        chargedShotPower = CalculateShotPower(charge01);
     }
 
     private static float CalculateShotPower(float normalizedPower)
     {
         return Mathf.Lerp(MinPower, MaxPower, Mathf.Clamp01(normalizedPower));
+    }
+
+    private void LockEffectiveShotPower()
+    {
+        lockedChargedShotPower = chargedShotPower;
+        EquipmentSkinDefinition equippedBow = EquipmentCustomization.GetSkin(
+            CollectionCategory.Bow, save.selectedWeaponSkinId);
+        EquipmentSkinDefinition equippedArrow = EquipmentCustomization.GetSkin(
+            CollectionCategory.Arrow, save.selectedProjectileSkinId);
+        float bowModifierPercent = equippedBow == null
+            ? 0f
+            : EquipmentShotPowerModifiers.GetBowPowerModifierPercent(
+                (int)equippedBow.Rarity);
+        float arrowModifierPercent = equippedArrow == null
+            ? 0f
+            : EquipmentShotPowerModifiers.GetArrowPowerModifierPercent(
+                (int)equippedArrow.Rarity);
+        lockedEffectiveShotPower =
+            EquipmentShotPowerModifiers.CalculateEffectiveShotPower(
+                lockedChargedShotPower,
+                bowModifierPercent,
+                arrowModifierPercent);
     }
 
     // Compatibilité avec ArrowController V3.
