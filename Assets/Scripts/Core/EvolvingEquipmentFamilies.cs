@@ -240,7 +240,16 @@ public static class EvolvingEquipmentFamilies
     private static bool CanUseTier(
         SaveData save, EvolvingEquipmentFamily family, string tierId)
     {
-        return EquipmentRankAccess.CanUseEquipment(save, FindTier(family, tierId));
+        EvolvingEquipmentTier tier = FindTier(family, tierId);
+        if (tier != null)
+            return EquipmentRankAccess.CanUseEquipment(save, tier);
+
+        CollectionCategory category =
+            family != null && family.Kind == EquipmentFamilyKind.Weapon
+                ? CollectionCategory.Bow
+                : CollectionCategory.Arrow;
+        return EquipmentRankAccess.CanUseEquipment(
+            save, EquipmentCustomization.GetSkin(category, tierId));
     }
 
     private static EvolvingEquipmentTier FindTier(

@@ -232,9 +232,12 @@ public sealed class ItemInformationPopup : MonoBehaviour
     private void EquipArrow()
     {
         SaveData save = CurrentSave();
-        if (save == null) return;
-        EquipmentCustomization.Select(
-            save, CollectionCategory.Arrow, ArrowEvolutionSystem.ProgressionId);
+        if (save == null || skinIndex < 0 ||
+            skinIndex >= displayedSkins.Count) return;
+        EquipmentSkinDefinition selectedArrow = displayedSkins[skinIndex];
+        if (!EquipmentCustomization.Select(
+                save, CollectionCategory.Arrow, selectedArrow.Id))
+            return;
         RefreshCustomization();
         refreshMenu?.Invoke();
     }

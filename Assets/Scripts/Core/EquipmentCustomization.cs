@@ -148,7 +148,18 @@ public static class EquipmentCustomization
     {
         EquipmentSkinDefinition skin=GetSkin(c,id);
         if(s==null||!EquipmentRankAccess.CanUseEquipment(s,skin)||!GetUnlockedSkinIds(s,c).Contains(id))return false;
-        if(c==CollectionCategory.Bow){s.selectedWeaponSkinId=id;s.selectedBowSkinId=id;}else{s.selectedProjectileSkinId=id;s.selectedArrowSkinId=id;}Persist(s);return true;
+        if(c==CollectionCategory.Bow){s.selectedWeaponSkinId=id;s.selectedBowSkinId=id;}
+        else
+        {
+            s.selectedProjectileSkinId=id;
+            s.selectedArrowSkinId=id;
+            s.selectedProjectileId=EvolvingEquipmentFamilies.ArrowFamilyId;
+            s.selectedArrowId=id;
+            s.lastSelectedArrowId=id;
+            if(s.unlockedArrowIds==null)s.unlockedArrowIds=new List<string>();
+            Add(s.unlockedArrowIds,id);
+        }
+        Persist(s);return true;
     }
     public static bool GrantRewardSkin(SaveData s,CollectionCategory c,string id) { if(s==null||GetSkin(c,id)==null)return false;Add(GetUnlockedSkinIds(s,c),id);Persist(s);return true; }
     public static bool TrySpendCoins(SaveData s,int amount){if(s==null||amount<0||s.coins<amount)return false;s.coins-=amount;return true;}

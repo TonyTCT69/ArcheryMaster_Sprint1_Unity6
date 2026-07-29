@@ -159,6 +159,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
                 actionState == SkinActionState.Selected;
             int fragments = EquipmentFragmentInventory.GetFragments(
                 save, projectile.FragmentEquipmentId);
+            int level = EquipmentUpgradeSystem.GetLevel(save, projectile.Id);
 
             GameObject card = CreateImage("Projectile_" + projectile.Id, content,
                 FruitGardenUITheme.GetPanelSprite(),
@@ -187,9 +188,13 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
             Text progress = CreateText("Progress", card.transform,
                 actionState == SkinActionState.RankInsufficient
                     ? "RANG REQUIS : " + projectile.RequiredRank +
+                      "\nNIVEAU " + level + " / " +
+                      EquipmentUpgradeSystem.MaximumLevel +
                       "\nFRAGMENTS : " + fragments + " / " +
                       projectile.RequiredFragments
-                    : "FRAGMENTS : " + fragments + " / " +
+                    : "NIVEAU " + level + " / " +
+                      EquipmentUpgradeSystem.MaximumLevel +
+                      "\nFRAGMENTS : " + fragments + " / " +
                       projectile.RequiredFragments,
                 15, new Color(0.30f, 0.20f, 0.12f, 1f));
             SetRect(progress.rectTransform, 0.06f, 0.14f, 0.94f, 0.29f);
