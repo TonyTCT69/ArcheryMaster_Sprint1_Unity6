@@ -703,6 +703,7 @@ public sealed class GameController : MonoBehaviour
 
         save.totalGames++;
         save.dailyGames++;
+        EquipmentFragmentRewardService.BeginRun(save);
         CommitSharedSave();
 
         Screen.orientation = ScreenOrientation.LandscapeLeft;
@@ -4214,9 +4215,7 @@ public sealed class GameController : MonoBehaviour
         }
 
         FinalizeRunReward();
-        EquipmentFragmentRewardService.TryGrantForRun(
-            save, Mathf.Max(1, level), save.totalGames);
-        SaveProgress();
+        CommitFragmentRewards();
         if (UIManager.Instance != null)
             UIManager.Instance.ShowGameOver();
         AchievementSystem.Synchronize(save);
@@ -5357,6 +5356,18 @@ public sealed class GameController : MonoBehaviour
         CommitSharedSave();
     }
 
+    private bool fragmentRewardsCommitted;
+
+    private void CommitFragmentRewards()
+    {
+        if (fragmentRewardsCommitted)
+            return;
+
+        EquipmentFragmentRewardService.TryGrantForRunAndSave(
+            save, Mathf.Max(1, level), save.totalGames, SaveProgress);
+        fragmentRewardsCommitted = true;
+    }
+
     private void TogglePause()
     {
         if (state == GameFlowState.GameOver)
@@ -5392,6 +5403,7 @@ public sealed class GameController : MonoBehaviour
 
     private void Restart()
     {
+        CommitFragmentRewards();
         SaveProgress();
         AcquireSharedSave();
 
@@ -5419,6 +5431,11 @@ public sealed class GameController : MonoBehaviour
         roundCoins = 0;
         finalRunCoins = 0;
         runRewardGranted = false;
+        fragmentRewardsCommitted = false;
+        save.totalGames++;
+        save.dailyGames++;
+        EquipmentFragmentRewardService.BeginRun(save);
+        CommitSharedSave();
         runWasNewScoreRecord = false;
         runWasNewLevelRecord = false;
         runWasNewComboRecord = false;

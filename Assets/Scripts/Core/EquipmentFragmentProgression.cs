@@ -208,6 +208,7 @@ public static class EquipmentUpgradeSystem
 
     public static int GetLevel(SaveData save, string objectId)
     {
+        objectId = EquipmentFragmentInventory.NormalizeEquipmentId(objectId);
         if (ArrowEvolutionSystem.IsLegacyArrowId(objectId))
             objectId = ArrowEvolutionSystem.ProgressionId;
         EquipmentUpgradeEntry entry = Find(save, objectId, false);
@@ -226,13 +227,15 @@ public static class EquipmentUpgradeSystem
     {
         if (save == null || skin == null ||
             (category != CollectionCategory.Bow && category != CollectionCategory.Arrow) ||
-            !EquipmentRankAccess.CanUseEquipment(save, skin) ||
             (category == CollectionCategory.Arrow &&
              skin.Id != ArrowEvolutionSystem.ProgressionId &&
-             EvolvingEquipmentFamilies.FindFamilyForTier(skin.Id) == null) ||
-            (!EquipmentCustomization.GetUnlockedSkinIds(save, category).Contains(skin.Id) &&
-             !(save.unlockedBowIds != null && save.unlockedBowIds.Contains(skin.Id)) &&
-             !(save.unlockedArrowIds != null && save.unlockedArrowIds.Contains(skin.Id))))
+             EvolvingEquipmentFamilies.FindFamilyForTier(skin.Id) == null))
+            return false;
+        bool unlocked =
+            EquipmentCustomization.GetUnlockedSkinIds(save, category).Contains(skin.Id) ||
+            (save.unlockedBowIds != null && save.unlockedBowIds.Contains(skin.Id)) ||
+            (save.unlockedArrowIds != null && save.unlockedArrowIds.Contains(skin.Id));
+        if (!unlocked)
             return false;
         int level = GetLevel(save, skin.Id);
         if (level >= MaximumLevel)
@@ -315,6 +318,8 @@ public static class EquipmentUpgradeSystem
             EquipmentUpgradeEntry entry = save.equipmentUpgrades[i];
             if (entry == null || string.IsNullOrWhiteSpace(entry.objectId))
                 continue;
+            entry.objectId =
+                EquipmentFragmentInventory.NormalizeEquipmentId(entry.objectId);
             entry.upgradeLevel = Mathf.Clamp(
                 entry.upgradeLevel, MinimumLevel, MaximumLevel);
             EquipmentUpgradeEntry existing;
@@ -455,8 +460,27 @@ public static class FragmentDropSettings
 
 public static class EquipmentFragmentInventory
 {
+    public static string NormalizeEquipmentId(string equipmentId)
+    {
+        switch (equipmentId)
+        {
+            case "bolt":
+            case "crossbow_bolt":
+            case "projectile_common":
+            case "arrow_novice":
+                return "arrow_common";
+            case "hunter_arrow":
+                return "arrow_rare";
+            case "ice_arrow":
+                return "arrow_ice_rare";
+            default:
+                return equipmentId;
+        }
+    }
+
     public static int GetFragments(SaveData save, string equipmentId)
     {
+        equipmentId = NormalizeEquipmentId(equipmentId);
         EquipmentFragmentEntry entry = Find(save, equipmentId);
         return entry == null ? 0 : Mathf.Max(0, entry.amount);
     }
@@ -465,6 +489,7 @@ public static class EquipmentFragmentInventory
     {
         if (save == null || string.IsNullOrWhiteSpace(equipmentId) || amount <= 0)
             return;
+        equipmentId = NormalizeEquipmentId(equipmentId);
         if (ArrowEvolutionSystem.IsLegacyArrowId(equipmentId))
             equipmentId = ArrowEvolutionSystem.ProgressionId;
         Sanitize(save);
@@ -484,6 +509,7 @@ public static class EquipmentFragmentInventory
 
     public static bool SpendFragments(SaveData save, string equipmentId, int amount)
     {
+        equipmentId = NormalizeEquipmentId(equipmentId);
         if (amount < 0 || !HasEnoughFragments(save, equipmentId, amount))
             return false;
         EquipmentFragmentEntry entry = Find(save, equipmentId);
@@ -505,6 +531,7 @@ public static class EquipmentFragmentInventory
             EquipmentFragmentEntry entry = save.equipmentFragments[i];
             if (entry == null || string.IsNullOrWhiteSpace(entry.equipmentId))
                 continue;
+            entry.equipmentId = NormalizeEquipmentId(entry.equipmentId);
             EquipmentFragmentEntry existing;
             if (unique.TryGetValue(entry.equipmentId, out existing))
                 existing.amount = Mathf.Max(0, existing.amount + Mathf.Max(0, entry.amount));
@@ -538,6 +565,24 @@ public static class EquipmentFragmentInventory
 
 public static class EquipmentFragmentRewardService
 {
+    public static void BeginRun(SaveData save)
+    {
+        if (save == null)
+            return;
+        ClearSavedReward(save);
+    }
+
+    public static IReadOnlyList<EquipmentFragmentReward> TryGrantForRunAndSave(
+        SaveData save, int levelReached, int runNumber,
+        Action saveImmediately, Func<float> random01 = null)
+    {
+        IReadOnlyList<EquipmentFragmentReward> rewards =
+            TryGrantForRun(save, levelReached, runNumber, random01);
+        if (saveImmediately != null)
+            saveImmediately();
+        return rewards;
+    }
+
     public static float GetBaseDropChance(int levelReached)
     {
         return levelReached >= FragmentDropSettings.MinimumReachedLevel ? 1f : 0f;
@@ -554,11 +599,11 @@ public static class EquipmentFragmentRewardService
         if (save.lastFragmentRewardRunNumber == runNumber)
             return GetSavedRewards(save);
 
-        save.lastFragmentRewardRunNumber = runNumber;
         ClearSavedReward(save);
         if (levelReached < FragmentDropSettings.MinimumReachedLevel)
         {
             save.fragmentGamesWithoutReward++;
+            save.lastFragmentRewardRunNumber = runNumber;
             return GetSavedRewards(save);
         }
 
@@ -567,18 +612,31 @@ public static class EquipmentFragmentRewardService
             GenerateFragmentRewards(levelReached, rng);
 
         save.fragmentGamesWithoutReward = 0;
+        ApplyRewards(save, rewards);
+        save.lastFragmentRewardRunNumber = runNumber;
+        return GetSavedRewards(save);
+    }
+
+    public static void ApplyRewards(
+        SaveData save, IReadOnlyList<EquipmentFragmentReward> rewards)
+    {
+        if (save == null || rewards == null)
+            return;
+        ClearSavedReward(save);
         for (int i = 0; i < rewards.Count; i++)
-            EquipmentFragmentInventory.AddFragments(
-                save, rewards[i].equipmentId, rewards[i].amount);
+            if (rewards[i] != null && rewards[i].IsValid)
+                EquipmentFragmentInventory.AddFragments(
+                    save, rewards[i].equipmentId, rewards[i].amount);
         for (int i = 0; i < rewards.Count; i++)
         {
+            if (rewards[i] == null || !rewards[i].IsValid)
+                continue;
             rewards[i].resultingAmount =
                 EquipmentFragmentInventory.GetFragments(
                     save, rewards[i].equipmentId);
             save.lastFragmentRewards.Add(rewards[i]);
         }
         SyncLegacyReward(save);
-        return GetSavedRewards(save);
     }
 
     public static IReadOnlyList<EquipmentFragmentReward> GetSavedRewards(

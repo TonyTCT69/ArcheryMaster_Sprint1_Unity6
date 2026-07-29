@@ -252,8 +252,9 @@ public sealed class ItemInformationPopup : MonoBehaviour
         if (!customizationMode || category != CollectionCategory.Arrow ||
             transactionBusy) return;
         SaveData save = CurrentSave();
-        EquipmentSkinDefinition arrow = EquipmentCustomization.GetSkin(
-            CollectionCategory.Arrow, ArrowEvolutionSystem.ProgressionId);
+        EquipmentSkinDefinition arrow =
+            skinIndex >= 0 && skinIndex < displayedSkins.Count
+                ? displayedSkins[skinIndex] : null;
         if (save == null || arrow == null) return;
         transactionBusy = true;
         EquipmentUpgradeSystem.TryUpgrade(
@@ -347,7 +348,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
         equipButton.interactable = rankUnlocked && !equipped;
         upgradeButton.gameObject.SetActive(true);
         upgradeLabel.text = maximum ? "NIVEAU MAXIMUM" : "AMÉLIORER";
-        upgradeButton.interactable = rankUnlocked && unlocked && !maximum &&
+        upgradeButton.interactable = unlocked && !maximum &&
             EquipmentUpgradeSystem.CanUpgrade(save, category, skin);
     }
 

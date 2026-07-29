@@ -149,6 +149,7 @@ public sealed class ProgressionManager : MonoBehaviour
         IsRunActive = true;
 
         save.totalGames++;
+        EquipmentFragmentRewardService.BeginRun(save);
 
         SaveCurrentData();
 
@@ -284,8 +285,8 @@ public sealed class ProgressionManager : MonoBehaviour
             return;
 
         GrantFinalRunReward();
-        EquipmentFragmentRewardService.TryGrantForRun(
-            save, Mathf.Max(1, Level), save.totalGames);
+        EquipmentFragmentRewardService.TryGrantForRunAndSave(
+            save, Mathf.Max(1, Level), save.totalGames, SaveCurrentData);
 
         IsRunActive = false;
 

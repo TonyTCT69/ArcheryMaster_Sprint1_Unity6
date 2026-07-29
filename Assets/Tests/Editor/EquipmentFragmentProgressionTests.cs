@@ -198,6 +198,53 @@ public sealed class EquipmentFragmentProgressionTests
             Assert.AreEqual(entry.Value, Fragments(save, entry.Key));
     }
 
+    [Test]
+    public void TwoSuccessiveRunsAccumulateExactFragmentTotals()
+    {
+        object save = EligibleSave();
+        Add(save, "bow_common", 2);
+        Add(save, "arrow_common", 4);
+        Add(save, "arrow_ice_rare", 1);
+
+        Apply(save, Reward("bow_common", "Weapon", 2),
+            Reward("arrow_common", "Projectile", 3),
+            Reward("arrow_ice_rare", "Projectile", 1));
+        AssertTotals(save, 4, 7, 2);
+
+        Static(serviceType, "BeginRun", save);
+        Apply(save, Reward("bow_common", "Weapon", 1),
+            Reward("arrow_common", "Projectile", 2),
+            Reward("arrow_ice_rare", "Projectile", 2));
+        AssertTotals(save, 5, 9, 4);
+    }
+
+    [Test]
+    public void ThreeSuccessiveReplaysKeepGeneratingAndAccumulating()
+    {
+        object save = EligibleSave();
+        IList previous = null;
+        int previousArrowTotal = 0;
+        for (int run = 1; run <= 4; run++)
+        {
+            Static(serviceType, "BeginRun", save);
+            IList current = Grant(save, 10, run,
+                Sequence(.01f * run, .11f * run, .21f * run));
+            Assert.Greater(current.Count, 0);
+            if (previous != null)
+                Assert.AreNotSame(previous[0], current[0]);
+            int currentArrowTotal = TotalForFamily(save, "Projectile");
+            Assert.Greater(currentArrowTotal, previousArrowTotal);
+            previousArrowTotal = currentArrowTotal;
+            previous = current;
+        }
+
+        object reloaded = Activator.CreateInstance(saveType);
+        reloaded = UnityEngine.JsonUtility.FromJson(
+            UnityEngine.JsonUtility.ToJson(save), saveType);
+        Assert.AreEqual(previousArrowTotal,
+            TotalForFamily(reloaded, "Projectile"));
+    }
+
     private int Chance(string rarityName, int level)
     {
         return (int)Static(serviceType, "GetEffectiveDropChance",
@@ -250,6 +297,52 @@ public sealed class EquipmentFragmentProgressionTests
     private int Fragments(object save, string id)
     {
         return (int)Static(inventoryType, "GetFragments", save, id);
+    }
+
+    private void Add(object save, string id, int amount)
+    {
+        Static(inventoryType, "AddFragments", save, id, amount);
+    }
+
+    private object Reward(
+        string id, string familyName, int amount)
+    {
+        object reward = Activator.CreateInstance(
+            Require("EquipmentFragmentReward"));
+        Set(reward, "equipmentId", id);
+        Set(reward, "equipmentType", Enum.Parse(familyType, familyName));
+        Set(reward, "amount", amount);
+        return reward;
+    }
+
+    private void Apply(object save, params object[] rewards)
+    {
+        Type rewardType = Require("EquipmentFragmentReward");
+        IList list = (IList)Activator.CreateInstance(
+            typeof(List<>).MakeGenericType(rewardType));
+        foreach (object reward in rewards)
+            list.Add(reward);
+        Static(serviceType, "ApplyRewards", save, list);
+    }
+
+    private void AssertTotals(
+        object save, int bowCommon, int arrowCommon, int iceArrow)
+    {
+        Assert.AreEqual(bowCommon, Fragments(save, "bow_common"));
+        Assert.AreEqual(arrowCommon, Fragments(save, "arrow_common"));
+        Assert.AreEqual(iceArrow, Fragments(save, "arrow_ice_rare"));
+    }
+
+    private int TotalForFamily(object save, string familyName)
+    {
+        int total = 0;
+        foreach (string id in (IEnumerable)Static(
+            serviceType, "GetRewardableEquipmentIds"))
+            if (id.StartsWith(
+                    familyName == "Projectile" ? "arrow_" : "bow_",
+                    StringComparison.Ordinal))
+                total += Fragments(save, id);
+        return total;
     }
 
     private static Func<float> Sequence(params float[] values)

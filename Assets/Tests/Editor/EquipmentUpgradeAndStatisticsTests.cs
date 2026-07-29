@@ -159,6 +159,137 @@ public sealed class EquipmentUpgradeAndStatisticsTests
             save, "arrow_epic"));
     }
 
+    [TestCase("arrow_common", 4, false, 1, 4)]
+    [TestCase("arrow_common", 5, true, 2, 0)]
+    [TestCase("arrow_rare", 5, true, 2, 0)]
+    [TestCase("arrow_ice_rare", 5, true, 2, 0)]
+    [TestCase("arrow_epic", 10, true, 2, 5)]
+    public void UnlockedArrowUpgradeUsesItsOwnFragments(
+        string arrowId, int fragments, bool expectedUpgrade,
+        int expectedLevel, int expectedFragments)
+    {
+        object save = New("SaveData");
+        Set(save, "coins", 100000);
+        ((IList)Get(save, "unlockedProjectileSkinIds")).Add(arrowId);
+        ((IList)Get(save, "unlockedArrowIds")).Add(arrowId);
+        object arrow = Call(
+            "EquipmentCustomization", "GetSkin",
+            EnumValue("CollectionCategory", "Arrow"), arrowId);
+        Call("EquipmentFragmentInventory", "AddFragments",
+            save, arrowId, fragments);
+
+        Assert.AreEqual(expectedUpgrade, Call(
+            "EquipmentUpgradeSystem", "CanUpgrade", save,
+            EnumValue("CollectionCategory", "Arrow"), arrow));
+        Assert.AreEqual(expectedUpgrade, Call(
+            "EquipmentUpgradeSystem", "TryUpgrade", save,
+            EnumValue("CollectionCategory", "Arrow"), arrow));
+        Assert.AreEqual(expectedLevel, Call(
+            "EquipmentUpgradeSystem", "GetLevel", save, arrowId));
+        Assert.AreEqual(expectedFragments, Call(
+            "EquipmentFragmentInventory", "GetFragments", save, arrowId));
+    }
+
+    [Test]
+    public void ArrowUpgradePersistsLevelAndRemainingFragments()
+    {
+        object save = New("SaveData");
+        const string arrowId = "arrow_ice_rare";
+        Set(save, "coins", 100000);
+        ((IList)Get(save, "unlockedProjectileSkinIds")).Add(arrowId);
+        ((IList)Get(save, "unlockedArrowIds")).Add(arrowId);
+        object arrow = Call(
+            "EquipmentCustomization", "GetSkin",
+            EnumValue("CollectionCategory", "Arrow"), arrowId);
+        Call("EquipmentFragmentInventory", "AddFragments", save, arrowId, 8);
+        Assert.IsTrue((bool)Call(
+            "EquipmentUpgradeSystem", "TryUpgrade", save,
+            EnumValue("CollectionCategory", "Arrow"), arrow));
+
+        object reloaded = JsonUtility.FromJson(
+            JsonUtility.ToJson(save), Require("SaveData"));
+        Assert.AreEqual(2, Call(
+            "EquipmentUpgradeSystem", "GetLevel", reloaded, arrowId));
+        Assert.AreEqual(3, Call(
+            "EquipmentFragmentInventory", "GetFragments", reloaded, arrowId));
+    }
+
+    [Test]
+    public void LegacyArrowFragmentIdsMigrateWithoutLosingBalances()
+    {
+        object save = New("SaveData");
+        IList fragments = (IList)Get(save, "equipmentFragments");
+        foreach (object[] legacy in new[] {
+            new object[] { "arrow_novice", 2 },
+            new object[] { "projectile_common", 3 },
+            new object[] { "hunter_arrow", 5 },
+            new object[] { "ice_arrow", 8 } })
+        {
+            object entry = New("EquipmentFragmentEntry");
+            Set(entry, "equipmentId", legacy[0]);
+            Set(entry, "amount", legacy[1]);
+            fragments.Add(entry);
+        }
+
+        Call("EquipmentFragmentInventory", "Sanitize", save);
+        Assert.AreEqual(5, Call(
+            "EquipmentFragmentInventory", "GetFragments",
+            save, "arrow_common"));
+        Assert.AreEqual(5, Call(
+            "EquipmentFragmentInventory", "GetFragments",
+            save, "arrow_rare"));
+        Assert.AreEqual(8, Call(
+            "EquipmentFragmentInventory", "GetFragments",
+            save, "arrow_ice_rare"));
+    }
+
+    [Test]
+    public void ArrowFragmentBalancesRemainBoundToTheirCanonicalIds()
+    {
+        object save = New("SaveData");
+        foreach (object[] balance in new[] {
+            new object[] { "arrow_common", 3 },
+            new object[] { "arrow_rare", 5 },
+            new object[] { "arrow_ice_rare", 8 },
+            new object[] { "arrow_epic", 11 } })
+            Call("EquipmentFragmentInventory", "AddFragments",
+                save, balance[0], balance[1]);
+
+        Assert.AreEqual(3, Call("EquipmentFragmentInventory",
+            "GetFragments", save, "arrow_common"));
+        Assert.AreEqual(5, Call("EquipmentFragmentInventory",
+            "GetFragments", save, "arrow_rare"));
+        Assert.AreEqual(8, Call("EquipmentFragmentInventory",
+            "GetFragments", save, "arrow_ice_rare"));
+        Assert.AreEqual(11, Call("EquipmentFragmentInventory",
+            "GetFragments", save, "arrow_epic"));
+    }
+
+    [Test]
+    public void ArrowUpgradeAtLevelTwoConsumesExistingEightFragmentCost()
+    {
+        object save = New("SaveData");
+        const string arrowId = "arrow_common";
+        Set(save, "coins", 100000);
+        ((IList)Get(save, "unlockedProjectileSkinIds")).Add(arrowId);
+        object level = New("EquipmentUpgradeEntry");
+        Set(level, "objectId", arrowId);
+        Set(level, "upgradeLevel", 2);
+        ((IList)Get(save, "equipmentUpgrades")).Add(level);
+        Call("EquipmentFragmentInventory", "AddFragments", save, arrowId, 10);
+        object arrow = Call(
+            "EquipmentCustomization", "GetSkin",
+            EnumValue("CollectionCategory", "Arrow"), arrowId);
+
+        Assert.IsTrue((bool)Call(
+            "EquipmentUpgradeSystem", "TryUpgrade", save,
+            EnumValue("CollectionCategory", "Arrow"), arrow));
+        Assert.AreEqual(3, Call(
+            "EquipmentUpgradeSystem", "GetLevel", save, arrowId));
+        Assert.AreEqual(2, Call(
+            "EquipmentFragmentInventory", "GetFragments", save, arrowId));
+    }
+
     [Test]
     public void AchievementSynchronization_IsRetroactiveAndMonotonic()
     {
