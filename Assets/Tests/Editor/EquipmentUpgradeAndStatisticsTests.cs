@@ -290,6 +290,67 @@ public sealed class EquipmentUpgradeAndStatisticsTests
             "EquipmentFragmentInventory", "GetFragments", save, arrowId));
     }
 
+    [TestCase("arrow_common")]
+    [TestCase("arrow_rare")]
+    [TestCase("arrow_ice_rare")]
+    [TestCase("arrow_epic")]
+    public void ArrowUpgradeRefusesInsufficientCoinsWithoutMutation(string arrowId)
+    {
+        object save = New("SaveData");
+        Set(save, "coins", 99);
+        ((IList)Get(save, "unlockedProjectileSkinIds")).Add(arrowId);
+        Call("EquipmentFragmentInventory", "AddFragments", save, arrowId, 100);
+        object arrow = Call("EquipmentCustomization", "GetSkin",
+            EnumValue("CollectionCategory", "Arrow"), arrowId);
+
+        Assert.IsFalse((bool)Call("EquipmentUpgradeSystem", "CanUpgrade",
+            save, EnumValue("CollectionCategory", "Arrow"), arrow));
+        Assert.IsFalse((bool)Call("EquipmentUpgradeSystem", "TryUpgrade",
+            save, EnumValue("CollectionCategory", "Arrow"), arrow));
+        Assert.AreEqual(1, Call("EquipmentUpgradeSystem", "GetLevel", save, arrowId));
+        Assert.AreEqual(100, Call(
+            "EquipmentFragmentInventory", "GetFragments", save, arrowId));
+        Assert.AreEqual(99, Get(save, "coins"));
+    }
+
+    [TestCase("arrow_common")]
+    [TestCase("arrow_rare")]
+    [TestCase("arrow_ice_rare")]
+    [TestCase("arrow_epic")]
+    public void ArrowAtMaximumLevelCannotUpgrade(string arrowId)
+    {
+        object save = New("SaveData");
+        Set(save, "coins", 100000);
+        ((IList)Get(save, "unlockedProjectileSkinIds")).Add(arrowId);
+        object level = New("EquipmentUpgradeEntry");
+        Set(level, "objectId", arrowId);
+        Set(level, "upgradeLevel", 20);
+        ((IList)Get(save, "equipmentUpgrades")).Add(level);
+        Call("EquipmentFragmentInventory", "AddFragments", save, arrowId, 1000);
+        object arrow = Call("EquipmentCustomization", "GetSkin",
+            EnumValue("CollectionCategory", "Arrow"), arrowId);
+
+        Assert.IsFalse((bool)Call("EquipmentUpgradeSystem", "CanUpgrade",
+            save, EnumValue("CollectionCategory", "Arrow"), arrow));
+        Assert.IsFalse((bool)Call("EquipmentUpgradeSystem", "TryUpgrade",
+            save, EnumValue("CollectionCategory", "Arrow"), arrow));
+    }
+
+    [TestCase(3, 5, 1000, 2000,
+        "Fragments : 3 / 5\nPièces d'or : 1 000 / 2 000")]
+    [TestCase(8, 6, 4500, 3000,
+        "Fragments : 8 / 6\nPièces d'or : 4 500 / 3 000")]
+    public void ArrowPopupFormatsOwnedAndRequiredResources(
+        int fragments, int fragmentCost, int coins, int coinCost, string expected)
+    {
+        MethodInfo formatter = Require("ItemInformationPopup").GetMethod(
+            "FormatResourceSummary",
+            BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.NotNull(formatter);
+        Assert.AreEqual(expected, formatter.Invoke(
+            null, new object[] { fragments, fragmentCost, coins, coinCost }));
+    }
+
     [Test]
     public void AchievementSynchronization_IsRetroactiveAndMonotonic()
     {

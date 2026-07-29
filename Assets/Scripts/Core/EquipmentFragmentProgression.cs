@@ -229,6 +229,7 @@ public static class EquipmentUpgradeSystem
             (category != CollectionCategory.Bow && category != CollectionCategory.Arrow) ||
             (category == CollectionCategory.Arrow &&
              skin.Id != ArrowEvolutionSystem.ProgressionId &&
+             EquipmentCustomization.GetSkin(category, skin.Id) == null &&
              EvolvingEquipmentFamilies.FindFamilyForTier(skin.Id) == null))
             return false;
         bool unlocked =
@@ -888,6 +889,7 @@ public enum UnlockResult
     Success,
     RankTooLow,
     NotEnoughFragments,
+    NotEnoughCoins,
     AlreadyUnlocked,
     InvalidEquipment
 }
@@ -895,6 +897,13 @@ public enum UnlockResult
 public static class EquipmentUnlockService
 {
     public const int RequiredFragmentsToUnlock = 10;
+
+    public static int GetCoinCost(
+        CollectionCategory category, EquipmentSkinDefinition skin)
+    {
+        return category == CollectionCategory.Arrow && skin != null
+            ? Mathf.Max(0, skin.CoinCost) : 0;
+    }
 
     public static bool CanUnlock(
         SaveData save, CollectionCategory category, EquipmentSkinDefinition skin)
@@ -905,7 +914,8 @@ public static class EquipmentUnlockService
         return save.playerRank >= skin.RequiredRank &&
             (skin.UnlockedByDefault ||
              EquipmentFragmentInventory.HasEnoughFragments(
-                save, skin.FragmentEquipmentId, RequiredFragmentsToUnlock));
+                save, skin.FragmentEquipmentId, RequiredFragmentsToUnlock)) &&
+            save.coins >= GetCoinCost(category, skin);
     }
 
     public static bool TryUnlock(
@@ -930,13 +940,18 @@ public static class EquipmentUnlockService
         if (!EquipmentFragmentInventory.HasEnoughFragments(
                 save, skin.FragmentEquipmentId, fragmentCost))
             return UnlockResult.NotEnoughFragments;
+        int coinCost = GetCoinCost(category, skin);
+        if (save.coins < coinCost)
+            return UnlockResult.NotEnoughCoins;
 
         // Conditions rechecked before either balance is mutated.
         int oldFragments =
             EquipmentFragmentInventory.GetFragments(save, skin.FragmentEquipmentId);
+        int oldCoins = save.coins;
         if (!EquipmentFragmentInventory.SpendFragments(
                 save, skin.FragmentEquipmentId, fragmentCost))
             return UnlockResult.NotEnoughFragments;
+        save.coins -= coinCost;
         if (!unlocked.Contains(skin.Id))
             unlocked.Add(skin.Id);
         else
@@ -946,6 +961,7 @@ public static class EquipmentUnlockService
                 if (save.equipmentFragments[i].equipmentId == skin.FragmentEquipmentId)
                     entry = save.equipmentFragments[i];
             if (entry != null) entry.amount = oldFragments;
+            save.coins = oldCoins;
             return UnlockResult.AlreadyUnlocked;
         }
         if (GameManager.Instance != null &&
