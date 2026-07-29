@@ -96,6 +96,83 @@ public sealed class IceArrowTests
     }
 
     [Test]
+    public void IceAndHunterFragmentsRemainIndependent()
+    {
+        object save = Activator.CreateInstance(saveType);
+        Static(inventoryType, "AddFragments", save, "arrow_rare", 3);
+        Static(inventoryType, "AddFragments", save, Id, 12);
+        Static(inventoryType, "AddFragments", save, Id, 5);
+
+        Assert.AreEqual(3,
+            Static(inventoryType, "GetFragments", save, "arrow_rare"));
+        Assert.AreEqual(17,
+            Static(inventoryType, "GetFragments", save, Id));
+    }
+
+    [Test]
+    public void FailedIceUnlockDoesNotConsumeAnyResource()
+    {
+        object save = Activator.CreateInstance(saveType);
+        saveType.GetField("playerRank").SetValue(save, 19);
+        saveType.GetField("coins").SetValue(save, 1234);
+        Static(inventoryType, "AddFragments", save, Id, 10);
+        object arrow = Enum.Parse(categoryType, "Arrow");
+
+        Assert.IsFalse((bool)Static(
+            customizationType, "TryUnlock", save, arrow, Id));
+        Assert.AreEqual(10,
+            Static(inventoryType, "GetFragments", save, Id));
+        Assert.AreEqual(1234, saveType.GetField("coins").GetValue(save));
+        CollectionAssert.DoesNotContain(
+            (IEnumerable)saveType.GetField("unlockedProjectileSkinIds")
+                .GetValue(save), Id);
+    }
+
+    [Test]
+    public void IceUnlockUpgradeAndReloadUseOnlyCanonicalKeys()
+    {
+        object save = Activator.CreateInstance(saveType);
+        saveType.GetField("playerRank").SetValue(save, 20);
+        saveType.GetField("coins").SetValue(save, 1000);
+        Static(customizationType, "Migrate", save);
+        Static(inventoryType, "AddFragments", save, "arrow_rare", 3);
+        Static(inventoryType, "AddFragments", save, Id, 15);
+        object arrowCategory = Enum.Parse(categoryType, "Arrow");
+        object ice = Static(customizationType, "GetSkin", arrowCategory, Id);
+
+        Assert.IsTrue((bool)Static(
+            customizationType, "TryUnlock", save, arrowCategory, Id));
+        Assert.AreEqual(5,
+            Static(inventoryType, "GetFragments", save, Id));
+        Assert.AreEqual(3,
+            Static(inventoryType, "GetFragments", save, "arrow_rare"));
+
+        Type upgradeType = Require("EquipmentUpgradeSystem");
+        Assert.IsTrue((bool)Static(
+            upgradeType, "CanUpgrade", save, arrowCategory, ice));
+        Assert.IsTrue((bool)Static(
+            upgradeType, "TryUpgrade", save, arrowCategory, ice));
+        Assert.AreEqual(2, Static(upgradeType, "GetLevel", save, Id));
+        Assert.AreEqual(0,
+            Static(inventoryType, "GetFragments", save, Id));
+        Assert.AreEqual(900, saveType.GetField("coins").GetValue(save));
+
+        object reloaded = JsonUtility.FromJson(
+            JsonUtility.ToJson(save), saveType);
+        CollectionAssert.Contains(
+            (IEnumerable)saveType.GetField("unlockedProjectileSkinIds")
+                .GetValue(reloaded), Id);
+        Assert.AreEqual(2,
+            Static(upgradeType, "GetLevel", reloaded, Id));
+        Assert.AreEqual(0,
+            Static(inventoryType, "GetFragments", reloaded, Id));
+        Assert.AreEqual(3,
+            Static(inventoryType, "GetFragments", reloaded, "arrow_rare"));
+        Assert.AreEqual(1,
+            Static(upgradeType, "GetLevel", reloaded, "arrow_rare"));
+    }
+
+    [Test]
     public void RewardCatalogIncludesIceAndRareChanceIsPositive()
     {
         CollectionAssert.Contains((IEnumerable)Static(

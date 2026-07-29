@@ -499,7 +499,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
             ? "Débloqué au rang " + skin.RequiredRank
             : actionState == SkinActionState.FragmentsInsufficient
                 ? "Il manque " + Mathf.Max(0,
-                    EquipmentUnlockService.RequiredFragmentsToUnlock - fragments) +
+                    EquipmentUnlockService.GetFragmentCost(skin) - fragments) +
                     " fragments"
                 : actionState == SkinActionState.CoinsInsufficient
                     ? "Pièces insuffisantes"

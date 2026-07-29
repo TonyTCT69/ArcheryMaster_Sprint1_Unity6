@@ -905,6 +905,12 @@ public static class EquipmentUnlockService
             ? Mathf.Max(0, skin.CoinCost) : 0;
     }
 
+    public static int GetFragmentCost(EquipmentSkinDefinition skin)
+    {
+        return skin == null || skin.UnlockedByDefault
+            ? 0 : Mathf.Max(0, skin.RequiredFragments);
+    }
+
     public static bool CanUnlock(
         SaveData save, CollectionCategory category, EquipmentSkinDefinition skin)
     {
@@ -912,9 +918,8 @@ public static class EquipmentUnlockService
             EquipmentCustomization.GetUnlockedSkinIds(save, category).Contains(skin.Id))
             return false;
         return save.playerRank >= skin.RequiredRank &&
-            (skin.UnlockedByDefault ||
-             EquipmentFragmentInventory.HasEnoughFragments(
-                save, skin.FragmentEquipmentId, RequiredFragmentsToUnlock)) &&
+            EquipmentFragmentInventory.HasEnoughFragments(
+                save, skin.FragmentEquipmentId, GetFragmentCost(skin)) &&
             save.coins >= GetCoinCost(category, skin);
     }
 
@@ -935,8 +940,7 @@ public static class EquipmentUnlockService
             return UnlockResult.AlreadyUnlocked;
         if (save.playerRank < skin.RequiredRank)
             return UnlockResult.RankTooLow;
-        int fragmentCost =
-            skin.UnlockedByDefault ? 0 : RequiredFragmentsToUnlock;
+        int fragmentCost = GetFragmentCost(skin);
         if (!EquipmentFragmentInventory.HasEnoughFragments(
                 save, skin.FragmentEquipmentId, fragmentCost))
             return UnlockResult.NotEnoughFragments;
