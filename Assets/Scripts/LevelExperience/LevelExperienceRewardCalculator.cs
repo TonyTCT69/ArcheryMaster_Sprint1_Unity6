@@ -44,7 +44,7 @@ public sealed class CompletedLevelExperienceRewardTracker
 
 public static class LevelExperienceRewardCalculator
 {
-    public const int BaseExperiencePerCompletedLevel = 20;
+    public const int BaseExperiencePerCompletedLevel = 5;
 
     public static int Calculate(
         LevelExperienceRewardContext context)

@@ -7,7 +7,7 @@ using UnityEngine.UI;
 [DefaultExecutionOrder(-5050)]
 public sealed class CharacterEquipmentMenuController : MonoBehaviour
 {
-    private enum MainTab { Characters = 0, Arenas = 1, Bows = 2, Arrows = 3, Targets = 4 }
+    private enum MainTab { Characters = 0, Arenas = 1, Bows = 2, Arrows = 3, Effects = 4, Targets = 5 }
     private enum TargetTab { Fruits, Vegetables, Mixed }
 
     public static CharacterEquipmentMenuController Instance { get; private set; }
@@ -29,6 +29,7 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
     private ArenaSelectionContentView arenasView;
     private EquipmentCollectionContentView bowsView;
     private EquipmentCollectionContentView arrowsView;
+    private EquipmentCollectionContentView effectsView;
     private readonly List<EquipmentCollectionContentView> targetViews = new List<EquipmentCollectionContentView>();
     private GameObject returnSelection;
     private Rect lastSafeArea = new Rect(-1f, -1f, -1f, -1f);
@@ -202,14 +203,15 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
         layout.childForceExpandWidth = true;
         layout.childForceExpandHeight = true;
 
-        string[] names = { "CharactersTab", "ArenasTab", "BowsTab", "ArrowsTab", "TargetsTab" };
-        string[] labels = { "Personnages", "Arènes", "Armes", "Projectiles", "Cibles" };
+        string[] names = { "CharactersTab", "ArenasTab", "BowsTab", "ArrowsTab", "EffectsTab", "TargetsTab" };
+        string[] labels = { "Personnages", "Arènes", "Armes", "Projectiles", "Effets", "Cibles" };
         for (int i = 0; i < labels.Length; i++)
         {
             int index = i;
             Button button = CreateButton(names[i], tabs.transform, labels[i], 28, () => SelectMainTab((MainTab)index));
             if ((MainTab)index == MainTab.Bows ||
-                (MainTab)index == MainTab.Arrows)
+                (MainTab)index == MainTab.Arrows ||
+                (MainTab)index == MainTab.Effects)
             {
                 ConfigureEquipmentTabButton(button);
             }
@@ -253,6 +255,7 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
         mainContents.Add(CreateEmptyContent("ArenaPanel", areaRect));
         mainContents.Add(CreateEmptyContent("BowsContent", areaRect));
         mainContents.Add(CreateEmptyContent("ArrowsContent", areaRect));
+        mainContents.Add(CreateEmptyContent("EffectsContent", areaRect));
 
         GameObject targets = CreateImage("TargetsContent", areaRect, FruitGardenUITheme.GetPanelSprite(), new Color(0.76f, 0.72f, 0.64f, 1f));
         StretchInset(targets.GetComponent<RectTransform>(), 8f);
@@ -307,6 +310,14 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
         arrowsView = arrowsContent.AddComponent<EquipmentCollectionContentView>();
         arrowsView.Initialize(CollectionCategory.Arrow, mainButtons[(int)MainTab.Arrows], closeButton, itemInformationPopup);
         arrowsView.SetEvolvingFamily(EvolvingEquipmentFamilies.ArrowFamilyId);
+
+        GameObject effectsContent = mainContents[(int)MainTab.Effects];
+        Transform effectsPlaceholder = effectsContent.transform.Find("Viewport");
+        if (effectsPlaceholder != null)
+            Destroy(effectsPlaceholder.gameObject);
+        effectsView = effectsContent.AddComponent<EquipmentCollectionContentView>();
+        effectsView.InitializeEffects(
+            mainButtons[(int)MainTab.Effects], closeButton, itemInformationPopup);
 
         TargetSelectionMode[] modes =
         {
@@ -388,6 +399,8 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
             arenasView.FocusFirstCard();
         else if (tab == MainTab.Arrows && arrowsView != null)
             arrowsView.FocusFirstCard();
+        else if (tab == MainTab.Effects && effectsView != null)
+            effectsView.FocusFirstCard();
         else if (tab == MainTab.Targets && (int)currentTargetTab < targetViews.Count)
             targetViews[(int)currentTargetTab].FocusFirstCard();
     }
@@ -454,6 +467,8 @@ public sealed class CharacterEquipmentMenuController : MonoBehaviour
             bowsView.Refresh();
         else if (currentMainTab == MainTab.Arrows && arrowsView != null)
             arrowsView.Refresh();
+        else if (currentMainTab == MainTab.Effects && effectsView != null)
+            effectsView.Refresh();
         else if (currentMainTab == MainTab.Targets && (int)currentTargetTab < targetViews.Count)
             targetViews[(int)currentTargetTab].Refresh();
     }

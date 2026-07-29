@@ -28,21 +28,34 @@ public sealed class LevelExperienceRewardCalculatorTests
     [TestCase(4)]
     public void StandardFruitRarityDoesNotChangeReward(int rarityValue)
     {
-        Assert.AreEqual(20,
+        Assert.AreEqual(5,
             LevelExperienceRewardCalculator.Calculate(0, 0, 0, 0));
     }
 
     [Test]
     public void CompleteRewardIncludesEveryBonusWithoutScoreDependency()
     {
-        Assert.AreEqual(27,
+        Assert.AreEqual(12,
             LevelExperienceRewardCalculator.Calculate(2, 3, 1, 5));
     }
 
     [Test]
     public void NullContextKeepsBaseExperience()
     {
-        Assert.AreEqual(20, LevelExperienceRewardCalculator.Calculate(null));
+        Assert.AreEqual(5, LevelExperienceRewardCalculator.Calculate(null));
+    }
+
+    [TestCase(1, 5)]
+    [TestCase(5, 25)]
+    [TestCase(10, 50)]
+    public void CompletedLevelsAccumulateFiveBaseExperienceEach(
+        int completedLevels,
+        int expected)
+    {
+        Assert.AreEqual(
+            expected,
+            completedLevels *
+            LevelExperienceRewardCalculator.BaseExperiencePerCompletedLevel);
     }
 
     [Test]

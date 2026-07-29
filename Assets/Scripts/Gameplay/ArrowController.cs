@@ -24,15 +24,57 @@ public sealed class ArrowController : MonoBehaviour
     private bool impactAnimationRunning;
     private Vector3 impactBaseScale;
     private Quaternion impactBaseRotation;
+    private string currentArrowId;
+    private string currentEffectId;
+    private ProjectileEffectDefinition currentEffectDefinition;
 
     public void Configure(GameController owner)
     {
+        Configure(owner, null, null);
+    }
+
+    public void Configure(
+        GameController owner,
+        string arrowId,
+        ProjectileEffectDefinition effectDefinition)
+    {
         game = owner;
+        currentArrowId = arrowId;
+        currentEffectId =
+            effectDefinition != null ? effectDefinition.EffectId : null;
+        currentEffectDefinition = effectDefinition;
         body = GetComponent<Rigidbody2D>();
         ownCollider = GetComponent<Collider2D>();
         trail = GetComponent<TrailRenderer>();
+        ApplyTrail(currentEffectDefinition);
         runtimeTrailMaterial = trail != null ? trail.sharedMaterial : null;
         originalScale = transform.localScale;
+    }
+
+    private void ApplyTrail(ProjectileEffectDefinition effectDefinition)
+    {
+        if (trail == null)
+            return;
+
+        trail.emitting = false;
+        trail.Clear();
+        trail.transform.localScale = Vector3.one;
+        trail.transform.localRotation = Quaternion.identity;
+
+        bool hasTrail =
+            effectDefinition != null &&
+            !string.IsNullOrEmpty(effectDefinition.TrailPrefabId);
+        trail.enabled = hasTrail;
+        if (!hasTrail)
+            return;
+
+        Color color = effectDefinition.TrailColor;
+        color.a = 0.88f;
+        trail.startColor = color;
+        trail.endColor = new Color(color.r, color.g, color.b, 0f);
+        trail.time = 0.24f;
+        trail.startWidth = 0.060f;
+        trail.widthMultiplier = 1f;
     }
 
     public void Launch(float horizontalWind)
@@ -192,7 +234,8 @@ public sealed class ArrowController : MonoBehaviour
 
             StickAtImpact(visualImpactParent, impactPoint, 0.050f);
             StartImpactAnimation(true, 0.34f);
-            game.RegisterHit(normalizedDistance, impactPoint);
+            game.RegisterHit(
+                normalizedDistance, impactPoint, currentEffectDefinition);
             return;
         }
 
@@ -219,6 +262,8 @@ public sealed class ArrowController : MonoBehaviour
 
             StickAtImpact(victimRoot, impactPoint, 0.040f);
             StartImpactAnimation(false, 0.46f);
+            game.SpawnProjectileImpact(
+                currentEffectDefinition, impactPoint, transform.rotation);
             game.RegisterVictimHit();
         }
     }
@@ -283,7 +328,8 @@ public sealed class ArrowController : MonoBehaviour
 
             game.RegisterHit(
                 normalizedDistance,
-                impactPoint
+                impactPoint,
+                currentEffectDefinition
             );
         }
         else if (game.IsVictim(other))
@@ -322,6 +368,8 @@ public sealed class ArrowController : MonoBehaviour
                 0.46f
             );
 
+            game.SpawnProjectileImpact(
+                currentEffectDefinition, impactPoint, transform.rotation);
             game.RegisterVictimHit();
         }
     }
@@ -336,7 +384,8 @@ public sealed class ArrowController : MonoBehaviour
             : (Vector2)transform.position;
 
         if (game != null)
-            game.RegisterWorldImpact(impactPoint, false);
+            game.RegisterWorldImpact(
+                impactPoint, false, currentEffectDefinition);
 
         ResolveMiss();
     }
@@ -349,7 +398,8 @@ public sealed class ArrowController : MonoBehaviour
         resolved = true;
 
         if (game != null && transform.position.y < -4.7f)
-            game.RegisterWorldImpact(transform.position, false);
+            game.RegisterWorldImpact(
+                transform.position, false, currentEffectDefinition);
 
         body.linearVelocity = Vector2.zero;
         body.angularVelocity = 0f;
@@ -450,7 +500,8 @@ public sealed class ArrowController : MonoBehaviour
 
         game.RegisterHit(
             normalizedDistance,
-            impactPoint
+            impactPoint,
+            currentEffectDefinition
         );
 
         return true;

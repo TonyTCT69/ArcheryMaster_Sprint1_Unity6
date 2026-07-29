@@ -14,6 +14,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
     private CollectionCategory category;
     private TargetSelectionMode targetMode;
     private bool filtersTargets;
+    private bool displaysEffects;
     private RectTransform content;
     private ScrollRect scrollRect;
     private readonly List<Button> cards = new List<Button>();
@@ -48,6 +49,17 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         filtersTargets = true;
         tabButton = ownerTab;
         menuCloseButton = closeButton;
+        Build();
+    }
+
+    public void InitializeEffects(
+        Button ownerTab, Button closeButton, ItemInformationPopup popup)
+    {
+        category = CollectionCategory.Effect;
+        displaysEffects = true;
+        tabButton = ownerTab;
+        menuCloseButton = closeButton;
+        informationPopup = popup;
         Build();
     }
 
@@ -94,6 +106,14 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
             Destroy(content.GetChild(i).gameObject);
         }
         cards.Clear();
+
+        if (displaysEffects)
+        {
+            CreateEffectCards();
+            Canvas.ForceUpdateCanvases();
+            ConfigureNavigation();
+            return;
+        }
 
         IReadOnlyList<CollectionItemData> items = CollectionManager.Instance.GetDisplayItems(category);
         if (!filtersTargets && (category == CollectionCategory.Bow || category == CollectionCategory.Arrow))
@@ -157,9 +177,6 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
                 save, CollectionCategory.Arrow, projectile);
             bool equipped = projectile.Id == selected &&
                 actionState == SkinActionState.Selected;
-            int fragments = EquipmentFragmentInventory.GetFragments(
-                save, projectile.FragmentEquipmentId);
-            int level = EquipmentUpgradeSystem.GetLevel(save, projectile.Id);
 
             GameObject card = CreateImage("Projectile_" + projectile.Id, content,
                 FruitGardenUITheme.GetPanelSprite(),
@@ -185,19 +202,16 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
                 CollectionManager.GetRarityLabel(projectile.Rarity), 16,
                 CollectionManager.GetRarityColor(projectile.Rarity));
             SetRect(rarityLabel.rectTransform, 0.08f, 0.29f, 0.92f, 0.38f);
-            Text progress = CreateText("Progress", card.transform,
-                actionState == SkinActionState.RankInsufficient
-                    ? "RANG REQUIS : " + projectile.RequiredRank +
-                      "\nNIVEAU " + level + " / " +
-                      EquipmentUpgradeSystem.MaximumLevel +
-                      "\nFRAGMENTS : " + fragments + " / " +
-                      projectile.RequiredFragments
-                    : "NIVEAU " + level + " / " +
-                      EquipmentUpgradeSystem.MaximumLevel +
-                      "\nFRAGMENTS : " + fragments + " / " +
-                      projectile.RequiredFragments,
-                15, new Color(0.30f, 0.20f, 0.12f, 1f));
-            SetRect(progress.rectTransform, 0.06f, 0.14f, 0.94f, 0.29f);
+            if (actionState == SkinActionState.RankInsufficient)
+            {
+                Text requirementLabel = CreateText(
+                    "UnlockRequirement", card.transform,
+                    "RANG REQUIS : " + projectile.RequiredRank,
+                    20, new Color(0.30f, 0.20f, 0.12f, 1f));
+                SetRect(
+                    requirementLabel.rectTransform,
+                    0.06f, 0.14f, 0.94f, 0.29f);
+            }
             GameObject action = CreateImage("Action", card.transform,
                 FruitGardenUITheme.GetButtonSprite(),
                 equipped ? FruitGardenUITheme.LeafGreen :
@@ -208,8 +222,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
             string status = equipped ? "ÉQUIPÉ" :
                 actionState == SkinActionState.Available ? "ÉQUIPER" :
                 actionState == SkinActionState.Unlockable ? "DÉBLOQUER" :
-                actionState == SkinActionState.FragmentsInsufficient
-                    ? "FRAGMENTS INSUFFISANTS" : "VERROUILLÉ";
+                "VERROUILLÉ";
             CreateText("Status", action.transform, status, 17,
                 FruitGardenUITheme.Cream);
             Button button = card.AddComponent<Button>();
@@ -218,6 +231,63 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
             string projectileId = projectile.Id;
             button.onClick.AddListener(() => informationPopup.ShowSkin(
                 CollectionCategory.Arrow, projectileId, button));
+            cards.Add(button);
+        }
+    }
+
+    private void CreateEffectCards()
+    {
+        SaveData save = GameManager.Instance != null
+            ? GameManager.Instance.GetSharedSave() : SaveSystem.Load();
+        if (save == null) return;
+        ProjectileEffectSelection.Sanitize(save);
+        IReadOnlyList<ProjectileEffectSelectionData> effects =
+            ProjectileEffectSelection.Effects;
+        for (int i = 0; i < effects.Count; i++)
+        {
+            ProjectileEffectSelectionData effect = effects[i];
+            bool equipped = effect.effectId == save.equippedEffectId;
+            bool unlocked = ProjectileEffectSelection.IsUnlocked(
+                save, effect.effectId);
+            GameObject card = CreateImage("Effect_" + effect.effectId, content,
+                FruitGardenUITheme.GetPanelSprite(),
+                new Color(0.72f, 0.57f, 0.34f, 1f));
+            Outline outline = card.AddComponent<Outline>();
+            outline.effectColor = FruitGardenUITheme.LeafGreen;
+            outline.enabled = equipped;
+            GameObject ribbon = CreateImage("NameRibbon", card.transform,
+                FruitGardenUITheme.GetButtonSprite(), Color.white);
+            SetRect(ribbon.GetComponent<RectTransform>(),
+                0.06f, 0.84f, 0.94f, 0.97f);
+            CreateText("Name", ribbon.transform, effect.displayName, 19,
+                FruitGardenUITheme.Cream);
+            GameObject previewFrame = CreateImage("PreviewFrame", card.transform,
+                FruitGardenUITheme.GetPanelSprite(),
+                new Color(0.16f, 0.075f, 0.025f, 1f));
+            SetRect(previewFrame.GetComponent<RectTransform>(),
+                0.12f, 0.30f, 0.88f, 0.81f);
+            CreatePreview(previewFrame.transform,
+                Resources.Load<Texture2D>(effect.icon), false);
+            Text rarityLabel = CreateText(
+                "Rarity", card.transform,
+                CollectionManager.GetRarityLabel(effect.rarity), 16,
+                CollectionManager.GetRarityColor(effect.rarity));
+            SetRect(rarityLabel.rectTransform, 0.08f, 0.20f, 0.92f, 0.29f);
+            GameObject action = CreateImage("Action", card.transform,
+                FruitGardenUITheme.GetButtonSprite(),
+                equipped ? FruitGardenUITheme.LeafGreen : Color.white);
+            SetRect(action.GetComponent<RectTransform>(),
+                0.08f, 0.025f, 0.92f, 0.145f);
+            CreateText("Status", action.transform,
+                equipped ? "ÉQUIPÉ" : unlocked ? "ÉQUIPER" : "VERROUILLÉ",
+                17, FruitGardenUITheme.Cream);
+            Button button = card.AddComponent<Button>();
+            button.targetGraphic = card.GetComponent<Image>();
+            button.interactable = true;
+            FruitGardenUITheme.ConfigureArmoryItemButton(button);
+            string effectId = effect.effectId;
+            button.onClick.AddListener(
+                () => informationPopup.ShowEffect(effectId, button));
             cards.Add(button);
         }
     }
@@ -257,12 +327,14 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
                 CollectionManager.GetRarityLabel(tier.Rarity),16,
                 CollectionManager.GetRarityColor(tier.Rarity));
             SetRect(rarityLabel.rectTransform,0.08f,0.29f,0.92f,0.38f);
-            int level=EquipmentUpgradeSystem.GetLevel(save,tier.Id);
-            int fragments=EquipmentFragmentInventory.GetFragments(save,tier.Id);
-            Text progress=CreateText("Progress",card.transform,
-                "NIVEAU "+level+" / 20\nFRAGMENTS : "+fragments,15,
-                new Color(0.30f,0.20f,0.12f,1f));
-            SetRect(progress.rectTransform,0.06f,0.14f,0.94f,0.29f);
+            if (family.Kind == EquipmentFamilyKind.Weapon)
+            {
+                int level=EquipmentUpgradeSystem.GetLevel(save,tier.Id);
+                Text progress=CreateText("Level",card.transform,
+                    "NIVEAU "+level+" / 20",24,
+                    new Color(0.30f,0.20f,0.12f,1f));
+                SetRect(progress.rectTransform,0.06f,0.14f,0.94f,0.29f);
+            }
             GameObject action=CreateImage("Action",card.transform,
                 FruitGardenUITheme.GetButtonSprite(),
                 equipped ? FruitGardenUITheme.LeafGreen :
@@ -289,8 +361,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         if (save == null || family == null) return;
         string selectedId = EquipmentCustomization.GetSelectedSkinId(save, category);
         EquipmentSkinDefinition skin = EquipmentCustomization.GetSkin(category, selectedId) ?? family.Skins[0];
-        EquipmentSkinDefinition visualSkin = category == CollectionCategory.Arrow
-            ? ArrowEvolutionSystem.GetVisualSkin(save, skin.Id) : skin;
+        EquipmentSkinDefinition visualSkin = skin;
         GameObject card = CreateImage("Family_" + family.Id, content, FruitGardenUITheme.GetPanelSprite(), new Color(0.72f, 0.57f, 0.34f, 1f));
         card.AddComponent<Outline>().effectColor = new Color(0.31f, 0.14f, 0.04f, 1f);
         GameObject ribbon = CreateImage("NameRibbon", card.transform, FruitGardenUITheme.GetButtonSprite(), new Color(0.35f, 0.16f, 0.05f, 1f));
@@ -302,13 +373,16 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         CreatePreview(frame.transform, preview, true);
         Text current = CreateText("CurrentSkin", card.transform, "APPARENCE ACTUELLE : " + visualSkin.DisplayName, 15, new Color(0.30f, 0.20f, 0.12f, 1f));
         SetRect(current.rectTransform, 0.08f, 0.25f, 0.92f, 0.34f);
-        int upgradeLevel = EquipmentUpgradeSystem.GetLevel(save, skin.Id);
-        Text upgrade = CreateText(
-            "UpgradeLevel", card.transform,
-            "NIVEAU " + upgradeLevel + " / " +
-                EquipmentUpgradeSystem.MaximumLevel,
-            15, FruitGardenUITheme.LeafGreen);
-        SetRect(upgrade.rectTransform, 0.06f, 0.155f, 0.94f, 0.25f);
+        if (category == CollectionCategory.Bow)
+        {
+            int upgradeLevel = EquipmentUpgradeSystem.GetLevel(save, skin.Id);
+            Text upgrade = CreateText(
+                "UpgradeLevel", card.transform,
+                "NIVEAU " + upgradeLevel + " / " +
+                    EquipmentUpgradeSystem.MaximumLevel,
+                24, FruitGardenUITheme.LeafGreen);
+            SetRect(upgrade.rectTransform, 0.06f, 0.155f, 0.94f, 0.25f);
+        }
         GameObject action = CreateImage("Action", card.transform, FruitGardenUITheme.GetButtonSprite(), Color.white);
         SetRect(action.GetComponent<RectTransform>(), 0.10f, 0.025f, 0.90f, 0.145f);
         CreateText("Status", action.transform, "PERSONNALISER", 18, FruitGardenUITheme.Cream);
@@ -411,7 +485,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
                 new Color(0.30f, 0.20f, 0.12f, 1f));
             SetRect(experienceBonus.rectTransform, 0.07f, 0.165f, 0.93f, 0.255f);
         }
-        else if (category == CollectionCategory.Arrow)
+        else if (false && category == CollectionCategory.Arrow)
         {
             Text bonuses = CreateText("EquipmentBonuses", cardObject.transform,
                 "EXP : +" + Mathf.RoundToInt(item.ExperiencePercentBonus * 100f) +
@@ -421,7 +495,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
             SetRect(bonuses.rectTransform, 0.05f, 0.155f, 0.95f, 0.275f);
         }
 
-        if (category == CollectionCategory.Arrow)
+        if (false && category == CollectionCategory.Arrow)
         {
             Text effect = CreateText("ArrowEffect", cardObject.transform, "EFFET : " + GetArrowEffectName(item.Id), 16,
                 new Color(0.14f, 0.31f, 0.43f, 1f));

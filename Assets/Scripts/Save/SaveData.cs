@@ -17,6 +17,8 @@ public sealed class SaveData
     public string selectedProjectileSkinId = "";
     public string selectedBowId = "bow_common";
     public string selectedArrowId = "arrow_common";
+    public string equippedArrowId = "arrow_common";
+    public string equippedEffectId = "effect_none";
     public string lastSelectedBowId = "bow_common";
     public string lastSelectedArrowId = "arrow_common";
     public System.Collections.Generic.List<string> unlockedBowIds = new System.Collections.Generic.List<string>();
@@ -26,6 +28,15 @@ public sealed class SaveData
     public System.Collections.Generic.List<TargetHitCountData> targetHitCountsById = new System.Collections.Generic.List<TargetHitCountData>();
     public System.Collections.Generic.List<EquipmentFragmentEntry> equipmentFragments = new System.Collections.Generic.List<EquipmentFragmentEntry>();
     public System.Collections.Generic.List<EquipmentUpgradeEntry> equipmentUpgrades = new System.Collections.Generic.List<EquipmentUpgradeEntry>();
+    public System.Collections.Generic.List<ArrowProgressionEntry> arrowProgression =
+        new System.Collections.Generic.List<ArrowProgressionEntry>();
+    public System.Collections.Generic.List<string> unlockedEffectIds =
+        new System.Collections.Generic.List<string>();
+    public int effectFragments = 0;
+    public int bowFragments = 0;
+    public int arrowFragments = 0;
+    public int migration_universal_bow_fragments_v1 = 0;
+    public int migration_universal_arrow_fragments_v1 = 0;
     public int fragmentGamesWithoutReward = 0;
     public int lastFragmentRewardRunNumber = -1;
     public string lastFragmentEquipmentId = "";
@@ -230,7 +241,14 @@ public sealed class SaveData
         if (selectedProfileTitleId == null) selectedProfileTitleId = "";
         if (selectedBowSkinId == null) selectedBowSkinId = "";
         if (selectedArrowSkinId == null) selectedArrowSkinId = "";
+        if (unlockedEffectIds == null)
+            unlockedEffectIds = new System.Collections.Generic.List<string>();
         EquipmentCustomization.Migrate(this);
+        if (string.IsNullOrEmpty(equippedArrowId))
+            equippedArrowId = string.IsNullOrEmpty(selectedArrowId)
+                ? EquipmentCustomization.ArrowBaseSkinId
+                : selectedArrowId;
+        ProjectileEffectSelection.Sanitize(this);
         equipmentFamilyMigrationVersion = System.Math.Max(
             1, equipmentFamilyMigrationVersion);
         if (statisticsMigrationVersion < 1)

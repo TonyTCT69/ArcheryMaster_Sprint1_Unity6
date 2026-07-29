@@ -12,6 +12,7 @@ public static class SaveSystem
         if (data == null)
             data = new SaveData();
 
+        UniversalFragmentMigration.Migrate(data);
         data.SanitizeForV4();
         AchievementSystem.Synchronize(data);
         AchievementSystem.RepairClaimedRewardState(data);
@@ -33,6 +34,16 @@ public static class SaveSystem
         data.lastSavedUtc = DateTime.UtcNow.ToString("o");
 
         SaveLegacyPlayerPrefs(data);
+    }
+
+    public static void SaveEquippedEffectId(string effectId)
+    {
+        PlayerPrefs.SetString(
+            EquippedEffectIdKey,
+            string.IsNullOrEmpty(effectId)
+                ? ProjectileEffectSelection.NoneId
+                : effectId);
+        PlayerPrefs.Save();
     }
 
     public static void Reset()
@@ -166,6 +177,8 @@ public static class SaveSystem
         "ARCHERY_MASTER_UNLOCKED_EFFECTS_MASK";
     private const string EffectDataMigrationVersionKey =
         "ARCHERY_MASTER_EFFECT_DATA_MIGRATION_VERSION";
+    public const string EquippedEffectIdKey = "equippedEffectId";
+    private const string EquippedArrowIdKey = "equippedArrowId";
 
     // Anciennes clés éventuellement présentes dans des builds précédents.
     private const string LegacySelectedFruitKey =
@@ -277,6 +290,14 @@ public static class SaveSystem
         public long goldHealingVialsHit;
         public List<EquipmentFragmentEntry> equipmentFragments = new List<EquipmentFragmentEntry>();
         public List<EquipmentUpgradeEntry> equipmentUpgrades = new List<EquipmentUpgradeEntry>();
+        public List<ArrowProgressionEntry> arrowProgression =
+            new List<ArrowProgressionEntry>();
+        public List<string> unlockedEffectIds = new List<string>();
+        public int effectFragments;
+        public int bowFragments;
+        public int arrowFragments;
+        public int migration_universal_bow_fragments_v1;
+        public int migration_universal_arrow_fragments_v1;
         public int fragmentGamesWithoutReward;
         public int lastFragmentRewardRunNumber = -1;
         public string lastFragmentEquipmentId = "";
@@ -393,6 +414,16 @@ public static class SaveSystem
                     SelectedEffectKey,
                     PlayerPrefs.GetInt(LegacySelectedFruitKey, 0)
                 ),
+            equippedEffectId =
+                PlayerPrefs.GetString(
+                    EquippedEffectIdKey,
+                    ProjectileEffectSelection.NoneId
+                ),
+            equippedArrowId =
+                PlayerPrefs.GetString(
+                    EquippedArrowIdKey,
+                    EquipmentCustomization.ArrowBaseSkinId
+                ),
             unlockedEffectsMask =
                 PlayerPrefs.GetInt(
                     UnlockedEffectsMaskKey,
@@ -490,7 +521,22 @@ public static class SaveSystem
                 )
         };
         LoadAchievementRewardState(data);
+        if (!PlayerPrefs.HasKey(EquippedEffectIdKey))
+            data.equippedEffectId = LegacyEffectId(data.selectedEffect);
         return data;
+    }
+
+    private static string LegacyEffectId(int selectedEffect)
+    {
+        switch (selectedEffect)
+        {
+            case 1: return "effect_hunt";
+            case 2: return "effect_royal";
+            case 3: return "effect_dragon";
+            case 4: return "effect_phoenix";
+            case 5: return "effect_divine";
+            default: return ProjectileEffectSelection.NoneId;
+        }
     }
 
     private static void SaveLegacyPlayerPrefs(SaveData data)
@@ -596,6 +642,8 @@ public static class SaveSystem
         );
 
         PlayerPrefs.SetInt(SelectedEffectKey, data.selectedEffect);
+        PlayerPrefs.SetString(EquippedEffectIdKey, data.equippedEffectId);
+        PlayerPrefs.SetString(EquippedArrowIdKey, data.equippedArrowId);
         PlayerPrefs.SetInt(
             UnlockedEffectsMaskKey,
             data.unlockedEffectsMask
@@ -756,6 +804,8 @@ public static class SaveSystem
         PlayerPrefs.DeleteKey(SelectedEffectKey);
         PlayerPrefs.DeleteKey(UnlockedEffectsMaskKey);
         PlayerPrefs.DeleteKey(EffectDataMigrationVersionKey);
+        PlayerPrefs.DeleteKey(EquippedEffectIdKey);
+        PlayerPrefs.DeleteKey(EquippedArrowIdKey);
         PlayerPrefs.DeleteKey(LegacySelectedFruitKey);
         PlayerPrefs.DeleteKey(LegacyUnlockedFruitsMaskKey);
         PlayerPrefs.DeleteKey(SelectedTargetModeKey);
@@ -847,6 +897,17 @@ public static class SaveSystem
             data.goldHealingVialsCollected=Math.Max(data.goldHealingVialsCollected,state.goldHealingVialsHit);
             data.equipmentFragments=state.equipmentFragments??new List<EquipmentFragmentEntry>();
             data.equipmentUpgrades=state.equipmentUpgrades??new List<EquipmentUpgradeEntry>();
+            data.arrowProgression=state.arrowProgression??
+                new List<ArrowProgressionEntry>();
+            data.unlockedEffectIds=state.unlockedEffectIds??
+                new List<string>();
+            data.effectFragments=Math.Max(0,state.effectFragments);
+            data.bowFragments=Math.Max(0,state.bowFragments);
+            data.arrowFragments=Math.Max(0,state.arrowFragments);
+            data.migration_universal_bow_fragments_v1=
+                state.migration_universal_bow_fragments_v1;
+            data.migration_universal_arrow_fragments_v1=
+                state.migration_universal_arrow_fragments_v1;
             data.fragmentGamesWithoutReward=Math.Max(0,state.fragmentGamesWithoutReward);
             data.lastFragmentRewardRunNumber=state.lastFragmentRewardRunNumber;
             data.lastFragmentEquipmentId=state.lastFragmentEquipmentId??"";
@@ -933,6 +994,15 @@ public static class SaveSystem
             goldHealingVialsHit=data.goldHealingVialsCollected,
             equipmentFragments=data.equipmentFragments,
             equipmentUpgrades=data.equipmentUpgrades,
+            arrowProgression=data.arrowProgression,
+            unlockedEffectIds=data.unlockedEffectIds,
+            effectFragments=data.effectFragments,
+            bowFragments=data.bowFragments,
+            arrowFragments=data.arrowFragments,
+            migration_universal_bow_fragments_v1=
+                data.migration_universal_bow_fragments_v1,
+            migration_universal_arrow_fragments_v1=
+                data.migration_universal_arrow_fragments_v1,
             fragmentGamesWithoutReward=data.fragmentGamesWithoutReward,
             lastFragmentRewardRunNumber=data.lastFragmentRewardRunNumber,
             lastFragmentEquipmentId=data.lastFragmentEquipmentId,

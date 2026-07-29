@@ -159,6 +159,65 @@ public sealed class EquipmentUpgradeAndStatisticsTests
             save, "arrow_epic"));
     }
 
+    [Test]
+    public void ArrowLevelNeverChangesAnotherArrowIdentityOrBonus()
+    {
+        object save = New("SaveData");
+        IList upgrades = (IList)Get(save, "equipmentUpgrades");
+        object common = New("EquipmentUpgradeEntry");
+        Set(common, "objectId", "arrow_common");
+        Set(common, "upgradeLevel", 20);
+        upgrades.Add(common);
+
+        MethodInfo visualForSave = Require("ArrowEvolutionSystem").GetMethod(
+            "GetVisualSkin",
+            new[] { Require("SaveData"), typeof(string) });
+        object commonVisual = visualForSave.Invoke(
+            null, new[] { save, (object)"arrow_common" });
+        object iceVisual = visualForSave.Invoke(
+            null, new[] { save, (object)"arrow_ice_rare" });
+
+        Assert.AreEqual("arrow_common", Get(commonVisual, "Id"));
+        Assert.AreEqual("arrow_ice_rare", Get(iceVisual, "Id"));
+        Assert.AreEqual(20, Call(
+            "EquipmentUpgradeSystem", "GetLevel", save, "arrow_common"));
+        Assert.AreEqual(1, Call(
+            "EquipmentUpgradeSystem", "GetLevel", save, "arrow_ice_rare"));
+        Assert.AreEqual(0f, (float)Get(commonVisual, "ExperienceBonus"));
+        Assert.AreEqual(0.03f, (float)Get(iceVisual, "ExperienceBonus"));
+    }
+
+    [Test]
+    public void SaveBuildsOneIndependentProgressionEntryPerArrowId()
+    {
+        object save = New("SaveData");
+        Call("EquipmentFragmentInventory", "AddFragments",
+            save, "arrow_rare", 7);
+        Call("EquipmentFragmentInventory", "AddFragments",
+            save, "arrow_ice_rare", 3);
+        save.GetType().GetMethod("SanitizeForV4").Invoke(save, null);
+
+        IList entries = (IList)Get(save, "arrowProgression");
+        string[] ids = {
+            "arrow_common", "arrow_rare", "arrow_ice_rare", "arrow_epic",
+            "arrow_legendary", "arrow_mythic", "arrow_ancestral"
+        };
+        Assert.AreEqual(ids.Length, entries.Count);
+        foreach (string id in ids)
+        {
+            object entry = null;
+            foreach (object candidate in entries)
+                if ((string)Get(candidate, "itemId") == id)
+                    entry = candidate;
+            Assert.NotNull(entry, id);
+        }
+        Assert.AreEqual(7, Call(
+            "EquipmentFragmentInventory", "GetFragments", save, "arrow_rare"));
+        Assert.AreEqual(3, Call(
+            "EquipmentFragmentInventory", "GetFragments",
+            save, "arrow_ice_rare"));
+    }
+
     [TestCase("arrow_common", 4, false, 1, 4)]
     [TestCase("arrow_common", 5, true, 2, 0)]
     [TestCase("arrow_rare", 5, true, 2, 0)]
@@ -349,6 +408,46 @@ public sealed class EquipmentUpgradeAndStatisticsTests
         Assert.NotNull(formatter);
         Assert.AreEqual(expected, formatter.Invoke(
             null, new object[] { fragments, fragmentCost, coins, coinCost }));
+    }
+
+    [TestCase(3, 5, "Fragments : 3 / 5")]
+    [TestCase(12345, 420, "Fragments : 12 345 / 420")]
+    public void ArrowPopupFormatsDedicatedFragmentLine(
+        int owned, int required, string expected)
+    {
+        MethodInfo formatter = Require("ItemInformationPopup").GetMethod(
+            "FormatArrowFragmentCost",
+            BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.NotNull(formatter);
+        Assert.AreEqual(expected, formatter.Invoke(
+            null, new object[] { owned, required }));
+    }
+
+    [TestCase(350, "Pièces d'or : 350")]
+    [TestCase(22300, "Pièces d'or : 22 300")]
+    public void ArrowPopupFormatsDedicatedGoldCost(int required, string expected)
+    {
+        MethodInfo formatter = Require("ItemInformationPopup").GetMethod(
+            "FormatArrowGoldCost",
+            BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.NotNull(formatter);
+        Assert.AreEqual(expected, formatter.Invoke(
+            null, new object[] { required }));
+    }
+
+    [TestCase(true, true, true)]
+    [TestCase(true, false, false)]
+    [TestCase(false, true, false)]
+    [TestCase(false, false, false)]
+    public void ArrowPopupShowsUpgradeCostsOnlyForUnlockedArrows(
+        bool isArrow, bool unlocked, bool expected)
+    {
+        MethodInfo visibility = Require("ItemInformationPopup").GetMethod(
+            "ShouldShowArrowUpgradeCosts",
+            BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.NotNull(visibility);
+        Assert.AreEqual(expected, visibility.Invoke(
+            null, new object[] { isArrow, unlocked }));
     }
 
     [Test]

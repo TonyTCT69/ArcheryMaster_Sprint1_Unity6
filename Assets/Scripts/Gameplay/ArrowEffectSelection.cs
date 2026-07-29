@@ -22,35 +22,11 @@ public static class ArrowEffectSelection
                 ? GameManager.Instance.Save
                 : SaveSystem.Load();
 
-            int selected = save != null ? save.selectedEffect : 0;
-            if (save != null && save.selectedProjectileSkinId == "arrow_ice_rare")
-                return EquippedArrowEffect.Ice;
-            if (save != null &&
-                save.selectedProjectileId == EvolvingEquipmentFamilies.ArrowFamilyId)
-            {
-                EvolvingEquipmentFamily family = EvolvingEquipmentFamilies.Arrow;
-                for (int i = 0; i < family.Tiers.Count; i++)
-                    if (family.Tiers[i].Id == save.selectedArrowId)
-                        selected = i;
-            }
-            if (save != null &&
-                ArrowEvolutionSystem.IsEvolutionProgression(
-                    save.selectedProjectileSkinId))
-            {
-                EquipmentSkinDefinition visual =
-                    ArrowEvolutionSystem.GetVisualSkin(
-                        save, save.selectedProjectileSkinId);
-                if (visual != null && visual.LegacyId >= 0)
-                    selected = visual.LegacyId;
-            }
-
-            return
-                (EquippedArrowEffect)
-                Mathf.Clamp(
-                    selected,
-                    0,
-                    6
-                );
+            ProjectileEffectDefinition effect = save == null
+                ? null : ProjectileEffectCatalog.Get(save.equippedEffectId);
+            return effect == null
+                ? EquippedArrowEffect.Standard
+                : effect.EffectType;
         }
     }
 

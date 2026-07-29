@@ -21,6 +21,10 @@ public sealed class ItemInformationPopup : MonoBehaviour
     private Button equipButton;
     private Text upgradeLabel;
     private Button upgradeButton;
+    private GameObject arrowCostPanel;
+    private Text fragmentCostText;
+    private Text goldCostText;
+    private Text maximumLevelText;
     private Button closeButton;
     private Button returnButton;
     private CollectionCategory category;
@@ -31,10 +35,16 @@ public sealed class ItemInformationPopup : MonoBehaviour
     private string evolvingFamilyId;
     private string evolvingTierId;
     private int skinIndex;
+    private string selectedArrowId;
     private bool awaitingConfirmation;
     private bool transactionBusy;
+    private bool effectMode;
+    private string selectedEffectId;
     private Button previousButton;
     private Button nextButton;
+    private int observedCoins = int.MinValue;
+    private int observedFragments = int.MinValue;
+    private int observedLevel = int.MinValue;
     private List<EquipmentSkinDefinition> displayedSkins =
         new List<EquipmentSkinDefinition>();
 
@@ -42,6 +52,36 @@ public sealed class ItemInformationPopup : MonoBehaviour
     {
         refreshMenu = refresh;
         Build(parent);
+    }
+
+    private void Update()
+    {
+        if (!IsVisible ||
+            (category != CollectionCategory.Arrow &&
+             category != CollectionCategory.Bow) ||
+            (!customizationMode && !evolvingMode))
+            return;
+
+        SaveData save = CurrentSave();
+        string equipmentId = evolvingMode ? evolvingTierId :
+            category == CollectionCategory.Arrow ? selectedArrowId :
+            skinIndex >= 0 && skinIndex < displayedSkins.Count
+                ? displayedSkins[skinIndex].Id : null;
+        if (save == null || string.IsNullOrEmpty(equipmentId))
+            return;
+
+        int coins = save.coins;
+        int fragments = EquipmentFragmentInventory.GetFragments(
+            save, equipmentId);
+        int level = EquipmentUpgradeSystem.GetLevel(save, equipmentId);
+        if (coins == observedCoins && fragments == observedFragments &&
+            level == observedLevel)
+            return;
+
+        if (evolvingMode)
+            RefreshEvolvingTier();
+        else
+            RefreshCustomization();
     }
 
     public void Show(CollectionCategory selectedCategory, int selectedItemId, Button source)
@@ -55,6 +95,12 @@ public sealed class ItemInformationPopup : MonoBehaviour
 
         customizationMode = false;
         evolvingMode = false;
+        effectMode = false;
+        SetArrowCostsVisible(false);
+        equipButton.onClick.RemoveAllListeners();
+        equipButton.onClick.AddListener(Equip);
+        if (selectedCategory == CollectionCategory.Character)
+            upgradeButton.gameObject.SetActive(false);
         previousButton.gameObject.SetActive(false);
         nextButton.gameObject.SetActive(false);
         category = selectedCategory;
@@ -90,11 +136,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
                     item.ExperiencePercentBonus,
                     item.GoldPercentBonus);
         if (item.Category == CollectionCategory.Arrow)
-            return baseDescription + "\n\n" +
-                FormatEquipmentBonuses(
-                    item.Category,
-                    item.ExperiencePercentBonus,
-                    item.GoldPercentBonus);
+            return string.Empty;
         return baseDescription;
     }
 
@@ -109,15 +151,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
                 0f);
 
         if (selectedCategory == CollectionCategory.Arrow)
-        {
-            ProjectileRarityBonuses bonuses =
-                EquipmentRarityBonusTable.GetProjectileBonuses(
-                    (int)selectedRarity);
-            return FormatEquipmentBonuses(
-                selectedCategory,
-                bonuses.experienceBonus,
-                bonuses.goldBonus);
-        }
+            return string.Empty;
 
         return string.Empty;
     }
@@ -153,6 +187,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
         returnButton = source;
         customizationMode = true;
         evolvingMode = false;
+        effectMode = false;
         awaitingConfirmation = false;
         SetCloseLabel("FERMER");
         displayedSkins = EquipmentCustomization.GetSortedSkins(category);
@@ -164,10 +199,17 @@ public sealed class ItemInformationPopup : MonoBehaviour
             if (displayedSkins[i].Id ==
                 (string.IsNullOrEmpty(skinId) ? selected : skinId))
                 skinIndex = i;
+        selectedArrowId = category == CollectionCategory.Arrow
+            ? displayedSkins[skinIndex].Id : null;
+        equipButton.onClick.RemoveAllListeners();
+        equipButton.onClick.AddListener(Equip);
+#if DEVELOPMENT_BUILD
+        LogIceArrowState("POPUP_OPEN");
+#endif
         bool singleArrow = category == CollectionCategory.Arrow;
         previousButton.gameObject.SetActive(!singleArrow);
         nextButton.gameObject.SetActive(!singleArrow);
-        upgradeButton.gameObject.SetActive(singleArrow);
+        upgradeButton.gameObject.SetActive(false);
         RefreshCustomization();
         root.SetActive(true);
         root.transform.SetAsLastSibling();
@@ -184,12 +226,71 @@ public sealed class ItemInformationPopup : MonoBehaviour
         returnButton = source;
         customizationMode = false;
         evolvingMode = true;
+        effectMode = false;
+        equipButton.onClick.RemoveAllListeners();
+        equipButton.onClick.AddListener(Equip);
         evolvingFamilyId = familyId;
         evolvingTierId = tierId;
         previousButton.gameObject.SetActive(false);
         nextButton.gameObject.SetActive(false);
         upgradeButton.gameObject.SetActive(true);
         RefreshEvolvingTier();
+        root.SetActive(true);
+        root.transform.SetAsLastSibling();
+        Select(equipButton.interactable ? equipButton : closeButton);
+    }
+
+    public void ShowEffect(string effectId, Button source)
+    {
+        ProjectileEffectSelectionData effect =
+            ProjectileEffectSelection.Get(effectId);
+        SaveData save = CurrentSave();
+        if (root == null || effect == null || save == null)
+            return;
+
+        category = CollectionCategory.Effect;
+        selectedEffectId = effect.effectId;
+        returnButton = source;
+        customizationMode = false;
+        evolvingMode = false;
+        effectMode = true;
+        SetArrowCostsVisible(false);
+        previousButton.gameObject.SetActive(false);
+        nextButton.gameObject.SetActive(false);
+        upgradeButton.gameObject.SetActive(false);
+        equipButton.onClick.RemoveAllListeners();
+        string capturedEffectId = selectedEffectId;
+        equipButton.onClick.AddListener(() =>
+        {
+            ActOnEffect(capturedEffectId);
+        });
+
+        bool equipped = save.equippedEffectId == effect.effectId;
+        bool unlocked = ProjectileEffectSelection.IsUnlocked(
+            save, effect.effectId);
+        itemName.text = effect.displayName;
+        icon.texture = Resources.Load<Texture2D>(effect.icon);
+        description.text = unlocked
+            ? string.Empty
+            : "Rang requis : " + effect.requiredRank +
+              "\nFragments d'effet : " + save.effectFragments + " / " +
+              effect.unlockFragmentCost;
+        rarity.text = "★ " +
+            CollectionManager.GetRarityLabel(effect.rarity);
+        rarity.color = CollectionManager.GetRarityColor(effect.rarity);
+        state.text = equipped ? "ÉQUIPÉ" :
+            unlocked ? "ÉQUIPER" : "VERROUILLÉ";
+        bool rankEnough = Mathf.Max(1, save.playerRank) >= effect.requiredRank;
+        bool fragmentsEnough =
+            save.effectFragments >= effect.unlockFragmentCost;
+        unlockCondition.text = unlocked ? string.Empty :
+            !rankEnough ? "Rang " + effect.requiredRank + " requis" :
+            !fragmentsEnough ? "Fragments d'effet insuffisants" :
+            string.Empty;
+        equipLabel.text = equipped ? "ÉQUIPÉ" :
+            unlocked ? "ÉQUIPER" : "DÉVERROUILLER";
+        equipButton.interactable = !equipped &&
+            (unlocked || (rankEnough && fragmentsEnough));
         root.SetActive(true);
         root.transform.SetAsLastSibling();
         Select(equipButton.interactable ? equipButton : closeButton);
@@ -203,8 +304,41 @@ public sealed class ItemInformationPopup : MonoBehaviour
         Select(returnButton);
     }
 
+    public void EquipEffect(string effectId)
+    {
+        SaveData save = CurrentSave();
+        if (!ProjectileEffectSelection.Equip(save, effectId))
+            return;
+
+        ShowEffect(effectId, returnButton);
+        refreshMenu?.Invoke();
+    }
+
+    public void ActOnEffect(string effectId)
+    {
+        SaveData save = CurrentSave();
+        if (save == null)
+            return;
+        if (ProjectileEffectSelection.IsUnlocked(save, effectId))
+        {
+            EquipEffect(effectId);
+            return;
+        }
+
+        // Disable immediately to make repeated UI clicks harmless.
+        equipButton.interactable = false;
+        ProjectileEffectSelection.Unlock(save, effectId);
+        ShowEffect(effectId, returnButton);
+        refreshMenu?.Invoke();
+    }
+
     private void Equip()
     {
+        if (effectMode)
+        {
+            EquipEffect(selectedEffectId);
+            return;
+        }
         if (evolvingMode)
         {
             ActOnEvolvingTier();
@@ -214,7 +348,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
         {
             if (category == CollectionCategory.Arrow)
             {
-                EquipArrow();
+                ActOnSkin();
                 return;
             }
             ActOnSkin();
@@ -235,10 +369,33 @@ public sealed class ItemInformationPopup : MonoBehaviour
         SaveData save = CurrentSave();
         if (save == null || skinIndex < 0 ||
             skinIndex >= displayedSkins.Count) return;
-        EquipmentSkinDefinition selectedArrow = displayedSkins[skinIndex];
+        EquipmentSkinDefinition selectedArrow =
+            EquipmentCustomization.GetSkin(
+                CollectionCategory.Arrow, selectedArrowId);
         if (!EquipmentCustomization.Select(
                 save, CollectionCategory.Arrow, selectedArrow.Id))
             return;
+        RefreshCustomization();
+        refreshMenu?.Invoke();
+    }
+
+    private void EquipSelectedArrow(string arrowId)
+    {
+        if (transactionBusy || arrowId != "arrow_ice_rare")
+            return;
+        SaveData save = CurrentSave();
+        EquipmentSkinDefinition arrow = EquipmentCustomization.GetSkin(
+            CollectionCategory.Arrow, arrowId);
+        if (save == null || arrow == null)
+            return;
+
+        SkinActionState actionState = EquipmentCustomization.GetState(
+            save, CollectionCategory.Arrow, arrow);
+        if (actionState != SkinActionState.Available ||
+            !EquipmentCustomization.Select(
+                save, CollectionCategory.Arrow, arrowId))
+            return;
+
         RefreshCustomization();
         refreshMenu?.Invoke();
     }
@@ -254,9 +411,13 @@ public sealed class ItemInformationPopup : MonoBehaviour
             transactionBusy) return;
         SaveData save = CurrentSave();
         EquipmentSkinDefinition arrow =
-            skinIndex >= 0 && skinIndex < displayedSkins.Count
-                ? displayedSkins[skinIndex] : null;
+            EquipmentCustomization.GetSkin(
+                CollectionCategory.Arrow, selectedArrowId);
         if (save == null || arrow == null) return;
+#if DEVELOPMENT_BUILD
+        if (arrow.Id == "arrow_ice_rare")
+            Debug.Log("[ICE_ARROW][UPGRADE_BUTTON_CALLBACK] SelectedId=" + arrow.Id);
+#endif
         transactionBusy = true;
         EquipmentUpgradeSystem.TryUpgrade(
             save, CollectionCategory.Arrow, arrow);
@@ -318,6 +479,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
                 : save.selectedProjectileId == EvolvingEquipmentFamilies.ArrowFamilyId &&
                   save.selectedArrowId == tier.Id);
         EquipmentSkinDefinition skin = EvolvingSkin(family, tier);
+        SetUpgradeCostsRect(false);
         int level = EquipmentUpgradeSystem.GetLevel(save, tier.Id);
         int fragments = EquipmentFragmentInventory.GetFragments(save, tier.Id);
         bool maximum = level >= EquipmentUpgradeSystem.MaximumLevel;
@@ -327,17 +489,22 @@ public sealed class ItemInformationPopup : MonoBehaviour
         icon.texture = Resources.Load<Texture2D>(tier.IconResourcePath);
         rarity.text = "★ " + CollectionManager.GetRarityLabel(tier.Rarity);
         rarity.color = CollectionManager.GetRarityColor(tier.Rarity);
-        description.text = FormatUpgradeBonuses(
-            category, tier.Rarity, level,
-            Mathf.Min(EquipmentUpgradeSystem.MaximumLevel, level + 1));
-        if (category == CollectionCategory.Arrow)
-            description.text += "\n\n" + FormatArrowEffect(tier.Id);
-        if (!maximum)
-            description.text += "\n\nFragments : " + fragments + " / " +
-                cost.fragmentCost + "\nPièces d'or : " +
-                save.coins.ToString("N0") + " / " + cost.goldCost.ToString("N0");
-        state.text = "NIVEAU " + level + " / " +
-            EquipmentUpgradeSystem.MaximumLevel;
+        description.text = category == CollectionCategory.Arrow
+            ? string.Empty
+            : FormatUpgradeBonuses(
+                category, tier.Rarity, level,
+                Mathf.Min(EquipmentUpgradeSystem.MaximumLevel, level + 1));
+        UpdateArrowCosts(
+            ShouldShowArrowUpgradeCosts(
+                category == CollectionCategory.Arrow ||
+                category == CollectionCategory.Bow, unlocked),
+            category == CollectionCategory.Bow,
+            maximum,
+            fragments, cost.fragmentCost, save.coins, cost.goldCost);
+        observedLevel = level;
+        state.text = category == CollectionCategory.Arrow
+            ? (equipped ? "ÉQUIPÉ" : unlocked ? "ÉQUIPER" : "VERROUILLÉ")
+            : "NIVEAU " + level + " / " + EquipmentUpgradeSystem.MaximumLevel;
         unlockCondition.text = !rankUnlocked
             ? "Débloqué au rang " +
                 EquipmentRankAccess.GetRequiredRank(tier.Rarity)
@@ -347,7 +514,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
         equipLabel.text = equipped ? "ÉQUIPÉ" :
             rankUnlocked ? unlocked ? "ÉQUIPER" : "DÉBLOQUER" : "VERROUILLÉ";
         equipButton.interactable = rankUnlocked && !equipped;
-        upgradeButton.gameObject.SetActive(true);
+        upgradeButton.gameObject.SetActive(category != CollectionCategory.Arrow);
         upgradeLabel.text = maximum ? "NIVEAU MAXIMUM" : "AMÉLIORER";
         upgradeButton.interactable = unlocked && !maximum &&
             EquipmentUpgradeSystem.CanUpgrade(save, category, skin);
@@ -397,6 +564,8 @@ public sealed class ItemInformationPopup : MonoBehaviour
         displayedSkins = EquipmentCustomization.GetSortedSkins(category);
         if (displayedSkins.Count == 0) return;
         skinIndex = (skinIndex + direction + displayedSkins.Count) % displayedSkins.Count;
+        if (category == CollectionCategory.Arrow)
+            selectedArrowId = displayedSkins[skinIndex].Id;
         awaitingConfirmation = false;
         SetCloseLabel("FERMER");
         RefreshCustomization();
@@ -408,8 +577,14 @@ public sealed class ItemInformationPopup : MonoBehaviour
         SaveData save = CurrentSave();
         EquipmentFamilyDefinition family = EquipmentCustomization.GetFamily(category);
         if (save == null || family == null || displayedSkins.Count == 0) return;
-        EquipmentSkinDefinition skin =
-            displayedSkins[Mathf.Clamp(skinIndex,0,displayedSkins.Count-1)];
+        EquipmentSkinDefinition skin = category == CollectionCategory.Arrow
+            ? EquipmentCustomization.GetSkin(category, selectedArrowId)
+            : displayedSkins[Mathf.Clamp(skinIndex,0,displayedSkins.Count-1)];
+#if DEVELOPMENT_BUILD
+        if (skin.Id == "arrow_ice_rare")
+            Debug.Log("[ICE_ARROW][UNLOCK_BUTTON_CALLBACK] SelectedId=" + skin.Id +
+                " AwaitingConfirmation=" + awaitingConfirmation);
+#endif
         SkinActionState actionState = EquipmentCustomization.GetState(save, category, skin);
         if (actionState == SkinActionState.Selected)
         {
@@ -421,7 +596,9 @@ public sealed class ItemInformationPopup : MonoBehaviour
             EquipmentCustomization.Select(save, category, skin.Id);
         else if (actionState == SkinActionState.Unlockable)
         {
-            if (!awaitingConfirmation)
+            if (!awaitingConfirmation &&
+                category != CollectionCategory.Arrow &&
+                skin.Id != "arrow_ice_rare")
             {
                 awaitingConfirmation = true;
                 equipLabel.text = "CONFIRMER";
@@ -429,6 +606,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
                 return;
             }
             transactionBusy = true;
+            equipButton.interactable = false;
             EquipmentCustomization.TryUnlock(save, category, skin.Id);
             transactionBusy = false;
             awaitingConfirmation = false;
@@ -445,20 +623,62 @@ public sealed class ItemInformationPopup : MonoBehaviour
         if (save == null || family == null) return;
         displayedSkins = EquipmentCustomization.GetSortedSkins(category);
         if (displayedSkins.Count == 0) return;
+        if (category == CollectionCategory.Arrow)
+        {
+            skinIndex = displayedSkins.FindIndex(s => s.Id == selectedArrowId);
+            if (skinIndex < 0)
+            {
+                selectedArrowId = EquipmentCustomization.GetSelectedSkinId(
+                    save, category);
+                skinIndex = displayedSkins.FindIndex(
+                    s => s.Id == selectedArrowId);
+            }
+        }
         skinIndex=Mathf.Clamp(skinIndex,0,displayedSkins.Count-1);
-        EquipmentSkinDefinition skin = displayedSkins[skinIndex];
-        EquipmentSkinDefinition visualSkin = category == CollectionCategory.Arrow
-            ? ArrowEvolutionSystem.GetVisualSkin(save, skin.Id) : skin;
+        EquipmentSkinDefinition skin = category == CollectionCategory.Arrow
+            ? EquipmentCustomization.GetSkin(category, selectedArrowId)
+            : displayedSkins[skinIndex];
+        if (skin == null) return;
+        SetUpgradeCostsRect(category == CollectionCategory.Bow);
+        EquipmentSkinDefinition visualSkin = skin;
         SkinActionState actionState = EquipmentCustomization.GetState(save, category, skin);
         itemName.text = family.DisplayName + " - " + visualSkin.DisplayName;
         icon.texture = Resources.Load<Texture2D>(visualSkin.ResourcePath);
         rarity.text = "★ " + CollectionManager.GetRarityLabel(visualSkin.Rarity);
         rarity.color = CollectionManager.GetRarityColor(visualSkin.Rarity);
         int fragments = EquipmentFragmentInventory.GetFragments(save, skin.FragmentEquipmentId);
-        int upgradeLevel = EquipmentUpgradeSystem.GetLevel(save, skin.Id);
-        bool maximum = upgradeLevel >= EquipmentUpgradeSystem.MaximumLevel;
         bool unlocked = actionState == SkinActionState.Selected ||
             actionState == SkinActionState.Available;
+        if (category == CollectionCategory.Arrow)
+        {
+            int arrowRequiredFragments =
+                EquipmentUnlockService.GetFragmentCost(skin);
+            description.text = unlocked
+                ? string.Empty
+                : "Rang requis : " + skin.RequiredRank + "\n" +
+                  FormatArrowFragmentCost(fragments, arrowRequiredFragments);
+            SetArrowCostsVisible(false);
+            observedCoins = save.coins;
+            observedFragments = fragments;
+            observedLevel = EquipmentUpgradeSystem.MinimumLevel;
+            state.text = actionState == SkinActionState.Selected
+                ? "ÉQUIPÉ" : unlocked ? "ÉQUIPER" : "VERROUILLÉ";
+            unlockCondition.text = actionState == SkinActionState.RankInsufficient
+                ? "Rang " + skin.RequiredRank + " requis"
+                : actionState == SkinActionState.FragmentsInsufficient
+                    ? "Fragments de flèche insuffisants"
+                    : string.Empty;
+            equipLabel.text = actionState == SkinActionState.Selected
+                ? "ÉQUIPÉ" : actionState == SkinActionState.Available
+                    ? "ÉQUIPER" : "DÉBLOQUER";
+            equipButton.interactable =
+                actionState == SkinActionState.Available ||
+                actionState == SkinActionState.Unlockable;
+            upgradeButton.gameObject.SetActive(false);
+            return;
+        }
+        int upgradeLevel = EquipmentUpgradeSystem.GetLevel(save, skin.Id);
+        bool maximum = upgradeLevel >= EquipmentUpgradeSystem.MaximumLevel;
         UpgradeCost upgradeCost = maximum
             ? default(UpgradeCost)
             : EquipmentUpgradeSystem.GetCostForTargetLevel(upgradeLevel + 1);
@@ -467,7 +687,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
         int requiredGold = unlocked ? upgradeCost.goldCost :
             EquipmentUnlockService.GetCoinCost(category, skin);
         description.text = FormatUpgradeBonuses(
-                category, visualSkin.Rarity, upgradeLevel,
+                category, visualSkin, upgradeLevel,
                 Mathf.Min(EquipmentUpgradeSystem.MaximumLevel, upgradeLevel + 1));
         if (category == CollectionCategory.Arrow)
             description.text += "\n\n" + FormatArrowEffect(skin.Id);
@@ -486,13 +706,18 @@ public sealed class ItemInformationPopup : MonoBehaviour
                     nextVisual.DisplayName;
             }
         }
-        if (!maximum && unlocked)
-            description.text += "\n\n" + FormatResourceSummary(
-                fragments, requiredFragments, save.coins, requiredGold);
-        else if (!unlocked)
-            description.text += "\n\nRang requis : " + skin.RequiredRank +
-                "\n" + FormatResourceSummary(
-                    fragments, requiredFragments, save.coins, requiredGold);
+        bool iceArrow = category == CollectionCategory.Arrow &&
+            skin.Id == "arrow_ice_rare";
+        if (!unlocked && !iceArrow)
+            description.text += "\n\nRang requis : " + skin.RequiredRank;
+        UpdateArrowCosts(
+            ShouldShowArrowUpgradeCosts(
+                category == CollectionCategory.Arrow ||
+                category == CollectionCategory.Bow, unlocked),
+            category == CollectionCategory.Bow,
+            maximum,
+            fragments, requiredFragments, save.coins, requiredGold);
+        observedLevel = upgradeLevel;
         state.text = "NIVEAU " + upgradeLevel + " / " +
             EquipmentUpgradeSystem.MaximumLevel;
         unlockCondition.text = actionState == SkinActionState.RankInsufficient
@@ -515,7 +740,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
                 : "DÉBLOQUER";
         equipButton.interactable =
             actionState == SkinActionState.Available ||
-            actionState == SkinActionState.Unlockable ||
+            (!iceArrow && actionState == SkinActionState.Unlockable) ||
             (category == CollectionCategory.Bow &&
              actionState == SkinActionState.Selected &&
              EquipmentUpgradeSystem.CanUpgrade(save, category, skin));
@@ -524,21 +749,161 @@ public sealed class ItemInformationPopup : MonoBehaviour
         upgradeLabel.text = maximum ? "NIVEAU MAXIMUM" : "AMÉLIORER";
         upgradeButton.interactable = !maximum &&
             EquipmentUpgradeSystem.CanUpgrade(save, category, skin);
+#if DEVELOPMENT_BUILD
+        LogIceArrowState("REFRESH");
+#endif
     }
+
+#if DEVELOPMENT_BUILD
+    private void LogIceArrowState(string context)
+    {
+        if (category != CollectionCategory.Arrow || displayedSkins == null ||
+            skinIndex < 0 || skinIndex >= displayedSkins.Count ||
+            displayedSkins[skinIndex].Id != "arrow_ice_rare")
+            return;
+        SaveData save = CurrentSave();
+        EquipmentSkinDefinition skin = displayedSkins[skinIndex];
+        if (save == null || skin == null) return;
+        int level = EquipmentUpgradeSystem.GetLevel(save, skin.Id);
+        bool maximum = level >= EquipmentUpgradeSystem.MaximumLevel;
+        UpgradeCost upgradeCost = maximum ? default(UpgradeCost) :
+            EquipmentUpgradeSystem.GetCostForTargetLevel(level + 1);
+        bool unlocked = EquipmentCustomization.GetUnlockedSkinIds(save, category)
+            .Contains(skin.Id);
+        int requiredFragments = unlocked ? upgradeCost.fragmentCost :
+            EquipmentUnlockService.GetFragmentCost(skin);
+        int requiredCoins = unlocked ? upgradeCost.goldCost :
+            EquipmentUnlockService.GetCoinCost(category, skin);
+        Debug.Log("[ICE_ARROW][" + context + "] SelectedId=" + skin.Id +
+            " DefinitionId=" + skin.Id + " EquipmentType=" + skin.FamilyKind +
+            " Rarity=" + skin.Rarity + " Unlocked=" + unlocked +
+            " CurrentRank=" + save.playerRank + " RequiredRank=" + skin.RequiredRank +
+            " OwnedFragments=" + EquipmentFragmentInventory.GetFragments(save, skin.FragmentEquipmentId) +
+            " RequiredFragments=" + requiredFragments + " OwnedCoins=" + save.coins +
+            " RequiredCoins=" + requiredCoins + " CurrentLevel=" + level +
+            " MaxLevel=" + EquipmentUpgradeSystem.MaximumLevel +
+            " CanUnlock=" + EquipmentUnlockService.CanUnlock(save, category, skin) +
+            " CanUpgrade=" + EquipmentUpgradeSystem.CanUpgrade(save, category, skin) +
+            " FragmentKey=" + skin.FragmentEquipmentId +
+            " HunterFragments=" + EquipmentFragmentInventory.GetFragments(save, "arrow_rare") +
+            " PersistentUnlockListeners=" + equipButton.onClick.GetPersistentEventCount() +
+            " PersistentUpgradeListeners=" + upgradeButton.onClick.GetPersistentEventCount());
+    }
+#endif
 
     private static string FormatResourceSummary(
         int ownedFragments, int requiredFragments,
         int ownedCoins, int requiredCoins)
     {
-        return "Fragments : " + FormatNumber(ownedFragments) + " / " +
+        return "Fragments d'arc : " + FormatNumber(ownedFragments) + " / " +
             FormatNumber(requiredFragments) + "\nPièces d'or : " +
             FormatNumber(ownedCoins) + " / " + FormatNumber(requiredCoins);
+    }
+
+    private void UpdateArrowCosts(
+        bool visible, bool isBow, bool maximum, int ownedFragments,
+        int requiredFragments, int ownedCoins, int requiredCoins)
+    {
+        observedCoins = ownedCoins;
+        observedFragments = ownedFragments;
+        SetArrowCostsVisible(visible);
+        if (!visible)
+            return;
+
+        maximumLevelText.gameObject.SetActive(maximum);
+        fragmentCostText.gameObject.SetActive(!maximum);
+        goldCostText.gameObject.SetActive(!maximum);
+        if (maximum)
+            return;
+
+        fragmentCostText.text = isBow
+            ? FormatBowFragmentCost(ownedFragments, requiredFragments)
+            : FormatArrowFragmentCost(ownedFragments, requiredFragments);
+        goldCostText.text = FormatArrowGoldCost(requiredCoins);
+        fragmentCostText.color = ownedFragments >= requiredFragments
+            ? FruitGardenUITheme.LeafGreen : FruitGardenUITheme.TomatoRed;
+        goldCostText.color = ownedCoins >= requiredCoins
+            ? FruitGardenUITheme.LeafGreen : FruitGardenUITheme.TomatoRed;
+    }
+
+    private static bool ShouldShowArrowUpgradeCosts(
+        bool isArrow, bool unlocked)
+    {
+        return isArrow && unlocked;
+    }
+
+    private void SetArrowCostsVisible(bool visible)
+    {
+        if (arrowCostPanel != null)
+            arrowCostPanel.SetActive(visible);
+    }
+
+    private void SetUpgradeCostsRect(bool abovePrimaryButton)
+    {
+        if (arrowCostPanel == null)
+            return;
+        SetRect(
+            arrowCostPanel.GetComponent<RectTransform>(),
+            abovePrimaryButton ? 0.087f : 0.362f,
+            0.192f,
+            abovePrimaryButton ? 0.363f : 0.638f,
+            0.305f);
+    }
+
+    private static string FormatArrowFragmentCost(
+        int ownedFragments, int requiredFragments)
+    {
+        return "Fragments de flèche : " + FormatNumber(ownedFragments) + " / " +
+            FormatNumber(requiredFragments);
+    }
+
+    private static string FormatBowFragmentCost(
+        int ownedFragments, int requiredFragments)
+    {
+        return "Fragments d'arc : " + FormatNumber(ownedFragments) + " / " +
+            FormatNumber(requiredFragments);
+    }
+
+    private static string FormatArrowGoldCost(int requiredCoins)
+    {
+        return "Pièces d'or : " + FormatNumber(requiredCoins);
     }
 
     private static string FormatNumber(int value)
     {
         return value.ToString("N0", CultureInfo.GetCultureInfo("fr-FR"))
             .Replace('\u00A0', ' ').Replace('\u202F', ' ');
+    }
+
+    private static string FormatUpgradeBonuses(
+        CollectionCategory selectedCategory, EquipmentSkinDefinition equipment,
+        int currentLevel, int nextLevel)
+    {
+        if (equipment == null)
+            return string.Empty;
+        if (selectedCategory != CollectionCategory.Arrow)
+            return FormatUpgradeBonuses(
+                selectedCategory, equipment.Rarity, currentLevel, nextLevel);
+
+        float shotPowerModifier = equipment.ShotPowerModifierPercent;
+        int currentExperience = Mathf.RoundToInt((
+            equipment.ExperienceBonus +
+            EquipmentUpgradeSystem.GetArrowExperienceBonus(currentLevel)) * 100f);
+        int nextExperience = Mathf.RoundToInt((
+            equipment.ExperienceBonus +
+            EquipmentUpgradeSystem.GetArrowExperienceBonus(nextLevel)) * 100f);
+        int currentGold = Mathf.RoundToInt((
+            equipment.GoldBonus +
+            EquipmentUpgradeSystem.GetArrowGoldBonus(currentLevel)) * 100f);
+        int nextGold = Mathf.RoundToInt((
+            equipment.GoldBonus +
+            EquipmentUpgradeSystem.GetArrowGoldBonus(nextLevel)) * 100f);
+        return "Puissance de tir : " +
+            (shotPowerModifier > 0f ? "+" : "") +
+            shotPowerModifier.ToString("0") + " %\nBonus d'EXP : +" +
+            currentExperience + " % -> +" + nextExperience +
+            " %\nBonus de piÃ¨ces : +" + currentGold + " % -> +" +
+            nextGold + " %";
     }
 
     private static string FormatUpgradeBonuses(
@@ -635,6 +1000,31 @@ public sealed class ItemInformationPopup : MonoBehaviour
         icon.raycastTarget = false;
         StretchInset(icon.rectTransform, 24f);
 
+        arrowCostPanel = new GameObject("ArrowUpgradeCosts");
+        arrowCostPanel.transform.SetParent(panelObject.transform, false);
+        SetRect(
+            arrowCostPanel.AddComponent<RectTransform>(),
+            0.362f, 0.192f, 0.638f, 0.305f);
+        fragmentCostText = CreateText(
+            "FragmentCostValue", arrowCostPanel.transform, 24,
+            FruitGardenUITheme.Cream);
+        fragmentCostText.alignment = TextAnchor.MiddleLeft;
+        fragmentCostText.resizeTextForBestFit = false;
+        SetRect(fragmentCostText.rectTransform, 0.06f, 0.51f, 0.94f, 0.96f);
+        goldCostText = CreateText(
+            "GoldCostValue", arrowCostPanel.transform, 24,
+            FruitGardenUITheme.Cream);
+        goldCostText.alignment = TextAnchor.MiddleLeft;
+        goldCostText.resizeTextForBestFit = false;
+        SetRect(goldCostText.rectTransform, 0.06f, 0.04f, 0.94f, 0.49f);
+        maximumLevelText = CreateText(
+            "MaximumLevelValue", arrowCostPanel.transform, 25,
+            FruitGardenUITheme.RipeGold);
+        maximumLevelText.text = "NIVEAU MAXIMAL";
+        maximumLevelText.resizeTextForBestFit = false;
+        StretchInset(maximumLevelText.rectTransform, 12f);
+        arrowCostPanel.SetActive(false);
+
         rarity = CreateText("Rarity", content.transform, 24, Color.white);
         SetRect(rarity.rectTransform, 0.49f, 0.78f, 0.99f, 0.98f);
         description = CreateText("Description", content.transform, 22, FruitGardenUITheme.Cream);
@@ -653,7 +1043,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
 
         GameObject footer = new GameObject("Footer");
         footer.transform.SetParent(panelObject.transform, false);
-        SetRect(footer.AddComponent<RectTransform>(), 0.07f, 0.055f, 0.93f, 0.195f);
+        SetRect(footer.AddComponent<RectTransform>(), 0.07f, 0.055f, 0.93f, 0.185f);
         equipButton = CreateButton("PrimaryButton", footer.transform, out equipLabel, Equip);
         SetRect(equipButton.GetComponent<RectTransform>(), 0.02f, 0f, 0.32f, 1f);
         upgradeButton = CreateButton(

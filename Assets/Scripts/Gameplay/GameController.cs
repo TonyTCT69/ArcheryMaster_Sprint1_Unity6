@@ -319,6 +319,8 @@ public sealed class GameController : MonoBehaviour
     private SpriteRenderer foregroundRenderer;
     private SpriteRenderer fruitGlowRenderer;
     private SpriteRenderer bowRenderer;
+    [SerializeField]
+    private IceTargetShatterEffect iceTargetShatterEffect;
 
     private Sprite[] archerFrames;
     private int currentArcherSkin;
@@ -1418,7 +1420,9 @@ public sealed class GameController : MonoBehaviour
             !string.IsNullOrWhiteSpace(selectedArrowSkin.GameplayResourcePath)
             ? LoadSprite(selectedArrowSkin.GameplayResourcePath.Replace("Textures/",""),100f)
             : LoadSprite("Gameplay/Arrows/arrow_" + arrowSpriteIndex,720f);
-        if (usingBowFamily)
+        if (usingBowFamily &&
+            (selectedArrowSkin == null ||
+             string.IsNullOrWhiteSpace(selectedArrowSkin.GameplayResourcePath)))
         {
             EvolvingEquipmentFamily arrowFamily = EvolvingEquipmentFamilies.Arrow;
             EvolvingEquipmentTier equippedArrow = arrowFamily.Tiers.Find(
@@ -1681,6 +1685,14 @@ public sealed class GameController : MonoBehaviour
 
     public void RegisterWorldImpact(Vector2 position, bool woodImpact)
     {
+        RegisterWorldImpact(position, woodImpact, null);
+    }
+
+    public void RegisterWorldImpact(
+        Vector2 position,
+        bool woodImpact,
+        ProjectileEffectDefinition effectDefinition)
+    {
         Sprite sprite = woodImpact ? woodSprite : dustSprite;
         int count = woodImpact ? 7 : 5;
 
@@ -1736,6 +1748,9 @@ public sealed class GameController : MonoBehaviour
             AudioManager.Instance.PlayWoodImpact();
         else
             AudioManager.Instance.PlayGroundImpact();
+
+        SpawnProjectileImpact(
+            effectDefinition, position, Quaternion.identity);
     }
 
     private void SetupAmbientMusic()
@@ -2610,6 +2625,8 @@ public sealed class GameController : MonoBehaviour
                 ? new Color(1f,0.72f,0.16f,1f)
                 : Color.white;
         }
+        fruitRenderer.enabled = true;
+        fruitCollider.enabled = true;
         RefreshFruitCollider();
         fruit.gameObject.SetActive(true);
         if (goldTargetSparkleFx != null)
@@ -2928,9 +2945,29 @@ public sealed class GameController : MonoBehaviour
                 );
         }
 
+        string equippedArrowId = GetEquippedArrowId();
+        string equippedEffectId = GetEquippedEffectId();
+        EquipmentSkinDefinition arrowDefinition =
+            EquipmentCustomization.GetSkin(
+                CollectionCategory.Arrow, equippedArrowId);
+        ProjectileEffectDefinition arrowEffect =
+            ProjectileEffectCatalog.Get(equippedEffectId);
+
+        SpriteRenderer projectileRenderer =
+            loadedArrow.GetComponent<SpriteRenderer>();
+        if (projectileRenderer != null && arrowDefinition != null &&
+            !string.IsNullOrWhiteSpace(arrowDefinition.GameplayResourcePath))
+        {
+            Sprite equippedSprite = LoadSprite(
+                arrowDefinition.GameplayResourcePath.Replace("Textures/",""),
+                100f);
+            if (equippedSprite != null)
+                projectileRenderer.sprite = equippedSprite;
+        }
+
         TrailRenderer trail = loadedArrow.AddComponent<TrailRenderer>();
-        trail.time = ArrowEffectSelection.GetTrailDuration();
-        trail.startWidth = ArrowEffectSelection.GetTrailStartWidth();
+        trail.time = 0.24f;
+        trail.startWidth = 0.060f;
         trail.endWidth = 0.002f;
         trail.minVertexDistance = 0.025f;
         trail.numCornerVertices = 3;
@@ -2939,9 +2976,9 @@ public sealed class GameController : MonoBehaviour
         trail.textureMode = LineTextureMode.Stretch;
         trail.material = new Material(Shader.Find("Sprites/Default"));
         // Effet de flèche équipé.
-        Color trailColor = ArrowEffectSelection.GetColor();
-        trailColor.a = save.selectedEffect == 0 ? 0.38f :
-            save.selectedEffect == 3 ? 0.62f : 0.88f;
+        Color trailColor =
+            arrowEffect != null ? arrowEffect.TrailColor : Color.clear;
+        trailColor.a = arrowEffect != null ? 0.88f : 0f;
 
         trail.startColor = trailColor;
         trail.endColor =
@@ -2949,7 +2986,8 @@ public sealed class GameController : MonoBehaviour
         trail.sortingOrder = 9;
         trail.emitting = false;
 
-        loadedArrow.AddComponent<ArrowController>().Configure(this);
+        loadedArrow.AddComponent<ArrowController>().Configure(
+            this, equippedArrowId, arrowEffect);
         if (activeWeaponVisualProfile != null)
         {
             SetEvoraWeaponAnimationState(EvoraWeaponAnimationState.Reload);
@@ -3353,6 +3391,22 @@ public sealed class GameController : MonoBehaviour
         }
     }
 
+    private string GetEquippedArrowId()
+    {
+        if (save == null || string.IsNullOrEmpty(save.equippedArrowId))
+            return "arrow_common";
+        return save.equippedArrowId;
+    }
+
+    private string GetEquippedEffectId()
+    {
+        if (save == null ||
+            string.IsNullOrEmpty(save.equippedEffectId) ||
+            ProjectileEffectCatalog.Get(save.equippedEffectId) == null)
+            return ProjectileEffectSelection.NoneId;
+        return save.equippedEffectId;
+    }
+
     private void ApplyEvoraWeaponAnimation()
     {
         if (activeWeaponVisualProfile == null ||
@@ -3750,16 +3804,11 @@ public sealed class GameController : MonoBehaviour
         lockedChargedShotPower = chargedShotPower;
         EquipmentSkinDefinition equippedBow = EquipmentCustomization.GetSkin(
             CollectionCategory.Bow, save.selectedWeaponSkinId);
-        EquipmentSkinDefinition equippedArrow = EquipmentCustomization.GetSkin(
-            CollectionCategory.Arrow, save.selectedProjectileSkinId);
         float bowModifierPercent = equippedBow == null
             ? 0f
             : EquipmentShotPowerModifiers.GetBowPowerModifierPercent(
                 (int)equippedBow.Rarity);
-        float arrowModifierPercent = equippedArrow == null
-            ? 0f
-            : EquipmentShotPowerModifiers.GetArrowPowerModifierPercent(
-                (int)equippedArrow.Rarity);
+        const float arrowModifierPercent = 0f;
         lockedEffectiveShotPower =
             EquipmentShotPowerModifiers.CalculateEffectiveShotPower(
                 lockedChargedShotPower,
@@ -3813,9 +3862,6 @@ public sealed class GameController : MonoBehaviour
         CollectionItemData character = collection != null
             ? collection.GetItem(CollectionCategory.Character, activeCharacterId)
             : null;
-        CollectionItemData arrow = collection != null
-            ? collection.GetItem(CollectionCategory.Arrow, activeArrowId)
-            : null;
         CollectionItemData target = collection != null
             ? collection.GetItem(CollectionCategory.Target, currentFruit)
             : null;
@@ -3827,12 +3873,7 @@ public sealed class GameController : MonoBehaviour
                 SpecialTargetExperienceBonus = currentTargetIsGold && target != null
                     ? RarityExperienceBonusResolver.GetFruitBonus((int)target.Rarity) * 2
                     : 0,
-                ArrowExperiencePercentBonus = arrow != null
-                    ? arrow.ExperiencePercentBonus +
-                        EquipmentUpgradeSystem.GetArrowExperienceBonus(
-                            EquipmentUpgradeSystem.GetLevel(
-                                save, save.selectedProjectileSkinId))
-                    : 0f
+                ArrowExperiencePercentBonus = 0f
             };
 
         int experience =
@@ -3884,6 +3925,14 @@ public sealed class GameController : MonoBehaviour
     }
 
     public void RegisterHit(float normalizedDistance, Vector2 impactPoint)
+    {
+        RegisterHit(normalizedDistance, impactPoint, null);
+    }
+
+    public void RegisterHit(
+        float normalizedDistance,
+        Vector2 impactPoint,
+        ProjectileEffectDefinition effectDefinition)
     {
         if (state != GameFlowState.Playing || canShoot || currentTargetResolved)
             return;
@@ -3999,16 +4048,33 @@ public sealed class GameController : MonoBehaviour
             effectsRoot
         );
 
-        bool iceArrow = save.selectedProjectileSkinId == "arrow_ice_rare";
-        StartCoroutine(AnimateFruitImpact(iceArrow));
-        SpawnFruitSplit(impactPoint);
+        bool iceArrow =
+            effectDefinition != null &&
+            effectDefinition.EffectType == EquippedArrowEffect.Ice;
+
         if (iceArrow)
         {
-            save.iceArrowFruitHits++;
-            SpawnIceImpact(impactPoint, perfect);
-        }
+            if (iceTargetShatterEffect == null)
+                iceTargetShatterEffect =
+                    GetComponent<IceTargetShatterEffect>();
+            if (iceTargetShatterEffect == null)
+                iceTargetShatterEffect =
+                    gameObject.AddComponent<IceTargetShatterEffect>();
 
-        SpawnImpactEffect(impactPoint, perfect);
+            iceTargetShatterEffect.Play(
+                fruitRenderer, fruit, effectsRoot, impactPoint);
+            if (fruitCollider != null)
+                fruitCollider.enabled = false;
+        }
+        else
+        {
+            StartCoroutine(AnimateFruitImpact());
+            SpawnFruitSplit(impactPoint);
+            SpawnImpactEffect(impactPoint, perfect);
+        }
+        SpawnProjectileImpact(
+            effectDefinition, impactPoint, Quaternion.identity);
+
         SaveProgress();
 
         // Le deuxième message ShowNotification a été supprimé :
@@ -4038,7 +4104,8 @@ public sealed class GameController : MonoBehaviour
             );
         }
 
-        AudioManager.Instance.PlayHit();
+        if (!iceArrow)
+            AudioManager.Instance.PlayHit();
         StartCoroutine(NextRound());
     }
 
@@ -4754,6 +4821,33 @@ public sealed class GameController : MonoBehaviour
         }
     }
 
+    public void SpawnProjectileImpact(
+        ProjectileEffectDefinition effectDefinition,
+        Vector2 position,
+        Quaternion rotation)
+    {
+        if (effectDefinition == null ||
+            string.IsNullOrEmpty(effectDefinition.ImpactPrefabId))
+            return;
+
+        GameObject impactPrefab = Resources.Load<GameObject>(
+            effectDefinition.ImpactPrefabId);
+        if (impactPrefab != null)
+        {
+            GameObject impact = Instantiate(
+                impactPrefab, position, rotation, effectsRoot);
+            Destroy(impact, 2f);
+            return;
+        }
+
+        SpawnImpactRing(position, effectDefinition.TrailColor, false);
+        SpawnElementalImpactBurst(
+            position,
+            effectDefinition.EffectType,
+            effectDefinition.TrailColor,
+            false);
+    }
+
     private IEnumerator AnimateFruitImpactFlash(Transform flash)
     {
         const float duration = 0.10f;
@@ -4776,7 +4870,7 @@ public sealed class GameController : MonoBehaviour
             Destroy(flash.gameObject);
     }
 
-    private IEnumerator AnimateFruitImpact(bool frozen=false)
+    private IEnumerator AnimateFruitImpact()
     {
         if (fruit == null)
             yield break;
@@ -4797,8 +4891,6 @@ public sealed class GameController : MonoBehaviour
             if (fruitRenderer != null)
             {
                 Color color = fruitRenderer.color;
-                if (frozen)
-                    color = Color.Lerp(color,new Color(0.48f,0.86f,1f,color.a),0.82f);
                 color.a = 1f - Mathf.Clamp01((t - 0.45f) / 0.55f);
                 fruitRenderer.color = color;
             }
@@ -4809,16 +4901,6 @@ public sealed class GameController : MonoBehaviour
             fruit.localScale = originalScale;
             fruit.gameObject.SetActive(false);
         }
-    }
-
-    private void SpawnIceImpact(Vector2 position, bool perfect)
-    {
-        int count=perfect?12:8;
-        for(int i=0;i<count;i++)
-            CreateEffectPieceTinted(fragmentSprite,position,0.8f,
-                perfect?3.8f:3.0f,Random.Range(0.22f,0.38f),
-                Color.Lerp(new Color(0.35f,0.82f,1f),Color.white,
-                    Random.Range(0.15f,0.65f)),Random.Range(0.12f,0.25f),0.72f);
     }
 
     private void SpawnElementalImpactBurst(
@@ -5278,22 +5360,14 @@ public sealed class GameController : MonoBehaviour
             baseRunCoins += 15;
         }
 
-        CollectionItemData equippedArrow = CollectionManager.Instance != null
-            ? CollectionManager.Instance.GetItem(CollectionCategory.Arrow, activeArrowId)
-            : null;
         float bowGoldBonus =
             EquipmentUpgradeSystem.GetBowGoldBonus(
                 EquipmentUpgradeSystem.GetLevel(
                     save, save.selectedWeaponSkinId));
-        float arrowGoldBonus =
-            EquipmentUpgradeSystem.GetArrowGoldBonus(
-                EquipmentUpgradeSystem.GetLevel(
-                    save, save.selectedProjectileSkinId));
         finalRunCoins = RunRewardCalculator.CalculateGold(
             baseRunCoins,
             0,
-            (equippedArrow != null ? equippedArrow.GoldPercentBonus : 0f) +
-                bowGoldBonus + arrowGoldBonus);
+            bowGoldBonus);
 
         save.coins +=
             finalRunCoins;

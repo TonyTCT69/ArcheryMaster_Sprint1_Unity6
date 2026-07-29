@@ -8,6 +8,7 @@ public sealed class IceArrowTests
 {
     private const string Id = "arrow_ice_rare";
     private Type customizationType;
+    private Type effectCatalogType;
     private Type categoryType;
     private Type inventoryType;
     private Type rewardType;
@@ -19,6 +20,7 @@ public sealed class IceArrowTests
     public void SetUp()
     {
         customizationType = Require("EquipmentCustomization");
+        effectCatalogType = Require("ProjectileEffectCatalog");
         categoryType = Require("CollectionCategory");
         inventoryType = Require("EquipmentFragmentInventory");
         rewardType = Require("EquipmentFragmentRewardService");
@@ -50,8 +52,10 @@ public sealed class IceArrowTests
         Assert.NotNull(Resources.Load<Texture2D>((string)Field(ice, "ResourcePath")));
         Assert.NotNull(Resources.Load<Texture2D>(
             (string)Field(ice, "GameplayResourcePath")));
-        object effect = Field(ice, "Effect");
+        Assert.IsNull(ice.GetType().GetField("Effect"));
+        object effect = Static(effectCatalogType, "Get", "effect_ice");
         Assert.NotNull(effect);
+        Assert.IsNotEmpty((string)Field(effect, "Icon"));
         Assert.IsNotEmpty((string)Field(effect, "TrailPrefabId"));
         Assert.IsNotEmpty((string)Field(effect, "ImpactPrefabId"));
         Assert.IsNotEmpty((string)Field(effect, "Description"));

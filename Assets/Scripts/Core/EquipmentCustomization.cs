@@ -15,11 +15,14 @@ public enum SkinUnlockObjectiveType { None, HitTargetType, HitSpecificFruit, Hit
 }
 [Serializable] public sealed class EquipmentSkinDefinition
 {
-    public string Id, DisplayName, ResourcePath, GameplayResourcePath, FragmentEquipmentId; public CollectionRarity Rarity; public EquipmentFamilyKind FamilyKind; public int DisplayOrder, RequiredRank, RequiredFragments, CoinCost, LegacyId; public bool UnlockedByDefault; public SkinUnlockObjectiveDefinition UnlockObjective; public ProjectileEffectDefinition Effect;
+    public string Id, DisplayName, ResourcePath, GameplayResourcePath, FragmentEquipmentId; public CollectionRarity Rarity; public EquipmentFamilyKind FamilyKind; public int DisplayOrder, RequiredRank, RequiredFragments, CoinCost, LegacyId; public bool UnlockedByDefault; public SkinUnlockObjectiveDefinition UnlockObjective;
+    [Obsolete("Legacy serialized fields; cosmetic arrow skins ignore these values.")]
+    public float ExperienceBonus, GoldBonus, ShotPowerModifierPercent;
 }
 [Serializable] public sealed class ProjectileEffectDefinition
 {
-    public string EffectId, DisplayName, Description, TrailPrefabId, ImpactPrefabId;
+    public string EffectId, DisplayName, Icon, Description, TrailPrefabId, ImpactPrefabId;
+    public List<string> FutureParticlePrefabIds;
     public EquippedArrowEffect EffectType;
     public Color TrailColor;
 }
@@ -59,10 +62,12 @@ public static class EquipmentCustomization
         EquipmentSkinDefinition ice=Skin("arrow_ice_rare","Flèche de glace",
             CollectionRarity.Rare,"Textures/Equipment/Icons/icon_arrow_ice_rare",
             20,SkinUnlockObjectiveType.None,0,0,-1,false,"",
-            "Textures/Gameplay/Arrows/arrow_ice_rare",IceEffect());
+            "Textures/Gameplay/Arrows/arrow_ice_rare");
         ice.DisplayOrder=2; ice.FamilyKind=EquipmentFamilyKind.Projectile;
-        ice.FragmentEquipmentId=ice.Id;
-        ice.RequiredFragments=EquipmentUnlockService.RequiredFragmentsToUnlock;
+        ice.FragmentEquipmentId=ArrowFragmentResource.Id;
+        ice.RequiredRank=CollectionRarityRankRequirement.GetRequiredRank(ice.Rarity);
+        ice.RequiredFragments=
+            CollectionRarityUnlockCost.GetArrowUnlockCostForRarity(ice.Rarity);
         arrow.Skins.Insert(2,ice);
         for(int i=3;i<arrow.Skins.Count;i++)arrow.Skins[i].DisplayOrder=i;
         ValidateCatalogs(true);
@@ -122,6 +127,10 @@ public static class EquipmentCustomization
         MigrateMask(s.unlockedBowsMask,bow.Skins,s.unlockedWeaponSkinIds);MigrateMask(s.unlockedArrowsMask,arrow.Skins,s.unlockedProjectileSkinIds);
         Copy(s.unlockedBowSkinIds,s.unlockedWeaponSkinIds);Copy(s.unlockedArrowSkinIds,s.unlockedProjectileSkinIds);
         Add(s.unlockedWeaponSkinIds,BowBaseSkinId);Add(s.unlockedProjectileSkinIds,ArrowBaseSkinId);
+        if(GetSkin(CollectionCategory.Arrow,s.equippedArrowId)!=null)
+            Add(s.unlockedProjectileSkinIds,s.equippedArrowId);
+        if(GetSkin(CollectionCategory.Arrow,s.selectedArrowId)!=null)
+            Add(s.unlockedProjectileSkinIds,s.selectedArrowId);
         if(string.IsNullOrEmpty(s.selectedWeaponSkinId))s.selectedWeaponSkinId=Legacy(bow,s.selectedBow,BowBaseSkinId);
         if(string.IsNullOrEmpty(s.selectedProjectileSkinId))s.selectedProjectileSkinId=Legacy(arrow,s.selectedArrow,ArrowBaseSkinId);
         if(!s.unlockedWeaponSkinIds.Contains(s.selectedWeaponSkinId))s.selectedWeaponSkinId=BowBaseSkinId;
@@ -156,6 +165,7 @@ public static class EquipmentCustomization
             s.selectedArrowSkinId=id;
             s.selectedProjectileId=EvolvingEquipmentFamilies.ArrowFamilyId;
             s.selectedArrowId=id;
+            s.equippedArrowId=id;
             s.lastSelectedArrowId=id;
             if(s.unlockedArrowIds==null)s.unlockedArrowIds=new List<string>();
             Add(s.unlockedArrowIds,id);
@@ -170,18 +180,19 @@ public static class EquipmentCustomization
     }
     public static string TargetStableId(int id){switch(id){case 0:return "apple";case 1:return "grapes";case 2:return "pineapple";case 3:return "banana";case 4:return "watermelon";case 6:return "lemon";case 7:return "orange";case 8:return "pear";case 9:return "strawberry";case 10:return "tomato";case 11:return "carrot";case 12:return "pepper";case 13:return "cucumber";case 14:return "eggplant";case 15:return "onion";case 16:return "corn";case 17:return "broccoli";case 18:return "raspberry";case 19:return "cherries";case 20:return "melon";case 21:return "lychee";case 22:return "mango";case 23:return "dragon_fruit";case 24:return "papaya";case 25:return "guava";default:return "target_"+id;}}
     public static int GetLegacyId(EquipmentFamilyDefinition f,string id){if(f!=null)foreach(var s in f.Skins)if(s.Id==id&&s.LegacyId>=0)return s.LegacyId;return 0;}
-    private static EquipmentFamilyDefinition Family(string id,string name,EquipmentFamilyKind kind,string compatible,EquipmentSkinDefinition[] skins){for(int i=0;i<skins.Length;i++)if(skins[i]!=null){skins[i].DisplayOrder=i;skins[i].FamilyKind=kind;skins[i].FragmentEquipmentId=skins[i].Id;if(!skins[i].UnlockedByDefault&&skins[i].LegacyId>=0)skins[i].RequiredFragments=EquipmentUnlockService.RequiredFragmentsToUnlock;else skins[i].RequiredFragments=0;}return new EquipmentFamilyDefinition{Id=id,DisplayName=name,Kind=kind,CompatibleFamilyId=compatible,WeaponType=WeaponType.Bow,ProjectileType=ProjectileType.Arrow,Skins=new List<EquipmentSkinDefinition>(skins)};}
-    private static EquipmentSkinDefinition Skin(string id,string name,CollectionRarity rarity,string path,int rank,SkinUnlockObjectiveType type,int required,int cost,int legacy,bool def=false,string target="",string gameplayPath="",ProjectileEffectDefinition effect=null){return new EquipmentSkinDefinition{Id=id,DisplayName=name,Rarity=rarity,ResourcePath=path,GameplayResourcePath=gameplayPath,RequiredRank=rank,UnlockObjective=new SkinUnlockObjectiveDefinition(type,required,target),CoinCost=cost,LegacyId=legacy,UnlockedByDefault=def,Effect=effect};}
-    private static ProjectileEffectDefinition IceEffect(){return new ProjectileEffectDefinition{EffectId="effect_ice",DisplayName="Glace",Description="À l’impact, le fruit se gèle puis explose en morceaux glacés.",TrailPrefabId="FX_Arrow_Ice_Trail",ImpactPrefabId="FX_Arrow_Ice_Impact",EffectType=EquippedArrowEffect.Ice,TrailColor=new Color(0.42f,0.88f,1f,1f)};}
+    private static EquipmentFamilyDefinition Family(string id,string name,EquipmentFamilyKind kind,string compatible,EquipmentSkinDefinition[] skins){for(int i=0;i<skins.Length;i++)if(skins[i]!=null){skins[i].DisplayOrder=i;skins[i].FamilyKind=kind;skins[i].FragmentEquipmentId=kind==EquipmentFamilyKind.Weapon?BowFragmentResource.Id:ArrowFragmentResource.Id;if(kind==EquipmentFamilyKind.Projectile){skins[i].RequiredRank=CollectionRarityRankRequirement.GetRequiredRank(skins[i].Rarity);skins[i].RequiredFragments=skins[i].UnlockedByDefault?0:CollectionRarityUnlockCost.GetArrowUnlockCostForRarity(skins[i].Rarity);}else if(!skins[i].UnlockedByDefault&&skins[i].LegacyId>=0)skins[i].RequiredFragments=EquipmentUnlockService.RequiredFragmentsToUnlock;else skins[i].RequiredFragments=0;}return new EquipmentFamilyDefinition{Id=id,DisplayName=name,Kind=kind,CompatibleFamilyId=compatible,WeaponType=WeaponType.Bow,ProjectileType=ProjectileType.Arrow,Skins=new List<EquipmentSkinDefinition>(skins)};}
+    private static EquipmentSkinDefinition Skin(string id,string name,CollectionRarity rarity,string path,int rank,SkinUnlockObjectiveType type,int required,int cost,int legacy,bool def=false,string target="",string gameplayPath="")
+    {
+        return new EquipmentSkinDefinition {
+            Id=id,DisplayName=name,Rarity=rarity,ResourcePath=path,
+            GameplayResourcePath=gameplayPath,RequiredRank=rank,
+            UnlockObjective=new SkinUnlockObjectiveDefinition(type,required,target),
+            CoinCost=cost,LegacyId=legacy,UnlockedByDefault=def
+        };
+    }
     public static ProjectileEffectDefinition GetProjectileEffect(string id)
     {
-        EquipmentSkinDefinition skin=GetSkin(CollectionCategory.Arrow,id);
-        if(skin!=null&&skin.Effect!=null)return skin.Effect;
-        int legacy=skin!=null?skin.LegacyId:0;
-        string[] names={"Aucun effet spécial","Chasse","Royal","Dragon","Phénix","Ancestral"};
-        string[] descriptions={"Aucun effet spécial.","Traînée discrète adaptée à la chasse.","Produit un éclat royal à l’impact.","Produit un impact draconique.","Produit une traînée ardente.","Produit une bénédiction lumineuse."};
-        int index=Mathf.Clamp(legacy,0,names.Length-1);
-        return new ProjectileEffectDefinition{EffectId="effect_"+index,DisplayName=names[index],Description=descriptions[index],EffectType=(EquippedArrowEffect)index,TrailColor=Color.white};
+        return null;
     }
     private static void Ensure(SaveData s){if(s.unlockedWeaponSkinIds==null)s.unlockedWeaponSkinIds=new List<string>();if(s.unlockedProjectileSkinIds==null)s.unlockedProjectileSkinIds=new List<string>();if(s.targetHitCountsById==null)s.targetHitCountsById=new List<TargetHitCountData>();}
     private static void MigrateMask(int mask,List<EquipmentSkinDefinition> skins,List<string> to){foreach(var skin in skins)if(skin.LegacyId>=0&&(mask&(1<<skin.LegacyId))!=0)Add(to,skin.Id);}

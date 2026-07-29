@@ -1396,13 +1396,19 @@ public sealed class HUDController : MonoBehaviour
         for (int i = 0; i < rewards.Count; i++)
         {
             EquipmentFragmentReward reward = rewards[i];
+            bool isEffectFragment =
+                reward.equipmentId == EffectFragmentResource.Id;
+            bool isBowFragment =
+                reward.equipmentId == BowFragmentResource.Id;
+            bool isArrowFragment =
+                reward.equipmentId == ArrowFragmentResource.Id;
             CollectionCategory category =
                 reward.equipmentType == EquipmentFamilyKind.Weapon
                     ? CollectionCategory.Bow : CollectionCategory.Arrow;
-            EquipmentSkinDefinition skin =
-                EquipmentCustomization.GetSkin(category, reward.equipmentId);
-            if (skin == null)
-                continue;
+            EquipmentSkinDefinition skin = isEffectFragment ? null :
+                EquipmentCustomization.GetSkin(category,
+                    isBowFragment ? EquipmentCustomization.BowBaseSkinId :
+                    EquipmentCustomization.ArrowBaseSkinId);
 
             GameObject row = new GameObject("Reward_" + reward.equipmentId);
             row.transform.SetParent(gameOverFragmentContent, false);
@@ -1415,7 +1421,10 @@ public sealed class HUDController : MonoBehaviour
             GameObject iconObject = new GameObject("Icon");
             iconObject.transform.SetParent(row.transform, false);
             RawImage icon = iconObject.AddComponent<RawImage>();
-            icon.texture = Resources.Load<Texture2D>(skin.ResourcePath);
+            icon.texture = Resources.Load<Texture2D>(
+                isEffectFragment
+                    ? EffectFragmentResource.IconResourcePath
+                    : skin.ResourcePath);
             icon.raycastTarget = false;
             RectTransform iconRect = icon.rectTransform;
             iconRect.anchorMin = iconRect.anchorMax = new Vector2(0f, 0.5f);
@@ -1423,7 +1432,14 @@ public sealed class HUDController : MonoBehaviour
             iconRect.sizeDelta = new Vector2(54f, 54f);
             iconRect.anchoredPosition = new Vector2(9f, 0f);
 
-            Text name = CreateText(row.transform, "Name", skin.DisplayName, 17,
+            string resourceName = isEffectFragment
+                ? EffectFragmentResource.DisplayName
+                : isBowFragment ? BowFragmentResource.DisplayName
+                : ArrowFragmentResource.DisplayName;
+            if (reward.amount > 1)
+                resourceName = resourceName.Replace("Fragment ", "Fragments ");
+            Text name = CreateText(row.transform, "Name",
+                "+" + reward.amount + " " + resourceName, 17,
                 FontStyle.Bold, TextAnchor.MiddleLeft, Color.white);
             name.rectTransform.anchorMin = Vector2.zero;
             name.rectTransform.anchorMax = Vector2.one;
@@ -1431,7 +1447,7 @@ public sealed class HUDController : MonoBehaviour
             name.rectTransform.offsetMax = new Vector2(-72f, -5f);
 
             Text amount = CreateText(row.transform, "Amount",
-                "x" + reward.amount, 25, FontStyle.Bold,
+                string.Empty, 25, FontStyle.Bold,
                 TextAnchor.MiddleCenter, FruitGardenUITheme.RipeGold);
             RectTransform amountRect = amount.rectTransform;
             amountRect.anchorMin = amountRect.anchorMax = new Vector2(1f, 0.5f);

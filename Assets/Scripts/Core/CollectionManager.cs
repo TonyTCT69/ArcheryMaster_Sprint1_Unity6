@@ -53,6 +53,7 @@ public static class CollectionRarityRankRequirement
     {
         switch (rarity)
         {
+            case CollectionRarity.Common: return 1;
             case CollectionRarity.Rare: return 20;
             case CollectionRarity.Epic: return 40;
             case CollectionRarity.Legendary: return 60;
@@ -68,6 +69,23 @@ public static class CollectionRarityRankRequirement
             Mathf.Max(itemRequiredRank, GetMinimumRank(rarity)),
             0,
             MaximumRank);
+    }
+}
+
+public static class CollectionRarityUnlockCost
+{
+    public static int GetArrowUnlockCostForRarity(CollectionRarity rarity)
+    {
+        switch (rarity)
+        {
+            case CollectionRarity.Common: return 10;
+            case CollectionRarity.Rare: return 20;
+            case CollectionRarity.Epic: return 30;
+            case CollectionRarity.Legendary: return 35;
+            case CollectionRarity.Mythic: return 40;
+            case CollectionRarity.Ancestral: return 50;
+            default: return 0;
+        }
     }
 }
 
@@ -124,12 +142,8 @@ public sealed class CollectionItemData
     public float GameplayHorizontalOffsetPixels;
     public bool RequiresCurrentRank;
 
-    public float ExperiencePercentBonus =>
-        Category == CollectionCategory.Arrow
-            ? EquipmentRarityBonusTable.GetProjectileBonuses((int)Rarity).experienceBonus : 0f;
-    public float GoldPercentBonus =>
-        Category == CollectionCategory.Arrow
-            ? EquipmentRarityBonusTable.GetProjectileBonuses((int)Rarity).goldBonus : 0f;
+    public float ExperiencePercentBonus => 0f;
+    public float GoldPercentBonus => 0f;
 
     public int ExperienceBonus
     {

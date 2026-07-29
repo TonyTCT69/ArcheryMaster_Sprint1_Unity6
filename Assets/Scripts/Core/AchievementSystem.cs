@@ -321,12 +321,13 @@ public static class AchievementSystem
             type=(StableHash(achievementId)&1)==0?AchievementFragmentType.Bow:AchievementFragmentType.Arrow;
         if(type==AchievementFragmentType.Arrow)
         {
-            EquipmentFragmentInventory.AddFragments(save,ArrowEvolutionSystem.ProgressionId,amount);
+            EquipmentFragmentInventory.AddFragments(
+                save,ArrowFragmentResource.Id,amount);
             return;
         }
         if(type!=AchievementFragmentType.Bow)return;
         EquipmentFragmentInventory.AddFragments(
-            save,EvolvingEquipmentFamilies.BowCommonId,amount);
+            save,BowFragmentResource.Id,amount);
     }
 
     private static int StableHash(string value){unchecked{int hash=17;for(int i=0;i<(value?.Length??0);i++)hash=hash*31+value[i];return hash;}}
@@ -334,7 +335,8 @@ public static class AchievementSystem
     {
         if(type==AchievementFragmentType.RandomEquipment)
             type=(StableHash(achievementId)&1)==0?AchievementFragmentType.Bow:AchievementFragmentType.Arrow;
-        return type==AchievementFragmentType.Arrow?"Fragments de flèche":"Fragments d'arc";
+        return type==AchievementFragmentType.Arrow
+            ? "Fragments de flèche" : "Fragments d'arc";
     }
     private static string TitleName(string id){switch(id){case"bow_novice":return"Novice de l'arc";case"master_archer":return"Maître archer";case"game_master":return"Maître du jeu";case"golden_legend":return"Légende dorée";case"careful_shooter":return"Tireur appliqué";case"sure_eye":return"Œil sûr";case"precision_master":return"Maître du combo";case"shooting_legend":return"Légende du combo";case"fruit_picker":return"Cueilleur";case"orchard_guardian":return"Gardien du verger";case"fruit_master":return"Maître fruitier";case"apple_shooter":return"Tireur de pommes";case"strawberry_shooter":return"Rouge fraise";case"dragon_fruit_hunter":return"Chasseur de dragons";case"garden_shooter":return"Tireur du potager";case"garden_expert":return"Expert du potager";case"garden_master":return"Maître maraîcher";case"carrot_shooter":return"Tireur de carottes";case"oops":return"Oups...";case"worrying_shooter":return"Tireur inquiétant";case"clumsy_shooter":return"Tireur maladroit";case"public_danger":return"Danger public";case"range_regular":return"Habitué du pas de tir";default:return id;}}
     private static string AvatarName(string id){switch(id){case"avatar_hawk":return"Œil de faucon";case"avatar_champion":return"Champion";case"avatar_adventurer":return"Aventurier";case"avatar_alchemist":return"Alchimiste";default:return id;}}

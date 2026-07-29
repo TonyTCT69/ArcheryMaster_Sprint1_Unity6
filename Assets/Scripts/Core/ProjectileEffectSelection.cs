@@ -1,0 +1,252 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+[Serializable]
+public sealed class ProjectileEffectSelectionData
+{
+    public string effectId;
+    public string displayName;
+    public string icon;
+    public CollectionRarity rarity;
+    public int unlockFragmentCost;
+    public bool unlockedByDefault;
+    public int requiredRank =>
+        CollectionRarityRankRequirement.GetRequiredRank(rarity);
+
+    public ProjectileEffectSelectionData(
+        string id, string name, string iconPath, CollectionRarity effectRarity,
+        int fragmentCost, bool defaultUnlocked = false)
+    {
+        effectId = id;
+        displayName = name;
+        icon = iconPath;
+        rarity = effectRarity;
+        unlockFragmentCost = fragmentCost;
+        unlockedByDefault = defaultUnlocked;
+    }
+}
+
+/// <summary>
+/// Selection of the cosmetic effect used by gameplay projectiles.
+/// </summary>
+public static class ProjectileEffectSelection
+{
+    public const string NoneId = "effect_none";
+
+    private static readonly List<ProjectileEffectSelectionData> effects =
+        new List<ProjectileEffectSelectionData>
+        {
+            new ProjectileEffectSelectionData(NoneId, "Aucun",
+                "Textures/Gameplay/Effects/effect_spark",
+                CollectionRarity.Common, 0, true),
+            new ProjectileEffectSelectionData("effect_hunt", "Chasse",
+                "Textures/Equipment/Icons/icon_arrow_rare",
+                CollectionRarity.Common, 10),
+            new ProjectileEffectSelectionData("effect_ice", "Glace",
+                "Textures/Equipment/Icons/icon_arrow_ice_rare",
+                CollectionRarity.Rare, 20),
+            new ProjectileEffectSelectionData("effect_fire", "Feu",
+                "Textures/Gameplay/Effects/effect_fire",
+                CollectionRarity.Rare, 20),
+            new ProjectileEffectSelectionData("effect_lightning", "Foudre",
+                "Textures/Gameplay/Effects/effect_spark",
+                CollectionRarity.Rare, 20),
+            new ProjectileEffectSelectionData("effect_royal", "Royal",
+                "Textures/Equipment/Icons/icon_arrow_epic",
+                CollectionRarity.Epic, 30),
+            new ProjectileEffectSelectionData("effect_dragon", "Dragon",
+                "Textures/Equipment/Icons/icon_arrow_legendary",
+                CollectionRarity.Legendary, 35),
+            new ProjectileEffectSelectionData("effect_phoenix", "Phénix",
+                "Textures/Equipment/Icons/icon_arrow_mythic",
+                CollectionRarity.Mythic, 40),
+            new ProjectileEffectSelectionData("effect_divine", "Divin",
+                "Textures/Equipment/Icons/icon_arrow_ancestral",
+                CollectionRarity.Ancestral, 50)
+        };
+
+    public static IReadOnlyList<ProjectileEffectSelectionData> Effects => effects;
+
+    public static ProjectileEffectSelectionData Get(string effectId)
+    {
+        for (int i = 0; i < effects.Count; i++)
+            if (effects[i].effectId == effectId)
+                return effects[i];
+        return null;
+    }
+
+    public static void Sanitize(SaveData save)
+    {
+        if (save == null)
+            return;
+        if (save.unlockedEffectIds == null)
+            save.unlockedEffectIds = new List<string>();
+        AddUnlocked(save, NoneId);
+        if (!string.IsNullOrEmpty(save.equippedEffectId) &&
+            Get(save.equippedEffectId) != null)
+            AddUnlocked(save, save.equippedEffectId);
+        if (string.IsNullOrEmpty(save.equippedEffectId) ||
+            Get(save.equippedEffectId) == null)
+            save.equippedEffectId = NoneId;
+    }
+
+    public static bool IsUnlocked(SaveData save, string effectId)
+    {
+        ProjectileEffectSelectionData effect = Get(effectId);
+        if (save == null || effect == null)
+            return false;
+        Sanitize(save);
+        return effect.unlockedByDefault ||
+            save.unlockedEffectIds.Contains(effect.effectId);
+    }
+
+    public static EffectUnlockResult Unlock(SaveData save, string effectId)
+    {
+        ProjectileEffectSelectionData effect = Get(effectId);
+        if (save == null || effect == null)
+            return EffectUnlockResult.InvalidEffect;
+        Sanitize(save);
+        if (IsUnlocked(save, effectId))
+            return EffectUnlockResult.AlreadyUnlocked;
+        if (Mathf.Max(1, save.playerRank) < effect.requiredRank)
+            return EffectUnlockResult.RankInsufficient;
+        if (save.effectFragments < effect.unlockFragmentCost)
+            return EffectUnlockResult.FragmentsInsufficient;
+
+        AddUnlocked(save, effect.effectId);
+        save.effectFragments -= effect.unlockFragmentCost;
+        SaveSystem.Save(save);
+        return EffectUnlockResult.Success;
+    }
+
+    public static bool Equip(SaveData save, string effectId)
+    {
+        ProjectileEffectSelectionData effect = Get(effectId);
+        if (save == null || effect == null || !IsUnlocked(save, effectId))
+            return false;
+
+        save.equippedEffectId = effect.effectId;
+        SaveSystem.SaveEquippedEffectId(effect.effectId);
+        return true;
+    }
+
+    private static void AddUnlocked(SaveData save, string effectId)
+    {
+        if (!save.unlockedEffectIds.Contains(effectId))
+            save.unlockedEffectIds.Add(effectId);
+    }
+}
+
+public enum EffectUnlockResult
+{
+    Success,
+    InvalidEffect,
+    AlreadyUnlocked,
+    RankInsufficient,
+    FragmentsInsufficient
+}
+
+/// <summary>
+/// Visual effect definitions are independent from projectile definitions.
+/// </summary>
+public static class ProjectileEffectCatalog
+{
+    private static readonly Dictionary<string, ProjectileEffectDefinition> definitions =
+        new Dictionary<string, ProjectileEffectDefinition>
+        {
+            { "effect_0", Effect("effect_0", "Aucun effet spécial",
+                "Textures/Gameplay/Effects/effect_spark",
+                "Aucun effet spécial.", EquippedArrowEffect.Standard) },
+            { "effect_1", Effect("effect_1", "Chasse",
+                "Textures/Equipment/Icons/icon_arrow_rare",
+                "Traînée discrète adaptée à la chasse.",
+                (EquippedArrowEffect)1) },
+            { "effect_2", Effect("effect_2", "Royal",
+                "Textures/Equipment/Icons/icon_arrow_epic",
+                "Produit un éclat royal à l’impact.",
+                (EquippedArrowEffect)2) },
+            { "effect_3", Effect("effect_3", "Dragon",
+                "Textures/Equipment/Icons/icon_arrow_legendary",
+                "Produit un impact draconique.",
+                (EquippedArrowEffect)3) },
+            { "effect_4", Effect("effect_4", "Phénix",
+                "Textures/Equipment/Icons/icon_arrow_mythic",
+                "Produit une traînée ardente.",
+                (EquippedArrowEffect)4) },
+            { "effect_5", Effect("effect_5", "Ancestral",
+                "Textures/Equipment/Icons/icon_arrow_ancestral",
+                "Produit une bénédiction lumineuse.",
+                (EquippedArrowEffect)5) },
+            { "effect_ice", Effect("effect_ice", "Glace",
+                "Textures/Equipment/Icons/icon_arrow_ice_rare",
+                "À l’impact, le fruit se gèle puis explose en morceaux glacés.",
+                EquippedArrowEffect.Ice, "FX_Arrow_Ice_Trail",
+                "FX_Arrow_Ice_Impact",
+                new Color(0.42f, 0.88f, 1f, 1f)) },
+            { "effect_fire", Effect("effect_fire", "Feu",
+                "Textures/Gameplay/Effects/effect_fire",
+                "Produit une traînée et un impact de feu.",
+                EquippedArrowEffect.Phoenix, "FX_Arrow_Fire_Trail",
+                "FX_Arrow_Fire_Impact",
+                new Color(1f, 0.30f, 0.06f, 1f)) },
+            { "effect_lightning", Effect("effect_lightning", "Foudre",
+                "Textures/Gameplay/Effects/effect_spark",
+                "Produit une traînée et un impact électrique.",
+                EquippedArrowEffect.Royal, "FX_Arrow_Lightning_Trail",
+                "FX_Arrow_Lightning_Impact",
+                new Color(0.48f, 0.78f, 1f, 1f)) },
+            { "effect_none", Effect("effect_none", "Aucun",
+                "Textures/Gameplay/Effects/effect_spark",
+                "Aucune traînée et aucun impact.",
+                EquippedArrowEffect.Standard) },
+            { "effect_hunt", Effect("effect_hunt", "Chasse",
+                "Textures/Equipment/Icons/icon_arrow_rare",
+                "Traînée discrète adaptée à la chasse.",
+                (EquippedArrowEffect)1) },
+            { "effect_royal", Effect("effect_royal", "Royal",
+                "Textures/Equipment/Icons/icon_arrow_epic",
+                "Produit un éclat royal à l’impact.",
+                (EquippedArrowEffect)2) },
+            { "effect_dragon", Effect("effect_dragon", "Dragon",
+                "Textures/Equipment/Icons/icon_arrow_legendary",
+                "Produit un impact draconique.",
+                (EquippedArrowEffect)3) },
+            { "effect_phoenix", Effect("effect_phoenix", "Phénix",
+                "Textures/Equipment/Icons/icon_arrow_mythic",
+                "Produit une traînée ardente.",
+                (EquippedArrowEffect)4) },
+            { "effect_divine", Effect("effect_divine", "Divin",
+                "Textures/Equipment/Icons/icon_arrow_ancestral",
+                "Produit une bénédiction lumineuse.",
+                (EquippedArrowEffect)5) }
+        };
+
+    public static ProjectileEffectDefinition Get(string effectId)
+    {
+        ProjectileEffectDefinition definition;
+        return !string.IsNullOrEmpty(effectId) &&
+            definitions.TryGetValue(effectId, out definition)
+                ? definition
+                : null;
+    }
+
+    private static ProjectileEffectDefinition Effect(
+        string id, string name, string icon, string description,
+        EquippedArrowEffect type, string trailPrefabId = "",
+        string impactPrefabId = "", Color? trailColor = null)
+    {
+        return new ProjectileEffectDefinition
+        {
+            EffectId = id,
+            DisplayName = name,
+            Icon = icon,
+            Description = description,
+            TrailPrefabId = trailPrefabId,
+            ImpactPrefabId = impactPrefabId,
+            FutureParticlePrefabIds = new List<string>(),
+            EffectType = type,
+            TrailColor = trailColor ?? Color.white
+        };
+    }
+}

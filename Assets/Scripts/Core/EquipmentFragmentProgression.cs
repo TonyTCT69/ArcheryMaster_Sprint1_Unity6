@@ -17,6 +17,36 @@ public sealed class EquipmentUpgradeEntry
 }
 
 [Serializable]
+public sealed class ArrowProgressionEntry
+{
+    public string itemId;
+    public bool unlocked;
+    public bool equipped;
+}
+
+public static class ArrowProgressionSnapshot
+{
+    public static void Rebuild(SaveData save)
+    {
+        if (save == null) return;
+        var entries = new List<ArrowProgressionEntry>();
+        List<EquipmentSkinDefinition> arrows =
+            EquipmentCustomization.GetSortedSkins(CollectionCategory.Arrow);
+        for (int i = 0; i < arrows.Count; i++)
+        {
+            EquipmentSkinDefinition arrow = arrows[i];
+            entries.Add(new ArrowProgressionEntry {
+                itemId = arrow.Id,
+                unlocked = save.unlockedProjectileSkinIds != null &&
+                    save.unlockedProjectileSkinIds.Contains(arrow.Id),
+                equipped = save.selectedProjectileSkinId == arrow.Id
+            });
+        }
+        save.arrowProgression = entries;
+    }
+}
+
+[Serializable]
 public struct UpgradeCost
 {
     public int targetLevel;
@@ -74,7 +104,7 @@ public static class ArrowEvolutionSystem
 
     public static bool IsEvolutionProgression(string progressionArrowId)
     {
-        return progressionArrowId == EquipmentCustomization.ArrowBaseSkinId;
+        return false;
     }
 
     public static bool IsLegacyArrowId(string id)
@@ -159,9 +189,8 @@ public static class ArrowEvolutionSystem
     public static EquipmentSkinDefinition GetVisualSkin(
         string progressionArrowId, int level)
     {
-        string visualId = IsEvolutionProgression(progressionArrowId)
-            ? GetTier(level).visualArrowId : progressionArrowId;
-        return EquipmentCustomization.GetSkin(CollectionCategory.Arrow, visualId) ??
+        return EquipmentCustomization.GetSkin(
+                CollectionCategory.Arrow, progressionArrowId) ??
             EquipmentCustomization.GetSkin(
                 CollectionCategory.Arrow, EquipmentCustomization.ArrowBaseSkinId);
     }
@@ -209,6 +238,9 @@ public static class EquipmentUpgradeSystem
     public static int GetLevel(SaveData save, string objectId)
     {
         objectId = EquipmentFragmentInventory.NormalizeEquipmentId(objectId);
+        if (!string.IsNullOrEmpty(objectId) &&
+            objectId.StartsWith("arrow_", StringComparison.Ordinal))
+            return MinimumLevel;
         if (ArrowEvolutionSystem.IsLegacyArrowId(objectId))
             objectId = ArrowEvolutionSystem.ProgressionId;
         EquipmentUpgradeEntry entry = Find(save, objectId, false);
@@ -225,7 +257,7 @@ public static class EquipmentUpgradeSystem
     public static bool CanUpgrade(
         SaveData save, CollectionCategory category, EquipmentSkinDefinition skin)
     {
-        if (save == null || skin == null ||
+        if (save == null || skin == null || category == CollectionCategory.Arrow ||
             (category != CollectionCategory.Bow && category != CollectionCategory.Arrow) ||
             (category == CollectionCategory.Arrow &&
              skin.Id != ArrowEvolutionSystem.ProgressionId &&
@@ -290,12 +322,12 @@ public static class EquipmentUpgradeSystem
 
     public static float GetArrowExperienceBonus(int upgradeLevel)
     {
-        return GetUpgradeBonus(upgradeLevel);
+        return 0f;
     }
 
     public static float GetArrowGoldBonus(int upgradeLevel)
     {
-        return GetUpgradeBonus(upgradeLevel);
+        return 0f;
     }
 
     private static float GetUpgradeBonus(int upgradeLevel)
@@ -360,6 +392,18 @@ public static class EquipmentUpgradeSystem
 
     private static void RestoreFragments(SaveData save, string objectId, int amount)
     {
+        if (objectId == BowFragmentResource.Id ||
+            EquipmentFragmentInventory.IsBowFragmentId(objectId))
+        {
+            save.bowFragments = Mathf.Max(0, amount);
+            return;
+        }
+        if (objectId == ArrowFragmentResource.Id ||
+            EquipmentFragmentInventory.IsArrowFragmentId(objectId))
+        {
+            save.arrowFragments = Mathf.Max(0, amount);
+            return;
+        }
         for (int i = 0; i < save.equipmentFragments.Count; i++)
         {
             if (save.equipmentFragments[i].equipmentId == objectId)
@@ -395,6 +439,74 @@ public sealed class EquipmentFragmentReward
     public bool IsValid
     {
         get { return !string.IsNullOrEmpty(equipmentId) && amount > 0; }
+    }
+}
+
+public static class EffectFragmentResource
+{
+    public const string Id = "effect_fragment";
+    public const string DisplayName = "Fragment d'effet";
+    public const string Description =
+        "Fragment universel utilisé pour débloquer et améliorer les effets visuels.";
+    public const string IconResourcePath = "Textures/Gameplay/fx_fragment";
+    public const int DropChancePercent = 70;
+    public const int RewardQuantity = 1;
+}
+
+public static class BowFragmentResource
+{
+    public const string Id = "bow_fragment";
+    public const string DisplayName = "Fragment d'arc";
+    public const string Description =
+        "Fragment universel utilisé pour débloquer ou améliorer les arcs.";
+}
+
+public static class ArrowFragmentResource
+{
+    public const string Id = "arrow_fragment";
+    public const string DisplayName = "Fragment de flèche";
+    public const string Description =
+        "Fragment universel utilisé pour débloquer les skins de flèches.";
+}
+
+public static class UniversalFragmentMigration
+{
+    public static void Migrate(SaveData save)
+    {
+        if (save == null) return;
+        if (save.equipmentFragments == null)
+            save.equipmentFragments = new List<EquipmentFragmentEntry>();
+
+        if (save.migration_universal_bow_fragments_v1 == 0)
+        {
+            save.bowFragments = Mathf.Max(0, save.bowFragments) +
+                SumLegacy(save.equipmentFragments, true);
+            save.migration_universal_bow_fragments_v1 = 1;
+        }
+        if (save.migration_universal_arrow_fragments_v1 == 0)
+        {
+            save.arrowFragments = Mathf.Max(0, save.arrowFragments) +
+                SumLegacy(save.equipmentFragments, false);
+            save.migration_universal_arrow_fragments_v1 = 1;
+        }
+    }
+
+    private static int SumLegacy(
+        List<EquipmentFragmentEntry> entries, bool bows)
+    {
+        int total = 0;
+        for (int i = 0; i < entries.Count; i++)
+        {
+            EquipmentFragmentEntry entry = entries[i];
+            string id = entry == null ? null :
+                EquipmentFragmentInventory.NormalizeEquipmentId(entry.equipmentId);
+            bool matches = bows
+                ? EquipmentFragmentInventory.IsBowFragmentId(id)
+                : EquipmentFragmentInventory.IsArrowFragmentId(id);
+            if (matches)
+                total += Mathf.Max(0, entry.amount);
+        }
+        return total;
     }
 }
 
@@ -482,6 +594,13 @@ public static class EquipmentFragmentInventory
     public static int GetFragments(SaveData save, string equipmentId)
     {
         equipmentId = NormalizeEquipmentId(equipmentId);
+        if (save == null) return 0;
+        if (IsBowFragmentId(equipmentId) || equipmentId == BowFragmentResource.Id)
+            return Mathf.Max(0, save.bowFragments);
+        if (IsArrowFragmentId(equipmentId) || equipmentId == ArrowFragmentResource.Id)
+            return Mathf.Max(0, save.arrowFragments);
+        if (equipmentId == EffectFragmentResource.Id)
+            return Mathf.Max(0, save.effectFragments);
         EquipmentFragmentEntry entry = Find(save, equipmentId);
         return entry == null ? 0 : Mathf.Max(0, entry.amount);
     }
@@ -491,6 +610,21 @@ public static class EquipmentFragmentInventory
         if (save == null || string.IsNullOrWhiteSpace(equipmentId) || amount <= 0)
             return;
         equipmentId = NormalizeEquipmentId(equipmentId);
+        if (equipmentId == EffectFragmentResource.Id)
+        {
+            save.effectFragments = Mathf.Max(0, save.effectFragments + amount);
+            return;
+        }
+        if (IsBowFragmentId(equipmentId) || equipmentId == BowFragmentResource.Id)
+        {
+            save.bowFragments = Mathf.Max(0, save.bowFragments + amount);
+            return;
+        }
+        if (IsArrowFragmentId(equipmentId) || equipmentId == ArrowFragmentResource.Id)
+        {
+            save.arrowFragments = Mathf.Max(0, save.arrowFragments + amount);
+            return;
+        }
         if (ArrowEvolutionSystem.IsLegacyArrowId(equipmentId))
             equipmentId = ArrowEvolutionSystem.ProgressionId;
         Sanitize(save);
@@ -503,6 +637,20 @@ public static class EquipmentFragmentInventory
         entry.amount = Mathf.Max(0, entry.amount + amount);
     }
 
+    public static bool IsArrowFragmentId(string equipmentId)
+    {
+        string normalized = NormalizeEquipmentId(equipmentId);
+        return !string.IsNullOrEmpty(normalized) &&
+            normalized.StartsWith("arrow_", StringComparison.Ordinal);
+    }
+
+    public static bool IsBowFragmentId(string equipmentId)
+    {
+        return !string.IsNullOrEmpty(equipmentId) &&
+            equipmentId.StartsWith("bow_", StringComparison.Ordinal) &&
+            equipmentId != BowFragmentResource.Id;
+    }
+
     public static bool HasEnoughFragments(SaveData save, string equipmentId, int requiredAmount)
     {
         return requiredAmount >= 0 && GetFragments(save, equipmentId) >= requiredAmount;
@@ -513,6 +661,21 @@ public static class EquipmentFragmentInventory
         equipmentId = NormalizeEquipmentId(equipmentId);
         if (amount < 0 || !HasEnoughFragments(save, equipmentId, amount))
             return false;
+        if (IsBowFragmentId(equipmentId) || equipmentId == BowFragmentResource.Id)
+        {
+            save.bowFragments -= amount;
+            return true;
+        }
+        if (IsArrowFragmentId(equipmentId) || equipmentId == ArrowFragmentResource.Id)
+        {
+            save.arrowFragments -= amount;
+            return true;
+        }
+        if (equipmentId == EffectFragmentResource.Id)
+        {
+            save.effectFragments -= amount;
+            return true;
+        }
         EquipmentFragmentEntry entry = Find(save, equipmentId);
         if (entry != null)
             entry.amount = Mathf.Max(0, entry.amount - amount);
@@ -626,8 +789,10 @@ public static class EquipmentFragmentRewardService
         ClearSavedReward(save);
         for (int i = 0; i < rewards.Count; i++)
             if (rewards[i] != null && rewards[i].IsValid)
+            {
                 EquipmentFragmentInventory.AddFragments(
                     save, rewards[i].equipmentId, rewards[i].amount);
+            }
         for (int i = 0; i < rewards.Count; i++)
         {
             if (rewards[i] == null || !rewards[i].IsValid)
@@ -665,6 +830,7 @@ public static class EquipmentFragmentRewardService
             return rewards;
         GenerateBowFragmentRewards(reachedLevel, rng, rewards);
         GenerateArrowFragmentRewards(reachedLevel, rng, rewards);
+        GenerateEffectFragmentRewards(reachedLevel, rng, rewards);
         return rewards;
     }
 
@@ -682,6 +848,22 @@ public static class EquipmentFragmentRewardService
     {
         GenerateRewardsForEquipmentType(
             EquipmentFamilyKind.Projectile, reachedLevel, rng, rewards);
+    }
+
+    public static void GenerateEffectFragmentRewards(
+        int reachedLevel, Func<float> rng,
+        List<EquipmentFragmentReward> rewards)
+    {
+        if (rng == null) throw new ArgumentNullException("rng");
+        if (reachedLevel < FragmentDropSettings.MinimumReachedLevel ||
+            !RollPercent(EffectFragmentResource.DropChancePercent, rng))
+            return;
+        rewards.Add(new EquipmentFragmentReward
+        {
+            equipmentId = EffectFragmentResource.Id,
+            equipmentType = EquipmentFamilyKind.Projectile,
+            amount = EffectFragmentResource.RewardQuantity
+        });
     }
 
     private static void GenerateRewardsForEquipmentType(
@@ -781,8 +963,7 @@ public static class EquipmentFragmentRewardService
                             type + "/" + rarity);
                 }
                 for (int i = 0; i < pool.Count; i++)
-                    if (!ids.Add(pool[i].FragmentEquipmentId))
-                        valid = false;
+                    ids.Add(pool[i].FragmentEquipmentId);
             }
         }
         return valid;
@@ -825,7 +1006,8 @@ public static class EquipmentFragmentRewardService
         List<string> ids, List<EquipmentSkinDefinition> pool)
     {
         for (int i = 0; i < pool.Count; i++)
-            ids.Add(pool[i].FragmentEquipmentId);
+            if (!ids.Contains(pool[i].FragmentEquipmentId))
+                ids.Add(pool[i].FragmentEquipmentId);
     }
 
     public static int RollQuantity(
@@ -844,7 +1026,8 @@ public static class EquipmentFragmentRewardService
         List<EquipmentFragmentReward> rewards,
         EquipmentSkinDefinition selected, int amount)
     {
-        string rewardId = selected.FragmentEquipmentId;
+        string rewardId = selected.FamilyKind == EquipmentFamilyKind.Weapon
+            ? BowFragmentResource.Id : ArrowFragmentResource.Id;
         for (int i = 0; i < rewards.Count; i++)
         {
             if (rewards[i].equipmentId != rewardId)
@@ -901,8 +1084,7 @@ public static class EquipmentUnlockService
     public static int GetCoinCost(
         CollectionCategory category, EquipmentSkinDefinition skin)
     {
-        return category == CollectionCategory.Arrow && skin != null
-            ? Mathf.Max(0, skin.CoinCost) : 0;
+        return 0;
     }
 
     public static int GetFragmentCost(EquipmentSkinDefinition skin)
@@ -960,11 +1142,10 @@ public static class EquipmentUnlockService
             unlocked.Add(skin.Id);
         else
         {
-            EquipmentFragmentEntry entry = null;
-            for (int i = 0; i < save.equipmentFragments.Count; i++)
-                if (save.equipmentFragments[i].equipmentId == skin.FragmentEquipmentId)
-                    entry = save.equipmentFragments[i];
-            if (entry != null) entry.amount = oldFragments;
+            if (skin.FragmentEquipmentId == BowFragmentResource.Id)
+                save.bowFragments = oldFragments;
+            else if (skin.FragmentEquipmentId == ArrowFragmentResource.Id)
+                save.arrowFragments = oldFragments;
             save.coins = oldCoins;
             return UnlockResult.AlreadyUnlocked;
         }
