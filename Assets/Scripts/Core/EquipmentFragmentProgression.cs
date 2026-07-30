@@ -449,7 +449,7 @@ public static class EffectFragmentResource
     public const string Description =
         "Fragment universel utilisé pour débloquer et améliorer les effets visuels.";
     public const string IconResourcePath = "Textures/Gameplay/fx_fragment";
-    public const int DropChancePercent = 70;
+    public const int DropChancePercent = 90;
     public const int RewardQuantity = 1;
 }
 
@@ -459,6 +459,8 @@ public static class BowFragmentResource
     public const string DisplayName = "Fragment d'arc";
     public const string Description =
         "Fragment universel utilisé pour débloquer ou améliorer les arcs.";
+    public const int DropChancePercent = 70;
+    public const int RewardQuantity = 1;
 }
 
 public static class ArrowFragmentResource
@@ -467,6 +469,8 @@ public static class ArrowFragmentResource
     public const string DisplayName = "Fragment de flèche";
     public const string Description =
         "Fragment universel utilisé pour débloquer les skins de flèches.";
+    public const int DropChancePercent = 90;
+    public const int RewardQuantity = 1;
 }
 
 public static class UniversalFragmentMigration
@@ -825,12 +829,36 @@ public static class EquipmentFragmentRewardService
     {
         if (rng == null)
             throw new ArgumentNullException("rng");
-        var rewards = new List<EquipmentFragmentReward>(12);
+        var rewards = new List<EquipmentFragmentReward>(3);
         if (reachedLevel < FragmentDropSettings.MinimumReachedLevel)
             return rewards;
-        GenerateBowFragmentRewards(reachedLevel, rng, rewards);
-        GenerateArrowFragmentRewards(reachedLevel, rng, rewards);
-        GenerateEffectFragmentRewards(reachedLevel, rng, rewards);
+
+        int maxFragmentsPerCategory = reachedLevel >= 50 ? 5 : 3;
+        int bowFragmentsEarned = 0;
+        int arrowFragmentsEarned = 0;
+        int effectFragmentsEarned = 0;
+
+        for (int opportunity = 0;
+             opportunity < FragmentDropSettings.OrderedRarities.Length;
+             opportunity++)
+        {
+            if (bowFragmentsEarned < maxFragmentsPerCategory &&
+                RollPercent(BowFragmentResource.DropChancePercent, rng))
+                bowFragmentsEarned++;
+            if (arrowFragmentsEarned < maxFragmentsPerCategory &&
+                RollPercent(ArrowFragmentResource.DropChancePercent, rng))
+                arrowFragmentsEarned++;
+            if (effectFragmentsEarned < maxFragmentsPerCategory &&
+                RollPercent(EffectFragmentResource.DropChancePercent, rng))
+                effectFragmentsEarned++;
+        }
+
+        AddUniversalReward(rewards, BowFragmentResource.Id,
+            EquipmentFamilyKind.Weapon, bowFragmentsEarned);
+        AddUniversalReward(rewards, ArrowFragmentResource.Id,
+            EquipmentFamilyKind.Projectile, arrowFragmentsEarned);
+        AddUniversalReward(rewards, EffectFragmentResource.Id,
+            EquipmentFamilyKind.Projectile, effectFragmentsEarned);
         return rewards;
     }
 
@@ -838,31 +866,65 @@ public static class EquipmentFragmentRewardService
         int reachedLevel, Func<float> rng,
         List<EquipmentFragmentReward> rewards)
     {
-        GenerateRewardsForEquipmentType(
-            EquipmentFamilyKind.Weapon, reachedLevel, rng, rewards);
+        GenerateUniversalCategoryRewards(
+            BowFragmentResource.Id, EquipmentFamilyKind.Weapon,
+            BowFragmentResource.DropChancePercent, reachedLevel, rng, rewards);
     }
 
     public static void GenerateArrowFragmentRewards(
         int reachedLevel, Func<float> rng,
         List<EquipmentFragmentReward> rewards)
     {
-        GenerateRewardsForEquipmentType(
-            EquipmentFamilyKind.Projectile, reachedLevel, rng, rewards);
+        GenerateUniversalCategoryRewards(
+            ArrowFragmentResource.Id, EquipmentFamilyKind.Projectile,
+            ArrowFragmentResource.DropChancePercent, reachedLevel, rng, rewards);
     }
 
     public static void GenerateEffectFragmentRewards(
         int reachedLevel, Func<float> rng,
         List<EquipmentFragmentReward> rewards)
     {
-        if (rng == null) throw new ArgumentNullException("rng");
-        if (reachedLevel < FragmentDropSettings.MinimumReachedLevel ||
-            !RollPercent(EffectFragmentResource.DropChancePercent, rng))
+        GenerateUniversalCategoryRewards(
+            EffectFragmentResource.Id, EquipmentFamilyKind.Projectile,
+            EffectFragmentResource.DropChancePercent, reachedLevel, rng, rewards);
+    }
+
+    private static void GenerateUniversalCategoryRewards(
+        string equipmentId, EquipmentFamilyKind equipmentType,
+        int dropChancePercent, int reachedLevel, Func<float> rng,
+        List<EquipmentFragmentReward> rewards)
+    {
+        if (rng == null)
+            throw new ArgumentNullException("rng");
+        if (rewards == null)
+            throw new ArgumentNullException("rewards");
+        if (reachedLevel < FragmentDropSettings.MinimumReachedLevel)
+            return;
+
+        int maxFragmentsPerCategory = reachedLevel >= 50 ? 5 : 3;
+        int fragmentsEarned = 0;
+        for (int opportunity = 0;
+             opportunity < FragmentDropSettings.OrderedRarities.Length &&
+             fragmentsEarned < maxFragmentsPerCategory;
+             opportunity++)
+            if (RollPercent(dropChancePercent, rng))
+                fragmentsEarned++;
+
+        AddUniversalReward(
+            rewards, equipmentId, equipmentType, fragmentsEarned);
+    }
+
+    private static void AddUniversalReward(
+        List<EquipmentFragmentReward> rewards, string equipmentId,
+        EquipmentFamilyKind equipmentType, int amount)
+    {
+        if (amount <= 0)
             return;
         rewards.Add(new EquipmentFragmentReward
         {
-            equipmentId = EffectFragmentResource.Id,
-            equipmentType = EquipmentFamilyKind.Projectile,
-            amount = EffectFragmentResource.RewardQuantity
+            equipmentId = equipmentId,
+            equipmentType = equipmentType,
+            amount = amount
         });
     }
 

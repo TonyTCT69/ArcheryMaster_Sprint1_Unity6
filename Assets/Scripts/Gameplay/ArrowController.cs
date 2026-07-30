@@ -18,7 +18,7 @@ public sealed class ArrowController : MonoBehaviour
     private Vector2 previousTipPosition;
     private bool hasPreviousTip;
     private TrailRenderer trail;
-    private Material runtimeTrailMaterial;
+    private ArrowFlightTrailVisual flightTrailVisual;
     private Vector3 originalScale;
     private float launchTime;
     private bool impactAnimationRunning;
@@ -47,7 +47,6 @@ public sealed class ArrowController : MonoBehaviour
         ownCollider = GetComponent<Collider2D>();
         trail = GetComponent<TrailRenderer>();
         ApplyTrail(currentEffectDefinition);
-        runtimeTrailMaterial = trail != null ? trail.sharedMaterial : null;
         originalScale = transform.localScale;
     }
 
@@ -61,20 +60,13 @@ public sealed class ArrowController : MonoBehaviour
         trail.transform.localScale = Vector3.one;
         trail.transform.localRotation = Quaternion.identity;
 
-        bool hasTrail =
-            effectDefinition != null &&
-            !string.IsNullOrEmpty(effectDefinition.TrailPrefabId);
-        trail.enabled = hasTrail;
-        if (!hasTrail)
-            return;
-
-        Color color = effectDefinition.TrailColor;
-        color.a = 0.88f;
-        trail.startColor = color;
-        trail.endColor = new Color(color.r, color.g, color.b, 0f);
-        trail.time = 0.24f;
-        trail.startWidth = 0.060f;
-        trail.widthMultiplier = 1f;
+        string effectId = effectDefinition != null
+            ? effectDefinition.EffectId
+            : ProjectileEffectSelection.NoneId;
+        flightTrailVisual = GetComponent<ArrowFlightTrailVisual>();
+        if (flightTrailVisual == null)
+            flightTrailVisual = gameObject.AddComponent<ArrowFlightTrailVisual>();
+        flightTrailVisual.Configure(trail, effectId);
     }
 
     public void Launch(float horizontalWind)
@@ -85,8 +77,7 @@ public sealed class ArrowController : MonoBehaviour
 
         if (trail != null)
         {
-            trail.Clear();
-            trail.emitting = true;
+            flightTrailVisual.BeginFlight();
         }
         previousTipPosition =
             GetVisibleArrowTipWorld();
@@ -276,7 +267,7 @@ public sealed class ArrowController : MonoBehaviour
         {
             // La traînée gagne légèrement en présence avec la vitesse, sans
             // modifier la trajectoire ni la puissance réelle du flèche.
-            trail.widthMultiplier = Mathf.Lerp(0.72f, 1.12f, speed01);
+            flightTrailVisual.SetSpeedPresence(speed01);
         }
 
         // Correctif 14 : aucune variation de taille pendant le vol.
@@ -768,17 +759,7 @@ public sealed class ArrowController : MonoBehaviour
 
         if (trail != null)
         {
-            trail.emitting = false;
-            trail.Clear();
-        }
-    }
-
-    private void OnDestroy()
-    {
-        if (runtimeTrailMaterial != null)
-        {
-            Destroy(runtimeTrailMaterial);
-            runtimeTrailMaterial = null;
+            flightTrailVisual.StopImmediately();
         }
     }
 

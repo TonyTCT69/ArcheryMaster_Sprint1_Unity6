@@ -2974,7 +2974,7 @@ public sealed class GameController : MonoBehaviour
         trail.numCapVertices = 3;
         trail.alignment = LineAlignment.View;
         trail.textureMode = LineTextureMode.Stretch;
-        trail.material = new Material(Shader.Find("Sprites/Default"));
+        trail.sharedMaterial = ArrowFlightTrailVisual.SharedTrailMaterial;
         // Effet de flèche équipé.
         Color trailColor =
             arrowEffect != null ? arrowEffect.TrailColor : Color.clear;

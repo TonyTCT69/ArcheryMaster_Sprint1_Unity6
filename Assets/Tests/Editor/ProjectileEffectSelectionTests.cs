@@ -230,7 +230,7 @@ public sealed class ProjectileEffectSelectionTests
                 configure.Invoke(
                     controller,
                     new[] { null, "arrow_ice_rare", effect });
-                Assert.AreEqual(id != "effect_none", trail.enabled, id);
+                Assert.IsTrue(trail.enabled, id);
                 Assert.IsFalse(trail.emitting, id);
             }
         }
