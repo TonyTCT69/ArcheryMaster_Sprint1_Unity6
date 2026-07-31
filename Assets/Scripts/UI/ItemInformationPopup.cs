@@ -201,15 +201,14 @@ public sealed class ItemInformationPopup : MonoBehaviour
                 skinIndex = i;
         selectedArrowId = category == CollectionCategory.Arrow
             ? displayedSkins[skinIndex].Id : null;
-        equipButton.onClick.RemoveAllListeners();
-        equipButton.onClick.AddListener(Equip);
+        BindSkinCallbacks(displayedSkins[skinIndex].Id);
 #if DEVELOPMENT_BUILD
         LogIceArrowState("POPUP_OPEN");
 #endif
         bool singleArrow = category == CollectionCategory.Arrow;
         previousButton.gameObject.SetActive(!singleArrow);
         nextButton.gameObject.SetActive(!singleArrow);
-        upgradeButton.gameObject.SetActive(false);
+        upgradeButton.gameObject.SetActive(category == CollectionCategory.Bow);
         RefreshCustomization();
         root.SetActive(true);
         root.transform.SetAsLastSibling();
@@ -229,6 +228,8 @@ public sealed class ItemInformationPopup : MonoBehaviour
         effectMode = false;
         equipButton.onClick.RemoveAllListeners();
         equipButton.onClick.AddListener(Equip);
+        upgradeButton.onClick.RemoveAllListeners();
+        upgradeButton.onClick.AddListener(UpgradeArrow);
         evolvingFamilyId = familyId;
         evolvingTierId = tierId;
         previousButton.gameObject.SetActive(false);
@@ -426,6 +427,22 @@ public sealed class ItemInformationPopup : MonoBehaviour
         refreshMenu?.Invoke();
     }
 
+    private void UpgradeSkin(string skinId)
+    {
+        if (!customizationMode || transactionBusy)
+            return;
+        SaveData save = CurrentSave();
+        EquipmentSkinDefinition skin =
+            EquipmentCustomization.GetSkin(category, skinId);
+        if (save == null || skin == null)
+            return;
+        transactionBusy = true;
+        EquipmentUpgradeSystem.TryUpgrade(save, category, skin);
+        transactionBusy = false;
+        RefreshCustomization();
+        refreshMenu?.Invoke();
+    }
+
     private void ActOnEvolvingTier()
     {
         SaveData save = CurrentSave();
@@ -438,8 +455,13 @@ public sealed class ItemInformationPopup : MonoBehaviour
             ? save.unlockedBowIds : save.unlockedArrowIds;
         if (!owned.Contains(tier.Id))
             owned.Add(tier.Id);
-        EvolvingEquipmentFamilies.EquipTier(save, tier.Id);
-        Persist(save);
+        if (family.Kind == EquipmentFamilyKind.Weapon)
+            EquipmentCustomization.EquipBow(save, tier.Id);
+        else
+        {
+            EvolvingEquipmentFamilies.EquipTier(save, tier.Id);
+            Persist(save);
+        }
         RefreshEvolvingTier();
         refreshMenu?.Invoke();
     }
@@ -475,7 +497,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
         bool equipped = rankUnlocked && unlocked &&
             save.selectedWeaponId == EvolvingEquipmentFamilies.BowFamilyId &&
             (family.Kind == EquipmentFamilyKind.Weapon
-                ? save.selectedBowId == tier.Id
+                ? save.equippedBowId == tier.Id
                 : save.selectedProjectileId == EvolvingEquipmentFamilies.ArrowFamilyId &&
                   save.selectedArrowId == tier.Id);
         EquipmentSkinDefinition skin = EvolvingSkin(family, tier);
@@ -566,6 +588,7 @@ public sealed class ItemInformationPopup : MonoBehaviour
         skinIndex = (skinIndex + direction + displayedSkins.Count) % displayedSkins.Count;
         if (category == CollectionCategory.Arrow)
             selectedArrowId = displayedSkins[skinIndex].Id;
+        BindSkinCallbacks(displayedSkins[skinIndex].Id);
         awaitingConfirmation = false;
         SetCloseLabel("FERMER");
         RefreshCustomization();
@@ -573,38 +596,34 @@ public sealed class ItemInformationPopup : MonoBehaviour
 
     private void ActOnSkin()
     {
+        if (displayedSkins == null || displayedSkins.Count == 0)
+            return;
+        EquipmentSkinDefinition selected = category == CollectionCategory.Arrow
+            ? EquipmentCustomization.GetSkin(category, selectedArrowId)
+            : displayedSkins[Mathf.Clamp(skinIndex, 0, displayedSkins.Count - 1)];
+        if (selected != null)
+            ActOnSkin(selected.Id);
+    }
+
+    private void ActOnSkin(string skinId)
+    {
         if (transactionBusy) return;
         SaveData save = CurrentSave();
         EquipmentFamilyDefinition family = EquipmentCustomization.GetFamily(category);
         if (save == null || family == null || displayedSkins.Count == 0) return;
-        EquipmentSkinDefinition skin = category == CollectionCategory.Arrow
-            ? EquipmentCustomization.GetSkin(category, selectedArrowId)
-            : displayedSkins[Mathf.Clamp(skinIndex,0,displayedSkins.Count-1)];
+        EquipmentSkinDefinition skin =
+            EquipmentCustomization.GetSkin(category, skinId);
+        if (skin == null) return;
 #if DEVELOPMENT_BUILD
         if (skin.Id == "arrow_ice_rare")
             Debug.Log("[ICE_ARROW][UNLOCK_BUTTON_CALLBACK] SelectedId=" + skin.Id +
                 " AwaitingConfirmation=" + awaitingConfirmation);
 #endif
         SkinActionState actionState = EquipmentCustomization.GetState(save, category, skin);
-        if (actionState == SkinActionState.Selected)
-        {
-            transactionBusy = true;
-            EquipmentUpgradeSystem.TryUpgrade(save, category, skin);
-            transactionBusy = false;
-        }
-        else if (actionState == SkinActionState.Available)
+        if (actionState == SkinActionState.Available)
             EquipmentCustomization.Select(save, category, skin.Id);
         else if (actionState == SkinActionState.Unlockable)
         {
-            if (!awaitingConfirmation &&
-                category != CollectionCategory.Arrow &&
-                skin.Id != "arrow_ice_rare")
-            {
-                awaitingConfirmation = true;
-                equipLabel.text = "CONFIRMER";
-                SetCloseLabel("ANNULER");
-                return;
-            }
             transactionBusy = true;
             equipButton.interactable = false;
             EquipmentCustomization.TryUnlock(save, category, skin.Id);
@@ -614,6 +633,15 @@ public sealed class ItemInformationPopup : MonoBehaviour
         }
         RefreshCustomization();
         refreshMenu?.Invoke();
+    }
+
+    private void BindSkinCallbacks(string skinId)
+    {
+        string stableSkinId = skinId;
+        equipButton.onClick.RemoveAllListeners();
+        upgradeButton.onClick.RemoveAllListeners();
+        equipButton.onClick.AddListener(() => ActOnSkin(stableSkinId));
+        upgradeButton.onClick.AddListener(() => UpgradeSkin(stableSkinId));
     }
 
     private void RefreshCustomization()
@@ -717,9 +745,9 @@ public sealed class ItemInformationPopup : MonoBehaviour
         if (!unlocked && !iceArrow)
             description.text += "\n\nRang requis : " + skin.RequiredRank;
         UpdateArrowCosts(
-            ShouldShowArrowUpgradeCosts(
-                category == CollectionCategory.Arrow ||
-                category == CollectionCategory.Bow, unlocked),
+            category == CollectionCategory.Bow ||
+                ShouldShowArrowUpgradeCosts(
+                    category == CollectionCategory.Arrow, unlocked),
             category == CollectionCategory.Bow,
             maximum,
             fragments, requiredFragments, save.coins, requiredGold);
@@ -738,20 +766,15 @@ public sealed class ItemInformationPopup : MonoBehaviour
                     ? "Prêt à débloquer"
                     : maximum ? "Niveau maximum" : "Objet débloqué";
         equipLabel.text = actionState == SkinActionState.Selected
-            ? category == CollectionCategory.Arrow
-                ? "ÉQUIPÉ"
-                : maximum ? "NIVEAU MAXIMUM" : "AMÉLIORER"
+            ? "ÉQUIPÉ"
             : actionState == SkinActionState.Available
                 ? "ÉQUIPER"
                 : "DÉBLOQUER";
         equipButton.interactable =
             actionState == SkinActionState.Available ||
-            (!iceArrow && actionState == SkinActionState.Unlockable) ||
-            (category == CollectionCategory.Bow &&
-             actionState == SkinActionState.Selected &&
-             EquipmentUpgradeSystem.CanUpgrade(save, category, skin));
+            (!iceArrow && actionState == SkinActionState.Unlockable);
         upgradeButton.gameObject.SetActive(
-            category == CollectionCategory.Arrow && unlocked);
+            category == CollectionCategory.Bow && unlocked);
         upgradeLabel.text = maximum ? "NIVEAU MAXIMUM" : "AMÉLIORER";
         upgradeButton.interactable = !maximum &&
             EquipmentUpgradeSystem.CanUpgrade(save, category, skin);

@@ -272,6 +272,7 @@ public static class SaveSystem
         public string selectedWeaponSkin = "";
         public string selectedProjectile = "";
         public string selectedProjectileSkin = "";
+        public string equippedBow = "";
         public string selectedBow = "bow_common";
         public string selectedArrow = "arrow_common";
         public string lastBow = "bow_common";
@@ -282,6 +283,7 @@ public static class SaveSystem
         public int equipmentVersion;
         public int equipmentFamilyMigrationVersion;
         public int singleArrowMigrationVersion;
+        public int singleEquippedBowMigrationVersion;
         public bool goldTargets;
         public bool goldVial;
         public List<string> specialGoldTargets = new List<string>();
@@ -876,6 +878,7 @@ public static class SaveSystem
             data.selectedWeaponSkinId=state.selectedWeaponSkin??"";
             data.selectedProjectileId=state.selectedProjectile??"";
             data.selectedProjectileSkinId=state.selectedProjectileSkin??"";
+            data.equippedBowId=state.equippedBow??"";
             data.selectedBowId=state.selectedBow??EvolvingEquipmentFamilies.BowCommonId;
             data.selectedArrowId=state.selectedArrow??EvolvingEquipmentFamilies.ArrowCommonId;
             data.lastSelectedBowId=state.lastBow??EquipmentCustomization.BowBaseSkinId;
@@ -889,6 +892,8 @@ public static class SaveSystem
             data.equipmentFamilyMigrationVersion=Math.Max(
                 1,state.equipmentFamilyMigrationVersion);
             data.singleArrowMigrationVersion=state.singleArrowMigrationVersion;
+            data.singleEquippedBowMigrationVersion=
+                state.singleEquippedBowMigrationVersion;
             data.goldTargetFeatureUnlocked=state.goldTargets;
             data.goldHealingVialFeatureUnlocked=state.goldVial;
             data.unlockedSpecialGoldTargetIds=state.specialGoldTargets??new List<string>();
@@ -976,6 +981,7 @@ public static class SaveSystem
             selectedWeaponSkin=data.selectedWeaponSkinId,
             selectedProjectile=data.selectedProjectileId,
             selectedProjectileSkin=data.selectedProjectileSkinId,
+            equippedBow=data.equippedBowId,
             selectedBow=data.selectedBowId,
             selectedArrow=data.selectedArrowId,
             lastBow=data.lastSelectedBowId,
@@ -986,6 +992,8 @@ public static class SaveSystem
             equipmentVersion=data.equipmentCustomizationVersion,
             equipmentFamilyMigrationVersion=data.equipmentFamilyMigrationVersion,
             singleArrowMigrationVersion=data.singleArrowMigrationVersion,
+            singleEquippedBowMigrationVersion=
+                data.singleEquippedBowMigrationVersion,
             goldTargets=data.goldTargetFeatureUnlocked,
             goldVial=data.goldHealingVialFeatureUnlocked,
             specialGoldTargets=data.unlockedSpecialGoldTargetIds,

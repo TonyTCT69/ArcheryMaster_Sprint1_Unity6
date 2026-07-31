@@ -151,6 +151,7 @@ public static class EvolvingEquipmentFamilies
         Add(save.unlockedArrowIds, ArrowCommonId);
         EnsureProgress(save, bow);
         EnsureProgress(save, arrow);
+        EquipmentCustomization.RepairEquippedBow(save);
         if (!CanUseTier(save, bow, save.selectedBowId))
             save.selectedBowId = BowCommonId;
         if (!CanUseTier(save, arrow, save.selectedArrowId))
@@ -191,8 +192,7 @@ public static class EvolvingEquipmentFamilies
         if (!owned.Contains(tierId)) return false;
         if (family.Kind == EquipmentFamilyKind.Weapon)
         {
-            save.selectedBowId = save.lastSelectedBowId = tierId;
-            return EquipWeaponFamily(save, BowFamilyId);
+            return EquipmentCustomization.EquipBow(save, tierId);
         }
         save.selectedArrowId = save.lastSelectedArrowId = tierId;
         save.selectedProjectileId = ArrowFamilyId;

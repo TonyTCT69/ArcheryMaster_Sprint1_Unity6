@@ -15,6 +15,9 @@ public sealed class SaveData
     public string selectedWeaponSkinId = "";
     public string selectedProjectileId = "";
     public string selectedProjectileSkinId = "";
+    // Source unique de verite pour l'arc equipe. Les anciens champs selected*
+    // sont conserves uniquement pour lire les sauvegardes historiques.
+    public string equippedBowId = "bow_common";
     public string selectedBowId = "bow_common";
     public string selectedArrowId = "arrow_common";
     public string equippedArrowId = "arrow_common";
@@ -54,6 +57,7 @@ public sealed class SaveData
     public int equipmentFamilyMigrationVersion = 0;
     public int singleArrowMigrationVersion = 0;
     public int evolvingFamiliesMigrationVersion = 0;
+    public int singleEquippedBowMigrationVersion = 0;
     public bool goldTargetFeatureUnlocked = false;
     public bool goldHealingVialFeatureUnlocked = false;
     public System.Collections.Generic.List<string> unlockedSpecialGoldTargetIds =

@@ -20,6 +20,7 @@ public sealed class ArrowController : MonoBehaviour
     private TrailRenderer trail;
     private ArrowFlightTrailVisual flightTrailVisual;
     private FireTrailNew fireTrailVisual;
+    private HuntTrailNew huntTrailVisual;
     private RainbowTrail rainbowTrailVisual;
     private Vector3 originalScale;
     private float launchTime;
@@ -65,7 +66,8 @@ public sealed class ArrowController : MonoBehaviour
         string effectId = effectDefinition != null
             ? effectDefinition.EffectId
             : ProjectileEffectSelection.NoneId;
-        if ((effectId == "effect_fire" || effectId == "effect_rainbow") &&
+        if ((effectId == "effect_fire" || effectId == "effect_hunt" ||
+             effectId == "effect_rainbow") &&
             effectDefinition != null &&
             !string.IsNullOrEmpty(effectDefinition.TrailPrefabId))
         {
@@ -75,11 +77,11 @@ public sealed class ArrowController : MonoBehaviour
             {
                 trail.enabled = false;
                 GameObject instance = Instantiate(prefab, transform);
-                instance.name = effectId == "effect_rainbow"
-                    ? "RainbowTrail" : "FireTrail_New";
+                instance.name = prefab.name;
                 instance.transform.localPosition = Vector3.zero;
                 instance.transform.localRotation = Quaternion.identity;
                 fireTrailVisual = instance.GetComponent<FireTrailNew>();
+                huntTrailVisual = instance.GetComponent<HuntTrailNew>();
                 rainbowTrailVisual = instance.GetComponent<RainbowTrail>();
                 return;
             }
@@ -100,6 +102,8 @@ public sealed class ArrowController : MonoBehaviour
         PlayLaunchEffect();
         if (rainbowTrailVisual != null)
             rainbowTrailVisual.BeginFlight();
+        else if (huntTrailVisual != null)
+            huntTrailVisual.BeginFlight();
         else if (fireTrailVisual != null)
             fireTrailVisual.BeginFlight();
         else if (trail != null)
@@ -300,6 +304,8 @@ public sealed class ArrowController : MonoBehaviour
 
         if (rainbowTrailVisual != null)
             rainbowTrailVisual.SetSpeedPresence(speed01);
+        else if (huntTrailVisual != null)
+            huntTrailVisual.SetSpeedPresence(speed01);
         else if (fireTrailVisual != null)
             fireTrailVisual.SetSpeedPresence(speed01);
         else if (trail != null)
@@ -800,6 +806,11 @@ public sealed class ArrowController : MonoBehaviour
         {
             rainbowTrailVisual.StopAndDetach();
             rainbowTrailVisual = null;
+        }
+        else if (huntTrailVisual != null)
+        {
+            huntTrailVisual.StopAndDetach();
+            huntTrailVisual = null;
         }
         else if (fireTrailVisual != null)
         {

@@ -300,7 +300,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
         EvolvingEquipmentFamily family = EvolvingEquipmentFamilies.Get(evolvingFamilyId);
         if (family == null) return;
         string selected = family.Kind == EquipmentFamilyKind.Weapon
-            ? save.selectedBowId : save.selectedArrowId;
+            ? save.equippedBowId : save.selectedArrowId;
         for (int i = 0; i < family.Tiers.Count; i++)
         {
             EvolvingEquipmentTier tier = family.Tiers[i];
@@ -350,6 +350,89 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
             string tierId=tier.Id;
             button.onClick.AddListener(() =>
                 informationPopup.ShowEvolvingTier(evolvingFamilyId, tierId, button));
+            cards.Add(button);
+
+            if (family.Kind == EquipmentFamilyKind.Weapon)
+                CreateStandaloneBowCards(save, family, tier.Rarity);
+        }
+    }
+
+    private void CreateStandaloneBowCards(
+        SaveData save, EvolvingEquipmentFamily evolvingFamily,
+        CollectionRarity rarity)
+    {
+        List<EquipmentSkinDefinition> bows =
+            EquipmentCustomization.GetSortedSkins(CollectionCategory.Bow);
+        for (int i = 0; i < bows.Count; i++)
+        {
+            EquipmentSkinDefinition bow = bows[i];
+            if (bow.Rarity != rarity) continue;
+            bool representedByTier = false;
+            for (int tierIndex = 0;
+                 tierIndex < evolvingFamily.Tiers.Count;
+                 tierIndex++)
+            {
+                if (evolvingFamily.Tiers[tierIndex].Id == bow.Id)
+                {
+                    representedByTier = true;
+                    break;
+                }
+            }
+            if (representedByTier) continue;
+
+            SkinActionState actionState = EquipmentCustomization.GetState(
+                save, CollectionCategory.Bow, bow);
+            bool unlocked = actionState == SkinActionState.Selected ||
+                actionState == SkinActionState.Available;
+            bool equipped = actionState == SkinActionState.Selected;
+            GameObject card = CreateImage("Bow_" + bow.Id, content,
+                FruitGardenUITheme.GetPanelSprite(),
+                new Color(0.72f, 0.57f, 0.34f, 1f));
+            Outline frameOutline = card.AddComponent<Outline>();
+            frameOutline.effectColor = equipped
+                ? FruitGardenUITheme.LeafGreen
+                : new Color(0.31f, 0.14f, 0.04f, 1f);
+            frameOutline.enabled = equipped;
+            GameObject ribbon = CreateImage("NameRibbon", card.transform,
+                FruitGardenUITheme.GetButtonSprite(), Color.white);
+            SetRect(ribbon.GetComponent<RectTransform>(),
+                0.06f, 0.84f, 0.94f, 0.97f);
+            CreateText("Name", ribbon.transform, bow.DisplayName, 19,
+                FruitGardenUITheme.Cream);
+            GameObject previewFrame = CreateImage("PreviewFrame", card.transform,
+                FruitGardenUITheme.GetPanelSprite(),
+                new Color(0.16f, 0.075f, 0.025f, 1f));
+            SetRect(previewFrame.GetComponent<RectTransform>(),
+                0.12f, 0.39f, 0.88f, 0.81f);
+            CreatePreview(previewFrame.transform,
+                Resources.Load<Texture2D>(bow.ResourcePath), unlocked);
+            Text rarityLabel = CreateText("Rarity", card.transform,
+                CollectionManager.GetRarityLabel(bow.Rarity), 16,
+                CollectionManager.GetRarityColor(bow.Rarity));
+            SetRect(rarityLabel.rectTransform,
+                0.08f, 0.29f, 0.92f, 0.38f);
+            int level = EquipmentUpgradeSystem.GetLevel(save, bow.Id);
+            Text progress = CreateText("Level", card.transform,
+                "NIVEAU " + level + " / " +
+                    EquipmentUpgradeSystem.MaximumLevel,
+                24, new Color(0.30f, 0.20f, 0.12f, 1f));
+            SetRect(progress.rectTransform,
+                0.06f, 0.14f, 0.94f, 0.29f);
+            GameObject action = CreateImage("Action", card.transform,
+                FruitGardenUITheme.GetButtonSprite(),
+                equipped ? FruitGardenUITheme.LeafGreen :
+                unlocked ? Color.white : new Color(0.42f, 0.39f, 0.34f, 1f));
+            SetRect(action.GetComponent<RectTransform>(),
+                0.08f, 0.025f, 0.92f, 0.145f);
+            CreateText("Status", action.transform,
+                equipped ? "ÉQUIPÉ" : unlocked ? "ÉQUIPER" : "VERROUILLÉ",
+                17, FruitGardenUITheme.Cream);
+            Button button = card.AddComponent<Button>();
+            button.targetGraphic = card.GetComponent<Image>();
+            FruitGardenUITheme.ConfigureArmoryItemButton(button);
+            string bowId = bow.Id;
+            button.onClick.AddListener(() =>
+                informationPopup.ShowSkin(CollectionCategory.Bow, bowId, button));
             cards.Add(button);
         }
     }

@@ -1307,7 +1307,7 @@ public sealed class GameController : MonoBehaviour
         EquipmentCustomization.Migrate(save);
         EvolvingEquipmentFamilies.Sanitize(save);
         activeBowId = EquipmentCustomization.GetLegacyId(
-            EquipmentCustomization.GetFamily(CollectionCategory.Bow), save.selectedWeaponSkinId);
+            EquipmentCustomization.GetFamily(CollectionCategory.Bow), save.equippedBowId);
         activeArrowId = EquipmentCustomization.GetLegacyId(
             EquipmentCustomization.GetFamily(CollectionCategory.Arrow), save.selectedProjectileSkinId);
 
@@ -1395,18 +1395,18 @@ public sealed class GameController : MonoBehaviour
         bowSprite = bowSprites[bowIndex];
         EquipmentSkinDefinition selectedBowSkin =
             EquipmentCustomization.GetSkin(CollectionCategory.Bow,
-                save.selectedWeaponSkinId);
+                save.equippedBowId);
         if (selectedBowSkin != null &&
             !string.IsNullOrWhiteSpace(selectedBowSkin.GameplayResourcePath))
             bowSprite = LoadSprite(
                 selectedBowSkin.GameplayResourcePath.Replace("Textures/", ""), 100f);
-        bool usingBowFamily =
-            save.selectedWeaponId == EvolvingEquipmentFamilies.BowFamilyId;
+        bool usingBowFamily = EvolvingEquipmentFamilies.Bow.Tiers.Exists(
+            tier => tier.Id == save.equippedBowId);
         if (usingBowFamily)
         {
             EvolvingEquipmentFamily bowFamily = EvolvingEquipmentFamilies.Bow;
             EvolvingEquipmentTier equippedBow = bowFamily.Tiers.Find(
-                tier => tier.Id == save.selectedBowId);
+                tier => tier.Id == save.equippedBowId);
             if (equippedBow == null) equippedBow = bowFamily.Tiers[0];
             bowSprite = LoadSprite(
                 equippedBow.GameplayResourcePath.Replace("Textures/", ""), 100f);
@@ -4902,7 +4902,7 @@ public sealed class GameController : MonoBehaviour
     private static bool ShouldSpawnSpecificFruitImpact(string effectId)
     {
         return effectId == "effect_ice" || effectId == "effect_fire" ||
-            effectId == "effect_rainbow";
+            effectId == "effect_hunt" || effectId == "effect_rainbow";
     }
 
     public void SpawnProjectileImpact(

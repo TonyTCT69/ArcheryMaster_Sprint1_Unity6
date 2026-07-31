@@ -55,12 +55,14 @@ public sealed class RainbowBowTests
     {
         object save = Activator.CreateInstance(Require("SaveData"));
         Field(save, "playerRank", 40);
-        Field(save, "selectedWeaponSkinId", "bow_rainbow");
+        ((IList)Field(save, "unlockedWeaponSkinIds")).Add("bow_rainbow");
+        Field(save, "equippedBowId", "bow_rainbow");
+        Field(save, "singleEquippedBowMigrationVersion", 1);
         float final = (float)Require("EquipmentBonusProvider")
             .GetMethod("GetFinalBonusRewardChancePercent")
             .Invoke(null, new[] { (object)10f, save });
         Assert.AreEqual(11f, final, 0.0001f);
-        Field(save, "selectedWeaponSkinId", "bow_common");
+        Field(save, "equippedBowId", "bow_common");
         final = (float)Require("EquipmentBonusProvider")
             .GetMethod("GetFinalBonusRewardChancePercent")
             .Invoke(null, new[] { (object)10f, save });

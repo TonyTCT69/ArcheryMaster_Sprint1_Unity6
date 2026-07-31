@@ -135,7 +135,7 @@ public static class EquipmentCustomization
         skin.VisualScaleMultiplier=entry.visualScaleMultiplier;
         skin.VisualPositionOffset=entry.visualPositionOffset;
     }
-    public static string GetSelectedSkinId(SaveData s, CollectionCategory c) { Migrate(s); return c==CollectionCategory.Bow?s.selectedWeaponSkinId:s.selectedProjectileSkinId; }
+    public static string GetSelectedSkinId(SaveData s, CollectionCategory c) { Migrate(s); return c==CollectionCategory.Bow?s.equippedBowId:s.selectedProjectileSkinId; }
     public static List<string> GetUnlockedSkinIds(SaveData s, CollectionCategory c) { Migrate(s); return c==CollectionCategory.Bow?s.unlockedWeaponSkinIds:s.unlockedProjectileSkinIds; }
     public static void Migrate(SaveData s)
     {
@@ -158,6 +158,7 @@ public static class EquipmentCustomization
         if(!EquipmentRankAccess.CanUseEquipment(s,selectedBow))s.selectedWeaponSkinId=BowBaseSkinId;
         if(!EquipmentRankAccess.CanUseEquipment(s,selectedArrow))s.selectedProjectileSkinId=ArrowBaseSkinId;
         if(!usesBow)s.selectedProjectileSkinId=ArrowBaseSkinId;
+        RepairEquippedBow(s);
         s.selectedBowSkinId=s.selectedWeaponSkinId;s.selectedArrowSkinId=s.selectedProjectileSkinId;s.equipmentCustomizationVersion=2;
     }
     public static SkinActionState GetState(SaveData s,CollectionCategory c,EquipmentSkinDefinition skin)
@@ -177,7 +178,7 @@ public static class EquipmentCustomization
     {
         EquipmentSkinDefinition skin=GetSkin(c,id);
         if(s==null||!EquipmentRankAccess.CanUseEquipment(s,skin)||!GetUnlockedSkinIds(s,c).Contains(id))return false;
-        if(c==CollectionCategory.Bow){s.selectedWeaponSkinId=id;s.selectedBowSkinId=id;}
+        if(c==CollectionCategory.Bow)return EquipBow(s,id);
         else
         {
             s.selectedProjectileSkinId=id;
@@ -190,6 +191,55 @@ public static class EquipmentCustomization
             Add(s.unlockedArrowIds,id);
         }
         Persist(s);return true;
+    }
+    public static bool EquipBow(SaveData s,string id)
+    {
+        if(s==null||string.IsNullOrEmpty(id))return false;
+        EquipmentSkinDefinition skin=GetSkin(CollectionCategory.Bow,id);
+        EvolvingEquipmentTier tier=EvolvingEquipmentFamilies.Bow.Tiers.Find(t=>t.Id==id);
+        Ensure(s);
+        bool unlocked=skin!=null&&EquipmentRankAccess.CanUseEquipment(s,skin)&&s.unlockedWeaponSkinIds.Contains(id);
+        if(tier!=null)
+            unlocked|=EquipmentRankAccess.CanUseEquipment(s,tier)&&s.unlockedBowIds!=null&&s.unlockedBowIds.Contains(id);
+        if(!unlocked)return false;
+        s.equippedBowId=id;
+        // Miroirs de compatibilite derives, jamais relus comme autorite.
+        s.selectedWeaponId=tier!=null?EvolvingEquipmentFamilies.BowFamilyId:BowId;
+        s.selectedBowId=id;
+        s.selectedWeaponSkinId=id;
+        s.selectedBowSkinId=id;
+        s.lastSelectedBowId=id;
+        Persist(s);return true;
+    }
+    public static void RepairEquippedBow(SaveData s)
+    {
+        if(s==null)return;
+        string candidate=s.equippedBowId;
+        if(s.singleEquippedBowMigrationVersion<1)
+        {
+            // Les arcs autonomes (dont l'Arc-en-ciel) etaient ecrits dans
+            // selectedWeaponSkinId sans effacer selectedBowId. Lorsqu'il
+            // existe, ce choix non commun est donc le plus recent.
+            candidate=!string.IsNullOrEmpty(candidate)&&
+                candidate!=BowBaseSkinId
+                ?candidate:!string.IsNullOrEmpty(s.selectedWeaponSkinId)&&
+                s.selectedWeaponSkinId!=BowBaseSkinId
+                ?s.selectedWeaponSkinId:s.selectedBowId;
+        }
+        EquipmentSkinDefinition skin=GetSkin(CollectionCategory.Bow,candidate);
+        EvolvingEquipmentTier tier=EvolvingEquipmentFamilies.Bow.Tiers.Find(t=>t.Id==candidate);
+        bool valid=skin!=null&&EquipmentRankAccess.CanUseEquipment(s,skin)&&s.unlockedWeaponSkinIds.Contains(candidate);
+        if(tier!=null)
+            valid|=EquipmentRankAccess.CanUseEquipment(s,tier)&&s.unlockedBowIds!=null&&s.unlockedBowIds.Contains(candidate);
+        if(!valid)candidate=BowBaseSkinId;
+        tier=EvolvingEquipmentFamilies.Bow.Tiers.Find(t=>t.Id==candidate);
+        s.equippedBowId=candidate;
+        s.selectedWeaponId=tier!=null?EvolvingEquipmentFamilies.BowFamilyId:BowId;
+        s.selectedBowId=candidate;
+        s.selectedWeaponSkinId=candidate;
+        s.selectedBowSkinId=candidate;
+        s.lastSelectedBowId=candidate;
+        s.singleEquippedBowMigrationVersion=1;
     }
     public static bool GrantRewardSkin(SaveData s,CollectionCategory c,string id) { if(s==null||GetSkin(c,id)==null)return false;Add(GetUnlockedSkinIds(s,c),id);Persist(s);return true; }
     public static bool TrySpendCoins(SaveData s,int amount){if(s==null||amount<0||s.coins<amount)return false;s.coins-=amount;return true;}
@@ -262,7 +312,7 @@ public static class EquipmentBonusProvider
             return 0f;
         EquipmentCustomization.Migrate(save);
         EquipmentSkinDefinition equipped = EquipmentCustomization.GetSkin(
-            CollectionCategory.Bow, save.selectedWeaponSkinId);
+            CollectionCategory.Bow, save.equippedBowId);
         if (equipped == null ||
             equipped.BonusType != EquipmentBonusType.BonusRewardChance)
             return 0f;
@@ -283,7 +333,7 @@ public static class EquipmentBonusProvider
         return equipped != null && equipped.BonusType != EquipmentBonusType.None
             ? 0f : EquipmentUpgradeSystem.GetBowScoreBonus(
                 EquipmentUpgradeSystem.GetLevel(save,
-                    save == null ? null : save.selectedWeaponSkinId));
+                    save == null ? null : save.equippedBowId));
     }
 
     public static float GetEquippedBowGoldBonus(SaveData save)
@@ -292,7 +342,7 @@ public static class EquipmentBonusProvider
         return equipped != null && equipped.BonusType != EquipmentBonusType.None
             ? 0f : EquipmentUpgradeSystem.GetBowGoldBonus(
                 EquipmentUpgradeSystem.GetLevel(save,
-                    save == null ? null : save.selectedWeaponSkinId));
+                    save == null ? null : save.equippedBowId));
     }
 
     public static float GetEquippedBowShotPowerModifierPercent(SaveData save)
@@ -306,7 +356,7 @@ public static class EquipmentBonusProvider
     private static EquipmentSkinDefinition GetEquippedBow(SaveData save)
     {
         return save == null ? null : EquipmentCustomization.GetSkin(
-            CollectionCategory.Bow, save.selectedWeaponSkinId);
+            CollectionCategory.Bow, save.equippedBowId);
     }
 }
 
