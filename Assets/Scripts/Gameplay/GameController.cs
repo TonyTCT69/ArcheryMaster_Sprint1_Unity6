@@ -1393,6 +1393,13 @@ public sealed class GameController : MonoBehaviour
 
         int bowIndex = Mathf.Clamp(activeBowId,0,bowSprites.Length - 1);
         bowSprite = bowSprites[bowIndex];
+        EquipmentSkinDefinition selectedBowSkin =
+            EquipmentCustomization.GetSkin(CollectionCategory.Bow,
+                save.selectedWeaponSkinId);
+        if (selectedBowSkin != null &&
+            !string.IsNullOrWhiteSpace(selectedBowSkin.GameplayResourcePath))
+            bowSprite = LoadSprite(
+                selectedBowSkin.GameplayResourcePath.Replace("Textures/", ""), 100f);
         bool usingBowFamily =
             save.selectedWeaponId == EvolvingEquipmentFamilies.BowFamilyId;
         if (usingBowFamily)
@@ -2965,6 +2972,17 @@ public sealed class GameController : MonoBehaviour
                 projectileRenderer.sprite = equippedSprite;
         }
 
+        // Physics stays on an unscaled root. Only the dedicated visual receives
+        // sprite normalization, so colliders, trajectory and VFX remain stable.
+        loadedArrow.transform.localScale = Vector3.one;
+        SpriteRenderer loadedVisualRenderer = loadedArrowVisual != null
+            ? loadedArrowVisual.GetComponent<SpriteRenderer>() : null;
+        if (loadedVisualRenderer != null && projectileRenderer != null)
+            loadedVisualRenderer.sprite = projectileRenderer.sprite;
+        ArrowVisualSettings.ApplyArrowVisualSize(
+            loadedArrowVisual != null ? loadedArrowVisual.transform : null,
+            equippedArrowId);
+
         TrailRenderer trail = loadedArrow.AddComponent<TrailRenderer>();
         trail.time = 0.24f;
         trail.startWidth = 0.060f;
@@ -3083,7 +3101,8 @@ public sealed class GameController : MonoBehaviour
             );
         if (loadedArrowVisual != null)
             loadedArrowVisual.transform.localPosition =
-                loadedArrow.transform.localPosition;
+                loadedArrow.transform.localPosition +
+                (Vector3)ArrowVisualSettings.GetPositionOffset(GetEquippedArrowId());
     }
 
     private void ResetLoadedArrowPullback()
@@ -3094,7 +3113,8 @@ public sealed class GameController : MonoBehaviour
         loadedArrow.transform.localPosition = Vector3.zero;
         if (loadedArrowVisual != null)
             loadedArrowVisual.transform.localPosition =
-                loadedArrow.transform.localPosition;
+                loadedArrow.transform.localPosition +
+                (Vector3)ArrowVisualSettings.GetPositionOffset(GetEquippedArrowId());
     }
 
     private void ReleaseTouchShot()
@@ -3310,6 +3330,10 @@ public sealed class GameController : MonoBehaviour
         projectileReleased = true;
         evoraWeaponAnimationStartedAt = Time.unscaledTime;
         SpriteRenderer projectileRenderer = arrow.GetComponent<SpriteRenderer>();
+        ApplyLoadedArrowVisualToProjectile(
+            loadedArrowVisual, arrow, arrowContainer);
+        arrow.transform.SetPositionAndRotation(spawnPosition, spawnRotation);
+        arrowController.CaptureFlightVisualScale();
         if (projectileRenderer != null)
             projectileRenderer.enabled = true;
         if (loadedArrowVisual != null)
@@ -3317,8 +3341,6 @@ public sealed class GameController : MonoBehaviour
             Destroy(loadedArrowVisual);
             loadedArrowVisual = null;
         }
-        arrow.transform.SetParent(arrowContainer, true);
-        arrow.transform.SetPositionAndRotation(spawnPosition, spawnRotation);
         arrowBody.bodyType = RigidbodyType2D.Dynamic;
         arrowBody.linearVelocity = launchDirection * power;
         isShotAngleLocked = false;
@@ -3349,6 +3371,65 @@ public sealed class GameController : MonoBehaviour
         chargedShotPower = MinPower;
         lockedChargedShotPower = MinPower;
         lockedEffectiveShotPower = MinPower;
+    }
+
+    private static void ApplyLoadedArrowVisualToProjectile(
+        GameObject sourceVisual,
+        GameObject projectile,
+        Transform projectileParent)
+    {
+        if (projectile == null)
+            return;
+
+        Transform sourceTransform = sourceVisual != null
+            ? sourceVisual.transform
+            : projectile.transform;
+        Vector3 desiredWorldScale = sourceTransform.lossyScale;
+        SpriteRenderer sourceRenderer = null;
+
+        if (sourceVisual != null)
+        {
+            sourceRenderer = sourceVisual.GetComponent<SpriteRenderer>();
+            SpriteRenderer projectileRenderer =
+                projectile.GetComponent<SpriteRenderer>();
+            if (sourceRenderer != null && projectileRenderer != null)
+            {
+                projectileRenderer.sprite = sourceRenderer.sprite;
+                projectileRenderer.drawMode = sourceRenderer.drawMode;
+                projectileRenderer.size = sourceRenderer.size;
+                projectileRenderer.flipX = sourceRenderer.flipX;
+                projectileRenderer.flipY = sourceRenderer.flipY;
+            }
+        }
+
+        projectile.transform.SetParent(projectileParent, false);
+        Vector3 parentWorldScale = projectileParent != null
+            ? projectileParent.lossyScale
+            : Vector3.one;
+        projectile.transform.localScale = DivideScaleSafely(
+            desiredWorldScale, parentWorldScale);
+
+        // The loaded visual is only a preview. Hide it synchronously so the
+        // projectile root is the sole arrow renderer on the release frame.
+        if (sourceRenderer != null)
+            sourceRenderer.enabled = false;
+    }
+
+    private static Vector3 DivideScaleSafely(
+        Vector3 desiredWorldScale,
+        Vector3 parentWorldScale)
+    {
+        const float MinimumScale = 0.000001f;
+        return new Vector3(
+            Mathf.Abs(parentWorldScale.x) > MinimumScale
+                ? desiredWorldScale.x / parentWorldScale.x
+                : desiredWorldScale.x,
+            Mathf.Abs(parentWorldScale.y) > MinimumScale
+                ? desiredWorldScale.y / parentWorldScale.y
+                : desiredWorldScale.y,
+            Mathf.Abs(parentWorldScale.z) > MinimumScale
+                ? desiredWorldScale.z / parentWorldScale.z
+                : desiredWorldScale.z);
     }
 
     private void SetEvoraWeaponAnimationState(
@@ -3802,12 +3883,8 @@ public sealed class GameController : MonoBehaviour
     private void LockEffectiveShotPower()
     {
         lockedChargedShotPower = chargedShotPower;
-        EquipmentSkinDefinition equippedBow = EquipmentCustomization.GetSkin(
-            CollectionCategory.Bow, save.selectedWeaponSkinId);
-        float bowModifierPercent = equippedBow == null
-            ? 0f
-            : EquipmentShotPowerModifiers.GetBowPowerModifierPercent(
-                (int)equippedBow.Rarity);
+        float bowModifierPercent =
+            EquipmentBonusProvider.GetEquippedBowShotPowerModifierPercent(save);
         const float arrowModifierPercent = 0f;
         lockedEffectiveShotPower =
             EquipmentShotPowerModifiers.CalculateEffectiveShotPower(
@@ -4010,9 +4087,7 @@ public sealed class GameController : MonoBehaviour
             : 0;
 
         float bowScoreBonus =
-            EquipmentUpgradeSystem.GetBowScoreBonus(
-                EquipmentUpgradeSystem.GetLevel(
-                    save, save.selectedWeaponSkinId));
+            EquipmentBonusProvider.GetEquippedBowScoreBonus(save);
         int earned =
             Mathf.RoundToInt(
                 (
@@ -4048,9 +4123,10 @@ public sealed class GameController : MonoBehaviour
             effectsRoot
         );
 
-        bool iceArrow =
-            effectDefinition != null &&
-            effectDefinition.EffectType == EquippedArrowEffect.Ice;
+        string effectId = effectDefinition != null
+            ? effectDefinition.EffectId
+            : ProjectileEffectSelection.NoneId;
+        bool iceArrow = effectId == "effect_ice";
 
         if (iceArrow)
         {
@@ -4069,11 +4145,13 @@ public sealed class GameController : MonoBehaviour
         else
         {
             StartCoroutine(AnimateFruitImpact());
-            SpawnFruitSplit(impactPoint);
-            SpawnImpactEffect(impactPoint, perfect);
         }
-        SpawnProjectileImpact(
-            effectDefinition, impactPoint, Quaternion.identity);
+
+        if (ShouldSpawnSpecificFruitImpact(effectId))
+        {
+            SpawnProjectileImpact(
+                effectDefinition, impactPoint, Quaternion.identity);
+        }
 
         SaveProgress();
 
@@ -4104,7 +4182,7 @@ public sealed class GameController : MonoBehaviour
             );
         }
 
-        if (!iceArrow)
+        if (!iceArrow && effectId != "effect_rainbow")
             AudioManager.Instance.PlayHit();
         StartCoroutine(NextRound());
     }
@@ -4821,6 +4899,12 @@ public sealed class GameController : MonoBehaviour
         }
     }
 
+    private static bool ShouldSpawnSpecificFruitImpact(string effectId)
+    {
+        return effectId == "effect_ice" || effectId == "effect_fire" ||
+            effectId == "effect_rainbow";
+    }
+
     public void SpawnProjectileImpact(
         ProjectileEffectDefinition effectDefinition,
         Vector2 position,
@@ -4837,6 +4921,10 @@ public sealed class GameController : MonoBehaviour
             GameObject impact = Instantiate(
                 impactPrefab, position, rotation, effectsRoot);
             Destroy(impact, 2f);
+            if (!string.IsNullOrEmpty(effectDefinition.ImpactSoundId) &&
+                AudioController.Instance != null)
+                AudioController.Instance.PlayEffect(Resources.Load<AudioClip>(
+                    effectDefinition.ImpactSoundId), 1f);
             return;
         }
 
@@ -5245,9 +5333,7 @@ public sealed class GameController : MonoBehaviour
 
         AddCompletedLevelExperience(level);
         score += Mathf.RoundToInt(
-            250f * (1f + EquipmentUpgradeSystem.GetBowScoreBonus(
-                EquipmentUpgradeSystem.GetLevel(
-                    save, save.selectedWeaponSkinId))));
+            250f * (1f + EquipmentBonusProvider.GetEquippedBowScoreBonus(save)));
         level++;
         save.highestLevel = Mathf.Max(save.highestLevel,level);
         AchievementSystem.Synchronize(save);
@@ -5361,9 +5447,7 @@ public sealed class GameController : MonoBehaviour
         }
 
         float bowGoldBonus =
-            EquipmentUpgradeSystem.GetBowGoldBonus(
-                EquipmentUpgradeSystem.GetLevel(
-                    save, save.selectedWeaponSkinId));
+            EquipmentBonusProvider.GetEquippedBowGoldBonus(save);
         finalRunCoins = RunRewardCalculator.CalculateGold(
             baseRunCoins,
             0,

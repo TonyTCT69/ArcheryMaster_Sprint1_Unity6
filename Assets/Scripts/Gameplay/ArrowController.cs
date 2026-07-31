@@ -19,6 +19,8 @@ public sealed class ArrowController : MonoBehaviour
     private bool hasPreviousTip;
     private TrailRenderer trail;
     private ArrowFlightTrailVisual flightTrailVisual;
+    private FireTrailNew fireTrailVisual;
+    private RainbowTrail rainbowTrailVisual;
     private Vector3 originalScale;
     private float launchTime;
     private bool impactAnimationRunning;
@@ -63,6 +65,26 @@ public sealed class ArrowController : MonoBehaviour
         string effectId = effectDefinition != null
             ? effectDefinition.EffectId
             : ProjectileEffectSelection.NoneId;
+        if ((effectId == "effect_fire" || effectId == "effect_rainbow") &&
+            effectDefinition != null &&
+            !string.IsNullOrEmpty(effectDefinition.TrailPrefabId))
+        {
+            GameObject prefab = Resources.Load<GameObject>(
+                effectDefinition.TrailPrefabId);
+            if (prefab != null)
+            {
+                trail.enabled = false;
+                GameObject instance = Instantiate(prefab, transform);
+                instance.name = effectId == "effect_rainbow"
+                    ? "RainbowTrail" : "FireTrail_New";
+                instance.transform.localPosition = Vector3.zero;
+                instance.transform.localRotation = Quaternion.identity;
+                fireTrailVisual = instance.GetComponent<FireTrailNew>();
+                rainbowTrailVisual = instance.GetComponent<RainbowTrail>();
+                return;
+            }
+        }
+
         flightTrailVisual = GetComponent<ArrowFlightTrailVisual>();
         if (flightTrailVisual == null)
             flightTrailVisual = gameObject.AddComponent<ArrowFlightTrailVisual>();
@@ -75,7 +97,12 @@ public sealed class ArrowController : MonoBehaviour
         launchTime = Time.unscaledTime;
         windAcceleration = horizontalWind;
 
-        if (trail != null)
+        PlayLaunchEffect();
+        if (rainbowTrailVisual != null)
+            rainbowTrailVisual.BeginFlight();
+        else if (fireTrailVisual != null)
+            fireTrailVisual.BeginFlight();
+        else if (trail != null)
         {
             flightTrailVisual.BeginFlight();
         }
@@ -84,6 +111,14 @@ public sealed class ArrowController : MonoBehaviour
 
         hasPreviousTip = true;
         Destroy(gameObject, 10f);
+    }
+
+    public void CaptureFlightVisualScale()
+    {
+        // Configure runs while this object is parented to the bow. Re-capture
+        // after the release transfer so FixedUpdate preserves the equivalent
+        // scale in ArrowContainer space instead of restoring the bow-local one.
+        originalScale = transform.localScale;
     }
 
     private void FixedUpdate()
@@ -263,7 +298,11 @@ public sealed class ArrowController : MonoBehaviour
     {
         float speed01 = Mathf.InverseLerp(7f, 24f, velocity.magnitude);
 
-        if (trail != null)
+        if (rainbowTrailVisual != null)
+            rainbowTrailVisual.SetSpeedPresence(speed01);
+        else if (fireTrailVisual != null)
+            fireTrailVisual.SetSpeedPresence(speed01);
+        else if (trail != null)
         {
             // La traînée gagne légèrement en présence avec la vitesse, sans
             // modifier la trajectoire ni la puissance réelle du flèche.
@@ -757,10 +796,37 @@ public sealed class ArrowController : MonoBehaviour
         TrailRenderer trail =
             GetComponent<TrailRenderer>();
 
-        if (trail != null)
+        if (rainbowTrailVisual != null)
+        {
+            rainbowTrailVisual.StopAndDetach();
+            rainbowTrailVisual = null;
+        }
+        else if (fireTrailVisual != null)
+        {
+            fireTrailVisual.StopAndDetach();
+            fireTrailVisual = null;
+        }
+        else if (trail != null)
         {
             flightTrailVisual.StopImmediately();
         }
+    }
+
+    private void PlayLaunchEffect()
+    {
+        if (currentEffectDefinition == null ||
+            currentEffectId != "effect_rainbow")
+            return;
+        if (!string.IsNullOrEmpty(currentEffectDefinition.LaunchPrefabId))
+        {
+            GameObject prefab = Resources.Load<GameObject>(
+                currentEffectDefinition.LaunchPrefabId);
+            if (prefab != null)
+                Instantiate(prefab, transform.position, transform.rotation);
+        }
+        if (AudioController.Instance != null)
+            AudioController.Instance.PlayEffect(Resources.Load<AudioClip>(
+                currentEffectDefinition.LaunchSoundId), 1f);
     }
 
 }

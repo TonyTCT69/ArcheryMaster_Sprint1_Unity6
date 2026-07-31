@@ -10,13 +10,14 @@ public sealed class ProjectileEffectSelectionData
     public string icon;
     public CollectionRarity rarity;
     public int unlockFragmentCost;
+    public string description;
     public bool unlockedByDefault;
     public int requiredRank =>
         CollectionRarityRankRequirement.GetRequiredRank(rarity);
 
     public ProjectileEffectSelectionData(
         string id, string name, string iconPath, CollectionRarity effectRarity,
-        int fragmentCost, bool defaultUnlocked = false)
+        int fragmentCost, bool defaultUnlocked = false, string effectDescription = "")
     {
         effectId = id;
         displayName = name;
@@ -24,6 +25,7 @@ public sealed class ProjectileEffectSelectionData
         rarity = effectRarity;
         unlockFragmentCost = fragmentCost;
         unlockedByDefault = defaultUnlocked;
+        description = effectDescription;
     }
 }
 
@@ -55,6 +57,10 @@ public static class ProjectileEffectSelection
             new ProjectileEffectSelectionData("effect_royal", "Royal",
                 "Textures/Armory/Effects/Icons/effect_royal_icon",
                 CollectionRarity.Epic, 30),
+            new ProjectileEffectSelectionData("effect_rainbow", "Effet arc-en-ciel",
+                "Textures/Armory/Effects/Icons/effect_rainbow_icon",
+                CollectionRarity.Epic, 30, false,
+                "Une traînée spéciale qui colore le ciel et illumine chaque impact."),
             new ProjectileEffectSelectionData("effect_dragon", "Dragon",
                 "Textures/Armory/Effects/Icons/effect_dragon_icon",
                 CollectionRarity.Legendary, 35),
@@ -187,8 +193,9 @@ public static class ProjectileEffectCatalog
             { "effect_fire", Effect("effect_fire", "Feu",
                 "Textures/Armory/Effects/Icons/effect_fire_icon",
                 "Produit une traînée et un impact de feu.",
-                EquippedArrowEffect.Phoenix, "FX_Arrow_Fire_Trail",
-                "FX_Arrow_Fire_Impact",
+                EquippedArrowEffect.Phoenix,
+                "VFX/Effects/Fire/New/FireTrail_New",
+                "VFX/Effects/Fire/New/FireImpact_New",
                 new Color(1f, 0.30f, 0.06f, 1f)) },
             { "effect_lightning", Effect("effect_lightning", "Foudre",
                 "Textures/Armory/Effects/Icons/effect_lightning_icon",
@@ -208,6 +215,15 @@ public static class ProjectileEffectCatalog
                 "Textures/Armory/Effects/Icons/effect_royal_icon",
                 "Produit un éclat royal à l’impact.",
                 (EquippedArrowEffect)2) },
+            { "effect_rainbow", Effect("effect_rainbow", "Effet arc-en-ciel",
+                "Textures/Armory/Effects/Icons/effect_rainbow_icon",
+                "Une traînée spéciale qui colore le ciel et illumine chaque impact.",
+                EquippedArrowEffect.Standard,
+                "VFX/Effects/Rainbow/RainbowTrail",
+                "VFX/Effects/Rainbow/RainbowImpact",
+                new Color(0.72f, 0.46f, 1f, 1f),
+                "VFX/Effects/Rainbow/RainbowLaunch",
+                "Audio/sfx_rainbow_launch", "Audio/sfx_rainbow_impact") },
             { "effect_dragon", Effect("effect_dragon", "Dragon",
                 "Textures/Armory/Effects/Icons/effect_dragon_icon",
                 "Produit un impact draconique.",
@@ -234,7 +250,9 @@ public static class ProjectileEffectCatalog
     private static ProjectileEffectDefinition Effect(
         string id, string name, string icon, string description,
         EquippedArrowEffect type, string trailPrefabId = "",
-        string impactPrefabId = "", Color? trailColor = null)
+        string impactPrefabId = "", Color? trailColor = null,
+        string launchPrefabId = "", string launchSoundId = "",
+        string impactSoundId = "")
     {
         return new ProjectileEffectDefinition
         {
@@ -243,7 +261,10 @@ public static class ProjectileEffectCatalog
             Icon = icon,
             Description = description,
             TrailPrefabId = trailPrefabId,
+            LaunchPrefabId = launchPrefabId,
             ImpactPrefabId = impactPrefabId,
+            LaunchSoundId = launchSoundId,
+            ImpactSoundId = impactSoundId,
             FutureParticlePrefabIds = new List<string>(),
             EffectType = type,
             TrailColor = trailColor ?? Color.white

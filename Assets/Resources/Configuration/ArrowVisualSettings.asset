@@ -1,0 +1,107 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7cdb3ae86df24d7f8a361743b7f33c61, type: 3}
+  m_Name: ArrowVisualSettings
+  m_EditorClassIdentifier:
+  referenceVisibleLength: 2.29
+  referenceVisibleHeight: 0.52
+  defaultArrowVisualScale: 0.58
+  alphaThreshold: 0.04
+  arrows:
+  - arrowId: arrow_common
+    gameplayResourcePath: Assets/Resources/Textures/Equipment/Arrows/arrow_common.png
+    firstVisibleX: 13
+    lastVisibleX: 241
+    firstVisibleY: 6
+    lastVisibleY: 57
+    visibleWidth: 2.29
+    visibleHeight: 0.52
+    visualScaleMultiplier: 1
+    visualPositionOffset: {x: 0, y: 0}
+    visuallyValidated: 0
+  - arrowId: arrow_rare
+    gameplayResourcePath: Assets/Resources/Textures/Equipment/Arrows/arrow_rare.png
+    firstVisibleX: 20
+    lastVisibleX: 234
+    firstVisibleY: 6
+    lastVisibleY: 57
+    visibleWidth: 2.15
+    visibleHeight: 0.52
+    visualScaleMultiplier: 1.0651163
+    visualPositionOffset: {x: 0.000566512, y: 0}
+    visuallyValidated: 0
+  - arrowId: arrow_ice_rare
+    gameplayResourcePath: Assets/Resources/Textures/Gameplay/Arrows/arrow_ice_rare.png
+    firstVisibleX: 29
+    lastVisibleX: 230
+    firstVisibleY: 46
+    lastVisibleY: 82
+    visibleWidth: 2.02
+    visibleHeight: 0.37
+    visualScaleMultiplier: 1.1336634
+    visualPositionOffset: {x: -0.015275248, y: 0}
+    visuallyValidated: 0
+  - arrowId: arrow_epic
+    gameplayResourcePath: Assets/Resources/Textures/Equipment/Arrows/arrow_epic.png
+    firstVisibleX: 13
+    lastVisibleX: 242
+    firstVisibleY: 6
+    lastVisibleY: 57
+    visibleWidth: 2.3
+    visibleHeight: 0.52
+    visualScaleMultiplier: 0.9956522
+    visualPositionOffset: {x: -0.002925217, y: 0}
+    visuallyValidated: 0
+  - arrowId: arrow_rainbow
+    gameplayResourcePath: Assets/Resources/Textures/Gameplay/Arrows/arrow_rainbow.png
+    firstVisibleX: 109
+    lastVisibleX: 595
+    firstVisibleY: 57
+    lastVisibleY: 155
+    visibleWidth: 4.87
+    visibleHeight: 0.99
+    visualScaleMultiplier: 0.47022587
+    visualPositionOffset: {x: -0.007336345, y: 0}
+    visuallyValidated: 0
+  - arrowId: arrow_legendary
+    gameplayResourcePath: Assets/Resources/Textures/Equipment/Arrows/arrow_legendary.png
+    firstVisibleX: 28
+    lastVisibleX: 227
+    firstVisibleY: 6
+    lastVisibleY: 57
+    visibleWidth: 2
+    visibleHeight: 0.52
+    visualScaleMultiplier: 1.145
+    visualPositionOffset: {x: -0.002059, y: 0}
+    visuallyValidated: 0
+  - arrowId: arrow_mythic
+    gameplayResourcePath: Assets/Resources/Textures/Equipment/Arrows/arrow_mythic.png
+    firstVisibleX: 48
+    lastVisibleX: 206
+    firstVisibleY: 6
+    lastVisibleY: 57
+    visibleWidth: 1.59
+    visibleHeight: 0.52
+    visualScaleMultiplier: 1.4402516
+    visualPositionOffset: {x: 0.003830189, y: 0}
+    visuallyValidated: 0
+  - arrowId: arrow_ancestral
+    gameplayResourcePath: Assets/Resources/Textures/Equipment/Arrows/arrow_ancestral.png
+    firstVisibleX: 24
+    lastVisibleX: 230
+    firstVisibleY: 6
+    lastVisibleY: 57
+    visibleWidth: 2.07
+    visibleHeight: 0.52
+    visualScaleMultiplier: 1.1062802
+    visualPositionOffset: {x: 0.000924638, y: 0}
+    visuallyValidated: 0

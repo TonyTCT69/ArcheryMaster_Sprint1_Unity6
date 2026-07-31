@@ -270,11 +270,11 @@ public sealed class ItemInformationPopup : MonoBehaviour
             save, effect.effectId);
         itemName.text = effect.displayName;
         icon.texture = Resources.Load<Texture2D>(effect.icon);
-        description.text = unlocked
-            ? string.Empty
-            : "Rang requis : " + effect.requiredRank +
-              "\nFragments d'effet : " + save.effectFragments + " / " +
-              effect.unlockFragmentCost;
+        string requirements = "Rang requis : " + effect.requiredRank +
+            "\nFragments d'effet : " + save.effectFragments + " / " +
+            effect.unlockFragmentCost;
+        description.text = requirements +
+            (string.IsNullOrEmpty(effect.description) ? "" : "\n" + effect.description);
         rarity.text = "★ " +
             CollectionManager.GetRarityLabel(effect.rarity);
         rarity.color = CollectionManager.GetRarityColor(effect.rarity);
@@ -653,10 +653,12 @@ public sealed class ItemInformationPopup : MonoBehaviour
         {
             int arrowRequiredFragments =
                 EquipmentUnlockService.GetFragmentCost(skin);
-            description.text = unlocked
-                ? string.Empty
-                : "Rang requis : " + skin.RequiredRank + "\n" +
-                  FormatArrowFragmentCost(fragments, arrowRequiredFragments);
+            string arrowUnlockDetails =
+                "Rang requis : " + skin.RequiredRank + "\n" +
+                FormatArrowFragmentCost(fragments, arrowRequiredFragments);
+            description.text = !string.IsNullOrWhiteSpace(skin.Description)
+                ? arrowUnlockDetails + "\n\n" + skin.Description
+                : unlocked ? string.Empty : arrowUnlockDetails;
             SetArrowCostsVisible(false);
             observedCoins = save.coins;
             observedFragments = fragments;
@@ -686,9 +688,13 @@ public sealed class ItemInformationPopup : MonoBehaviour
             ? upgradeCost.fragmentCost : skin.RequiredFragments;
         int requiredGold = unlocked ? upgradeCost.goldCost :
             EquipmentUnlockService.GetCoinCost(category, skin);
-        description.text = FormatUpgradeBonuses(
+        description.text = visualSkin.BonusType == EquipmentBonusType.None
+            ? FormatUpgradeBonuses(
                 category, visualSkin, upgradeLevel,
-                Mathf.Min(EquipmentUpgradeSystem.MaximumLevel, upgradeLevel + 1));
+                Mathf.Min(EquipmentUpgradeSystem.MaximumLevel, upgradeLevel + 1))
+            : FormatEquipmentSpecialBonus(visualSkin, upgradeLevel);
+        if (!string.IsNullOrWhiteSpace(visualSkin.Description))
+            description.text += "\n\n" + visualSkin.Description;
         if (category == CollectionCategory.Arrow)
             description.text += "\n\n" + FormatArrowEffect(skin.Id);
         if (category == CollectionCategory.Arrow &&
@@ -904,6 +910,27 @@ public sealed class ItemInformationPopup : MonoBehaviour
             currentExperience + " % -> +" + nextExperience +
             " %\nBonus de piÃ¨ces : +" + currentGold + " % -> +" +
             nextGold + " %";
+    }
+
+    private static string FormatEquipmentSpecialBonus(
+        EquipmentSkinDefinition equipment, int currentLevel)
+    {
+        float current = EquipmentBonusProvider.GetBonusValue(
+            equipment, currentLevel);
+        string text = "Bonus actuel : +" + FormatPercent(current) +
+            " % de chance de récompense bonus";
+        if (currentLevel >= EquipmentUpgradeSystem.MaximumLevel)
+            return text + "\nBonus maximal atteint : +" +
+                FormatPercent(equipment.BonusValueAtLevel20) + " %";
+        float next = EquipmentBonusProvider.GetBonusValue(
+            equipment, currentLevel + 1);
+        return text + "\nBonus au niveau suivant : +" +
+            FormatPercent(next) + " %";
+    }
+
+    private static string FormatPercent(float value)
+    {
+        return value.ToString("0.##", CultureInfo.GetCultureInfo("fr-FR"));
     }
 
     private static string FormatUpgradeBonuses(

@@ -6,6 +6,7 @@ using UnityEngine;
 public enum EquipmentFamilyKind { Weapon, Projectile }
 public enum WeaponType { Bow = 0 }
 public enum ProjectileType { Arrow = 0 }
+public enum EquipmentBonusType { None, BonusRewardChance }
 public enum SkinUnlockObjectiveType { None, HitTargetType, HitSpecificFruit, HitSpecificVegetable, ReachBestCombo, ReachBestScore, ReachHighestLevel, CompleteGames, HitGoldTargets }
 
 [Serializable] public sealed class SkinUnlockObjectiveDefinition
@@ -15,13 +16,19 @@ public enum SkinUnlockObjectiveType { None, HitTargetType, HitSpecificFruit, Hit
 }
 [Serializable] public sealed class EquipmentSkinDefinition
 {
-    public string Id, DisplayName, ResourcePath, GameplayResourcePath, FragmentEquipmentId; public CollectionRarity Rarity; public EquipmentFamilyKind FamilyKind; public int DisplayOrder, RequiredRank, RequiredFragments, CoinCost, LegacyId; public bool UnlockedByDefault; public SkinUnlockObjectiveDefinition UnlockObjective;
+    public string Id, DisplayName, Description, ResourcePath, GameplayResourcePath, FragmentEquipmentId; public CollectionRarity Rarity; public EquipmentFamilyKind FamilyKind; public int DisplayOrder, RequiredRank, RequiredFragments, CoinCost, LegacyId; public bool UnlockedByDefault; public SkinUnlockObjectiveDefinition UnlockObjective;
+    public float VisualScaleMultiplier = 1f;
+    public Vector2 VisualPositionOffset;
+    public EquipmentBonusType BonusType;
+    public float BonusValueAtLevel1;
+    public float BonusValueAtLevel20;
     [Obsolete("Legacy serialized fields; cosmetic arrow skins ignore these values.")]
     public float ExperienceBonus, GoldBonus, ShotPowerModifierPercent;
 }
 [Serializable] public sealed class ProjectileEffectDefinition
 {
-    public string EffectId, DisplayName, Icon, Description, TrailPrefabId, ImpactPrefabId;
+    public string EffectId, DisplayName, Icon, Description, TrailPrefabId, LaunchPrefabId, ImpactPrefabId;
+    public string LaunchSoundId, ImpactSoundId;
     public List<string> FutureParticlePrefabIds;
     public EquippedArrowEffect EffectType;
     public Color TrailColor;
@@ -43,6 +50,7 @@ public static class EquipmentCustomization
         Skin("bow_common","Arc de novice",CollectionRarity.Common,"Textures/Equipment/Icons/icon_bow_common",1,SkinUnlockObjectiveType.None,0,0,0,true),
         Skin("bow_rare","Arc du chasseur",CollectionRarity.Rare,"Textures/Equipment/Icons/icon_bow_rare",20,SkinUnlockObjectiveType.HitSpecificFruit,50,750,1,false,"apple"),
         Skin("bow_epic","Arc royal",CollectionRarity.Epic,"Textures/Equipment/Icons/icon_bow_epic",40,SkinUnlockObjectiveType.ReachBestScore,25000,2000,2),
+        BonusSkin("bow_rainbow","Arc-en-ciel",CollectionRarity.Epic,"Textures/Equipment/Icons/icon_bow_rainbow",40,2000,"Textures/Equipment/Bows/bow_rainbow","Un arc spécial aux couleurs éclatantes qui augmente vos chances de découvrir une récompense supplémentaire.",EquipmentBonusType.BonusRewardChance,1f,5f),
         Skin("bow_legendary","Arc du dragon",CollectionRarity.Legendary,"Textures/Equipment/Icons/icon_bow_legendary",60,SkinUnlockObjectiveType.HitSpecificFruit,200,5000,3,false,"dragon_fruit"),
         Skin("bow_mythic","Arc du phénix",CollectionRarity.Mythic,"Textures/Equipment/Icons/icon_bow_mythic",80,SkinUnlockObjectiveType.ReachBestCombo,20,10000,4),
         Skin("bow_ancestral","Arc ancestral",CollectionRarity.Ancestral,"Textures/Equipment/Icons/icon_bow_ancestral",100,SkinUnlockObjectiveType.HitGoldTargets,500,20000,5)
@@ -52,6 +60,7 @@ public static class EquipmentCustomization
         Skin("arrow_common","Flèche de novice",CollectionRarity.Common,"Textures/Equipment/Icons/icon_arrow_common",1,SkinUnlockObjectiveType.None,0,0,0,true),
         Skin("arrow_rare","Flèche du chasseur",CollectionRarity.Rare,"Textures/Equipment/Icons/icon_arrow_rare",20,SkinUnlockObjectiveType.HitSpecificFruit,50,750,1,false,"apple"),
         Skin("arrow_epic","Flèche royale",CollectionRarity.Epic,"Textures/Equipment/Icons/icon_arrow_epic",40,SkinUnlockObjectiveType.ReachBestScore,25000,2000,2),
+        Skin("arrow_rainbow","Flèche arc-en-ciel",CollectionRarity.Epic,"Textures/Equipment/Icons/icon_arrow_rainbow",40,SkinUnlockObjectiveType.None,0,0,-1,false,"","Textures/Gameplay/Arrows/arrow_rainbow","Une flèche spéciale aux couleurs de l’arc-en-ciel, créée pour celles et ceux qui aiment se faire remarquer à chaque tir."),
         Skin("arrow_legendary","Flèche du dragon",CollectionRarity.Legendary,"Textures/Equipment/Icons/icon_arrow_legendary",60,SkinUnlockObjectiveType.HitSpecificFruit,200,5000,3,false,"dragon_fruit"),
         Skin("arrow_mythic","Flèche du phénix",CollectionRarity.Mythic,"Textures/Equipment/Icons/icon_arrow_mythic",80,SkinUnlockObjectiveType.ReachBestCombo,20,10000,4),
         Skin("arrow_ancestral","Flèche ancestrale",CollectionRarity.Ancestral,"Textures/Equipment/Icons/icon_arrow_ancestral",100,SkinUnlockObjectiveType.HitGoldTargets,500,20000,5)
@@ -78,7 +87,9 @@ public static class EquipmentCustomization
     {
         EquipmentFamilyDefinition family=GetFamily(category);
         if(family==null||family.Skins==null)return new List<EquipmentSkinDefinition>();
-        return SortSkinsForDisplay(family.Skins,family.Id);
+        List<EquipmentSkinDefinition> result=SortSkinsForDisplay(family.Skins,family.Id);
+        if(category==CollectionCategory.Arrow)foreach(var skin in result)ApplyVisualCalibration(skin);
+        return result;
     }
     public static List<EquipmentSkinDefinition> SortSkinsForDisplay(
         IEnumerable<EquipmentSkinDefinition> source,
@@ -115,7 +126,15 @@ public static class EquipmentCustomization
         valid&=ValidateFamily(arrow,EquipmentFamilyKind.Projectile,logWarnings);
         return valid;
     }
-    public static EquipmentSkinDefinition GetSkin(CollectionCategory c, string id) { var f=GetFamily(c); if(f!=null) foreach(var s in f.Skins) if(s.Id==id)return s; return null; }
+    public static EquipmentSkinDefinition GetSkin(CollectionCategory c, string id) { var f=GetFamily(c); if(f!=null) foreach(var s in f.Skins) if(s.Id==id){if(c==CollectionCategory.Arrow)ApplyVisualCalibration(s);return s;} return null; }
+    private static void ApplyVisualCalibration(EquipmentSkinDefinition skin)
+    {
+        ArrowVisualSettings settings=ArrowVisualSettings.Instance;
+        ArrowVisualCalibration entry=settings!=null&&skin!=null?settings.Find(skin.Id):null;
+        if(entry==null)return;
+        skin.VisualScaleMultiplier=entry.visualScaleMultiplier;
+        skin.VisualPositionOffset=entry.visualPositionOffset;
+    }
     public static string GetSelectedSkinId(SaveData s, CollectionCategory c) { Migrate(s); return c==CollectionCategory.Bow?s.selectedWeaponSkinId:s.selectedProjectileSkinId; }
     public static List<string> GetUnlockedSkinIds(SaveData s, CollectionCategory c) { Migrate(s); return c==CollectionCategory.Bow?s.unlockedWeaponSkinIds:s.unlockedProjectileSkinIds; }
     public static void Migrate(SaveData s)
@@ -180,15 +199,21 @@ public static class EquipmentCustomization
     }
     public static string TargetStableId(int id){switch(id){case 0:return "apple";case 1:return "grapes";case 2:return "pineapple";case 3:return "banana";case 4:return "watermelon";case 6:return "lemon";case 7:return "orange";case 8:return "pear";case 9:return "strawberry";case 10:return "tomato";case 11:return "carrot";case 12:return "pepper";case 13:return "cucumber";case 14:return "eggplant";case 15:return "onion";case 16:return "corn";case 17:return "broccoli";case 18:return "raspberry";case 19:return "cherries";case 20:return "melon";case 21:return "lychee";case 22:return "mango";case 23:return "dragon_fruit";case 24:return "papaya";case 25:return "guava";default:return "target_"+id;}}
     public static int GetLegacyId(EquipmentFamilyDefinition f,string id){if(f!=null)foreach(var s in f.Skins)if(s.Id==id&&s.LegacyId>=0)return s.LegacyId;return 0;}
-    private static EquipmentFamilyDefinition Family(string id,string name,EquipmentFamilyKind kind,string compatible,EquipmentSkinDefinition[] skins){for(int i=0;i<skins.Length;i++)if(skins[i]!=null){skins[i].DisplayOrder=i;skins[i].FamilyKind=kind;skins[i].FragmentEquipmentId=kind==EquipmentFamilyKind.Weapon?BowFragmentResource.Id:ArrowFragmentResource.Id;if(kind==EquipmentFamilyKind.Projectile){skins[i].RequiredRank=CollectionRarityRankRequirement.GetRequiredRank(skins[i].Rarity);skins[i].RequiredFragments=skins[i].UnlockedByDefault?0:CollectionRarityUnlockCost.GetArrowUnlockCostForRarity(skins[i].Rarity);}else if(!skins[i].UnlockedByDefault&&skins[i].LegacyId>=0)skins[i].RequiredFragments=EquipmentUnlockService.RequiredFragmentsToUnlock;else skins[i].RequiredFragments=0;}return new EquipmentFamilyDefinition{Id=id,DisplayName=name,Kind=kind,CompatibleFamilyId=compatible,WeaponType=WeaponType.Bow,ProjectileType=ProjectileType.Arrow,Skins=new List<EquipmentSkinDefinition>(skins)};}
-    private static EquipmentSkinDefinition Skin(string id,string name,CollectionRarity rarity,string path,int rank,SkinUnlockObjectiveType type,int required,int cost,int legacy,bool def=false,string target="",string gameplayPath="")
+    private static EquipmentFamilyDefinition Family(string id,string name,EquipmentFamilyKind kind,string compatible,EquipmentSkinDefinition[] skins){for(int i=0;i<skins.Length;i++)if(skins[i]!=null){skins[i].DisplayOrder=i;skins[i].FamilyKind=kind;skins[i].FragmentEquipmentId=kind==EquipmentFamilyKind.Weapon?BowFragmentResource.Id:ArrowFragmentResource.Id;if(kind==EquipmentFamilyKind.Projectile){skins[i].RequiredRank=CollectionRarityRankRequirement.GetRequiredRank(skins[i].Rarity);skins[i].RequiredFragments=skins[i].UnlockedByDefault?0:CollectionRarityUnlockCost.GetArrowUnlockCostForRarity(skins[i].Rarity);}else if(!skins[i].UnlockedByDefault)skins[i].RequiredFragments=EquipmentUnlockService.RequiredFragmentsToUnlock;else skins[i].RequiredFragments=0;}return new EquipmentFamilyDefinition{Id=id,DisplayName=name,Kind=kind,CompatibleFamilyId=compatible,WeaponType=WeaponType.Bow,ProjectileType=ProjectileType.Arrow,Skins=new List<EquipmentSkinDefinition>(skins)};}
+    private static EquipmentSkinDefinition Skin(string id,string name,CollectionRarity rarity,string path,int rank,SkinUnlockObjectiveType type,int required,int cost,int legacy,bool def=false,string target="",string gameplayPath="",string description="")
     {
         return new EquipmentSkinDefinition {
-            Id=id,DisplayName=name,Rarity=rarity,ResourcePath=path,
+            Id=id,DisplayName=name,Description=description,Rarity=rarity,ResourcePath=path,
             GameplayResourcePath=gameplayPath,RequiredRank=rank,
             UnlockObjective=new SkinUnlockObjectiveDefinition(type,required,target),
             CoinCost=cost,LegacyId=legacy,UnlockedByDefault=def
         };
+    }
+    private static EquipmentSkinDefinition BonusSkin(string id,string name,CollectionRarity rarity,string path,int rank,int cost,string gameplayPath,string description,EquipmentBonusType bonusType,float level1,float level20)
+    {
+        EquipmentSkinDefinition skin=Skin(id,name,rarity,path,rank,SkinUnlockObjectiveType.None,0,cost,-1,false,"",gameplayPath,description);
+        skin.BonusType=bonusType;skin.BonusValueAtLevel1=level1;skin.BonusValueAtLevel20=level20;
+        return skin;
     }
     public static ProjectileEffectDefinition GetProjectileEffect(string id)
     {
@@ -215,6 +240,73 @@ public static class EquipmentCustomization
             if(skin.FamilyKind!=expectedKind){valid=false;if(log)Debug.LogWarning("Skin placé dans la mauvaise famille : "+skin.Id+".");}
         }
         return valid;
+    }
+}
+
+public static class EquipmentBonusProvider
+{
+    public static float GetBonusValue(EquipmentSkinDefinition equipment, int level)
+    {
+        if (equipment == null || equipment.BonusType == EquipmentBonusType.None)
+            return 0f;
+        int clampedLevel = Mathf.Clamp(level,
+            EquipmentUpgradeSystem.MinimumLevel,
+            EquipmentUpgradeSystem.MaximumLevel);
+        return Mathf.Lerp(equipment.BonusValueAtLevel1,
+            equipment.BonusValueAtLevel20, (clampedLevel - 1f) / 19f);
+    }
+
+    public static float GetEquippedBowRewardBonusChance(SaveData save)
+    {
+        if (save == null)
+            return 0f;
+        EquipmentCustomization.Migrate(save);
+        EquipmentSkinDefinition equipped = EquipmentCustomization.GetSkin(
+            CollectionCategory.Bow, save.selectedWeaponSkinId);
+        if (equipped == null ||
+            equipped.BonusType != EquipmentBonusType.BonusRewardChance)
+            return 0f;
+        return GetBonusValue(equipped,
+            EquipmentUpgradeSystem.GetLevel(save, equipped.Id));
+    }
+
+    public static float GetFinalBonusRewardChancePercent(
+        float baseChancePercent, SaveData save)
+    {
+        return Mathf.Clamp(baseChancePercent +
+            GetEquippedBowRewardBonusChance(save), 0f, 100f);
+    }
+
+    public static float GetEquippedBowScoreBonus(SaveData save)
+    {
+        EquipmentSkinDefinition equipped = GetEquippedBow(save);
+        return equipped != null && equipped.BonusType != EquipmentBonusType.None
+            ? 0f : EquipmentUpgradeSystem.GetBowScoreBonus(
+                EquipmentUpgradeSystem.GetLevel(save,
+                    save == null ? null : save.selectedWeaponSkinId));
+    }
+
+    public static float GetEquippedBowGoldBonus(SaveData save)
+    {
+        EquipmentSkinDefinition equipped = GetEquippedBow(save);
+        return equipped != null && equipped.BonusType != EquipmentBonusType.None
+            ? 0f : EquipmentUpgradeSystem.GetBowGoldBonus(
+                EquipmentUpgradeSystem.GetLevel(save,
+                    save == null ? null : save.selectedWeaponSkinId));
+    }
+
+    public static float GetEquippedBowShotPowerModifierPercent(SaveData save)
+    {
+        EquipmentSkinDefinition equipped = GetEquippedBow(save);
+        return equipped == null || equipped.BonusType != EquipmentBonusType.None
+            ? 0f : EquipmentShotPowerModifiers.GetBowPowerModifierPercent(
+                (int)equipped.Rarity);
+    }
+
+    private static EquipmentSkinDefinition GetEquippedBow(SaveData save)
+    {
+        return save == null ? null : EquipmentCustomization.GetSkin(
+            CollectionCategory.Bow, save.selectedWeaponSkinId);
     }
 }
 

@@ -777,7 +777,8 @@ public static class EquipmentFragmentRewardService
 
         Func<float> rng = random01 ?? (() => UnityEngine.Random.value);
         List<EquipmentFragmentReward> rewards =
-            GenerateFragmentRewards(levelReached, rng);
+            GenerateFragmentRewards(levelReached, rng,
+                EquipmentBonusProvider.GetEquippedBowRewardBonusChance(save));
 
         save.fragmentGamesWithoutReward = 0;
         ApplyRewards(save, rewards);
@@ -827,6 +828,12 @@ public static class EquipmentFragmentRewardService
     public static List<EquipmentFragmentReward> GenerateFragmentRewards(
         int reachedLevel, Func<float> rng)
     {
+        return GenerateFragmentRewards(reachedLevel, rng, 0f);
+    }
+
+    public static List<EquipmentFragmentReward> GenerateFragmentRewards(
+        int reachedLevel, Func<float> rng, float bonusRewardChancePercent)
+    {
         if (rng == null)
             throw new ArgumentNullException("rng");
         var rewards = new List<EquipmentFragmentReward>(3);
@@ -843,13 +850,13 @@ public static class EquipmentFragmentRewardService
              opportunity++)
         {
             if (bowFragmentsEarned < maxFragmentsPerCategory &&
-                RollPercent(BowFragmentResource.DropChancePercent, rng))
+                RollPercent(BowFragmentResource.DropChancePercent + bonusRewardChancePercent, rng))
                 bowFragmentsEarned++;
             if (arrowFragmentsEarned < maxFragmentsPerCategory &&
-                RollPercent(ArrowFragmentResource.DropChancePercent, rng))
+                RollPercent(ArrowFragmentResource.DropChancePercent + bonusRewardChancePercent, rng))
                 arrowFragmentsEarned++;
             if (effectFragmentsEarned < maxFragmentsPerCategory &&
-                RollPercent(EffectFragmentResource.DropChancePercent, rng))
+                RollPercent(EffectFragmentResource.DropChancePercent + bonusRewardChancePercent, rng))
                 effectFragmentsEarned++;
         }
 
@@ -972,6 +979,14 @@ public static class EquipmentFragmentRewardService
         if (chancePercent >= 100)
             return true;
         return Mathf.Clamp01(rng()) * 100f < chancePercent;
+    }
+
+    public static bool RollPercent(float chancePercent, Func<float> rng)
+    {
+        if (rng == null)
+            throw new ArgumentNullException("rng");
+        float chance = Mathf.Clamp(chancePercent, 0f, 100f);
+        return chance >= 100f || (chance > 0f && Mathf.Clamp01(rng()) * 100f < chance);
     }
 
     public static EquipmentSkinDefinition SelectFragmentEquipment(
