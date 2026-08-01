@@ -12,9 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7cdb3ae86df24d7f8a361743b7f33c61, type: 3}
   m_Name: ArrowVisualSettings
   m_EditorClassIdentifier:
+  referenceArrowId: arrow_ice_rare
   referenceVisibleLength: 2.29
-  referenceVisibleHeight: 0.52
+  referenceVisibleHeight: 0.41945547
   defaultArrowVisualScale: 0.58
+  targetWorldLength: 2.18824
   alphaThreshold: 0.04
   arrows:
   - arrowId: arrow_common

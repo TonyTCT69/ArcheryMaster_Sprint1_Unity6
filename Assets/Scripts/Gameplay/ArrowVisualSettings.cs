@@ -22,9 +22,11 @@ public sealed class ArrowVisualCalibration
 public sealed class ArrowVisualSettings : ScriptableObject
 {
     public const string ResourcePath = "Configuration/ArrowVisualSettings";
+    public string referenceArrowId = "arrow_ice_rare";
     public float referenceVisibleLength = 1f;
     public float referenceVisibleHeight = 0.25f;
     public float defaultArrowVisualScale = 0.58f;
+    public float targetWorldLength = 2.18824f;
     [Range(0.001f, 1f)] public float alphaThreshold = 0.04f;
     public List<ArrowVisualCalibration> arrows = new List<ArrowVisualCalibration>();
 
@@ -43,16 +45,37 @@ public sealed class ArrowVisualSettings : ScriptableObject
         return arrows.Find(entry => entry != null && entry.arrowId == arrowId);
     }
 
-    public static void ApplyArrowVisualSize(Transform visual, string arrowId)
+    public static void ApplyArrowVisualSize(
+        SpriteRenderer renderer, Transform visual, string arrowId)
     {
-        if (visual == null) return;
+        if (visual == null || renderer == null) return;
         ArrowVisualSettings settings = Instance;
         ArrowVisualCalibration entry = settings != null ? settings.Find(arrowId) : null;
         float global = settings != null ? settings.defaultArrowVisualScale : 0.58f;
-        float individual = entry != null && IsValidMultiplier(entry.visualScaleMultiplier)
-            ? entry.visualScaleMultiplier : 1f;
-        visual.localScale = Vector3.one * (global * individual);
+        visual.localScale = Vector3.one * global;
+        ApplyNormalizedArrowVisualSize(renderer, visual,
+            settings != null ? settings.targetWorldLength : 2.18824f);
         visual.localPosition = entry != null ? (Vector3)entry.visualPositionOffset : Vector3.zero;
+    }
+
+    public static void ApplyNormalizedArrowVisualSize(
+        SpriteRenderer renderer, Transform visualTransform,
+        float targetWorldLength)
+    {
+        if (renderer == null || visualTransform == null || renderer.sprite == null ||
+            !IsValidDimension(targetWorldLength))
+            return;
+
+        // SpriteRenderer.bounds is an axis-aligned box and changes when the bow
+        // rotates. Measure the same rendered bounds along the sprite's local X,
+        // which is the longitudinal arrow axis, so rotation cannot change length.
+        float currentWorldLength = renderer.sprite.bounds.size.x *
+            Mathf.Abs(visualTransform.lossyScale.x);
+        if (!IsValidDimension(currentWorldLength))
+            return;
+
+        float correction = targetWorldLength / currentWorldLength;
+        visualTransform.localScale *= correction;
     }
 
     public static Vector2 GetPositionOffset(string arrowId)
@@ -65,5 +88,10 @@ public sealed class ArrowVisualSettings : ScriptableObject
     public static bool IsValidMultiplier(float value)
     {
         return !float.IsNaN(value) && !float.IsInfinity(value) && value > 0f;
+    }
+
+    private static bool IsValidDimension(float value)
+    {
+        return IsValidMultiplier(value);
     }
 }

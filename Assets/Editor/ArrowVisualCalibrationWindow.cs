@@ -48,21 +48,17 @@ public sealed class ArrowVisualCalibrationWindow : EditorWindow
             EditorGUILayout.LabelField("Largeur visible mesurée", entry.visibleWidth.ToString("0.####") + " unités");
             EditorGUILayout.LabelField("Hauteur visible mesurée", entry.visibleHeight.ToString("0.####") + " unités");
             EditorGUILayout.LabelField("Facteur actuel", entry.visualScaleMultiplier.ToString("0.#####"));
-            EditorGUILayout.LabelField("Taille finale en jeu", (settings.defaultArrowVisualScale * entry.visualScaleMultiplier).ToString("0.#####"));
+            Vector2 normalized = ArrowVisualCalibrationEditor.GetNormalizedLocalScale(
+                entry, settings);
+            EditorGUILayout.LabelField("Taille finale en jeu",
+                normalized.x.ToString("0.#####") + " × " +
+                normalized.y.ToString("0.#####"));
             EditorGUI.BeginChangeCheck();
-            entry.visualScaleMultiplier = EditorGUILayout.Slider("Réglage précis", entry.visualScaleMultiplier, 0.02f, 5f);
             entry.visualPositionOffset = EditorGUILayout.Vector2Field("Décalage visuel", entry.visualPositionOffset);
             if (EditorGUI.EndChangeCheck()) SaveAndPreview();
             EditorGUILayout.BeginHorizontal();
-            if (GUILayout.Button("Réduire fortement")) Adjust(0.8f);
-            if (GUILayout.Button("Réduire légèrement")) Adjust(0.95f);
-            if (GUILayout.Button("Augmenter légèrement")) Adjust(1.05f);
-            if (GUILayout.Button("Augmenter fortement")) Adjust(1.2f);
-            EditorGUILayout.EndHorizontal();
-            EditorGUILayout.BeginHorizontal();
             if (GUILayout.Button("Réinitialiser")) { ArrowVisualCalibrationEditor.Analyze(definition, settings, false); SaveAndPreview(); }
-            if (GUILayout.Button("Copier la taille de référence")) { entry.visualScaleMultiplier = settings.referenceVisibleLength / Mathf.Max(entry.visibleWidth, 0.0001f); SaveAndPreview(); }
-            if (GUILayout.Button("Valider cette flèche")) { entry.visuallyValidated = true; if (definition.Id == EquipmentCustomization.ArrowBaseSkinId) { settings.referenceVisibleLength = entry.visibleWidth * entry.visualScaleMultiplier; settings.referenceVisibleHeight = entry.visibleHeight * entry.visualScaleMultiplier; } SaveAndPreview(); }
+            if (GUILayout.Button("Valider cette flèche")) { entry.visuallyValidated = true; SaveAndPreview(); }
             EditorGUILayout.EndHorizontal();
         }
         EditorGUILayout.Space();
@@ -72,7 +68,6 @@ public sealed class ArrowVisualCalibrationWindow : EditorWindow
         EditorGUILayout.EndScrollView();
     }
 
-    private void Adjust(float factor) { ArrowVisualCalibration e = settings.Find(definitions[selected].Id); if (e != null) { e.visualScaleMultiplier *= factor; SaveAndPreview(); } }
     private void SaveAndPreview() { EditorUtility.SetDirty(settings); AssetDatabase.SaveAssets(); Preview(); Repaint(); }
     private void Preview()
     {
@@ -82,7 +77,9 @@ public sealed class ArrowVisualCalibrationWindow : EditorWindow
         SpriteRenderer renderer = visual.GetComponent<SpriteRenderer>();
         Sprite sprite = ArrowVisualCalibrationEditor.ResolveGameplaySprite(definitions[selected]);
         if (renderer != null && sprite != null) renderer.sprite = sprite;
-        ArrowVisualSettings.ApplyArrowVisualSize(visual.transform, definitions[selected].Id);
+        ArrowVisualSettings.ApplyArrowVisualSize(
+            visual.GetComponent<SpriteRenderer>(), visual.transform,
+            definitions[selected].Id);
         SceneView.RepaintAll();
     }
 }
@@ -124,14 +121,11 @@ public static class ArrowVisualCalibrationEditor
         {
         ArrowVisualSettings settings = GetOrCreateSettings();
         List<EquipmentSkinDefinition> definitions = EquipmentCustomization.GetSortedSkins(CollectionCategory.Arrow);
-        EquipmentSkinDefinition reference = definitions.Find(d => d.Id == EquipmentCustomization.ArrowBaseSkinId);
+        EquipmentSkinDefinition reference = definitions.Find(
+            d => d.Id == settings.referenceArrowId);
+        if (reference == null && definitions.Count > 0)
+            reference = definitions[0];
         if (reference != null) Analyze(reference, settings, true);
-        ArrowVisualCalibration referenceEntry = settings.Find(EquipmentCustomization.ArrowBaseSkinId);
-        if (referenceEntry != null)
-        {
-            settings.referenceVisibleLength = referenceEntry.visibleWidth;
-            settings.referenceVisibleHeight = referenceEntry.visibleHeight;
-        }
         foreach (EquipmentSkinDefinition definition in definitions)
             Analyze(definition, settings, definition == reference);
         EditorUtility.SetDirty(settings);
@@ -157,7 +151,7 @@ public static class ArrowVisualCalibrationEditor
             ArrowVisualCalibration entry = settings.Find(definition.Id);
             if (entry == null || !ArrowVisualSettings.IsValidMultiplier(entry.visualScaleMultiplier))
             {
-                Analyze(definition, settings, definition.Id == EquipmentCustomization.ArrowBaseSkinId);
+                Analyze(definition, settings, definition.Id == settings.referenceArrowId);
                 changed = true;
                 Debug.LogWarning("Arrow calibration: facteur initial créé pour " + definition.Id + ". Validation visuelle en Play recommandée.");
             }
@@ -186,13 +180,14 @@ public static class ArrowVisualCalibrationEditor
         const float RuntimePixelsPerUnit = 100f;
         entry.visibleWidth = bounds.width / RuntimePixelsPerUnit;
         entry.visibleHeight = bounds.height / RuntimePixelsPerUnit;
-        float lengthFactor = isReference ? 1f : settings.referenceVisibleLength / Mathf.Max(entry.visibleWidth, 0.0001f);
-        float heightLimit = isReference ? 1f : settings.referenceVisibleHeight * 1.5f / Mathf.Max(entry.visibleHeight, 0.0001f);
-        entry.visualScaleMultiplier = Mathf.Min(lengthFactor, heightLimit);
-        ArrowVisualCalibration reference = settings.Find(EquipmentCustomization.ArrowBaseSkinId);
-        if (reference != null && definition.Id != EquipmentCustomization.ArrowBaseSkinId)
+        entry.visualScaleMultiplier = settings.referenceVisibleLength /
+            Mathf.Max(entry.visibleWidth, 0.0001f);
+        ArrowVisualCalibration reference = settings.Find(settings.referenceArrowId);
+        if (reference != null && definition.Id != settings.referenceArrowId)
         {
-            Sprite referenceSprite = ResolveGameplaySprite(EquipmentCustomization.GetSkin(CollectionCategory.Arrow, EquipmentCustomization.ArrowBaseSkinId));
+            Sprite referenceSprite = ResolveGameplaySprite(
+                EquipmentCustomization.GetSkin(
+                    CollectionCategory.Arrow, settings.referenceArrowId));
             if (referenceSprite != null)
             {
                 float referenceTip = (reference.lastVisibleX - referenceSprite.texture.width * 0.5f) / RuntimePixelsPerUnit;
@@ -203,6 +198,18 @@ public static class ArrowVisualCalibrationEditor
         else entry.visualPositionOffset.x = 0f;
         entry.visuallyValidated = false;
         EditorUtility.SetDirty(settings);
+    }
+
+    public static Vector2 GetNormalizedLocalScale(
+        ArrowVisualCalibration entry, ArrowVisualSettings settings)
+    {
+        if (entry == null || settings == null)
+            return Vector2.one;
+        return new Vector2(
+            settings.defaultArrowVisualScale * settings.referenceVisibleLength /
+                Mathf.Max(entry.visibleWidth, 0.0001f),
+            settings.defaultArrowVisualScale * settings.referenceVisibleHeight /
+                Mathf.Max(entry.visibleHeight, 0.0001f));
     }
 
     private static VisiblePixelBounds Measure(Sprite sprite, float alphaThreshold)

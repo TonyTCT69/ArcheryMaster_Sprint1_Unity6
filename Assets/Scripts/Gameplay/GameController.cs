@@ -2980,6 +2980,7 @@ public sealed class GameController : MonoBehaviour
         if (loadedVisualRenderer != null && projectileRenderer != null)
             loadedVisualRenderer.sprite = projectileRenderer.sprite;
         ArrowVisualSettings.ApplyArrowVisualSize(
+            loadedVisualRenderer,
             loadedArrowVisual != null ? loadedArrowVisual.transform : null,
             equippedArrowId);
 
