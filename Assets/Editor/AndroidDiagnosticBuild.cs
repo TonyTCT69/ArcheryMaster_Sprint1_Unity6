@@ -5,14 +5,24 @@ using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 
-public static class AndroidDiagnosticBuild
+public sealed class AndroidDiagnosticBuild : IPreprocessBuildWithReport
 {
+    public int callbackOrder => int.MinValue;
+
+    public void OnPreprocessBuild(BuildReport report)
+    {
+        if (report.summary.platform != BuildTarget.Android)
+            return;
+
+        ApplyAndroidReleaseDefaults();
+    }
+
     [InitializeOnLoadMethod]
     private static void BuildWhenRequested()
     {
         ApplyAndroidReleaseDefaults();
 
-        const string marker = "Temp/IceArrowBuild.request";
+        const string marker = "Temp/AndroidReleaseBuild.request";
         if (Application.isBatchMode || !File.Exists(marker))
             return;
         File.Delete(marker);
@@ -31,7 +41,7 @@ public static class AndroidDiagnosticBuild
         BuildPlayerOptions options = new BuildPlayerOptions
         {
             scenes = scenes,
-            locationPathName = "build/diagnostic/ArcheryMaster-ice-arrow.apk",
+            locationPathName = "build/release/ArcheryMaster.apk",
             target = BuildTarget.Android,
             options = BuildOptions.None
         };

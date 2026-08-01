@@ -26,7 +26,7 @@ public sealed class ArrowVisualSettings : ScriptableObject
     public float referenceVisibleLength = 1f;
     public float referenceVisibleHeight = 0.25f;
     public float defaultArrowVisualScale = 0.58f;
-    public float targetWorldLength = 2.18824f;
+    public float targetWorldLength = 1.750592f;
     [Range(0.001f, 1f)] public float alphaThreshold = 0.04f;
     public List<ArrowVisualCalibration> arrows = new List<ArrowVisualCalibration>();
 
@@ -54,7 +54,7 @@ public sealed class ArrowVisualSettings : ScriptableObject
         float global = settings != null ? settings.defaultArrowVisualScale : 0.58f;
         visual.localScale = Vector3.one * global;
         ApplyNormalizedArrowVisualSize(renderer, visual,
-            settings != null ? settings.targetWorldLength : 2.18824f);
+            settings != null ? settings.targetWorldLength : 1.750592f);
         visual.localPosition = entry != null ? (Vector3)entry.visualPositionOffset : Vector3.zero;
     }
 

@@ -16,7 +16,7 @@ MonoBehaviour:
   referenceVisibleLength: 2.29
   referenceVisibleHeight: 0.41945547
   defaultArrowVisualScale: 0.58
-  targetWorldLength: 2.18824
+  targetWorldLength: 1.750592
   alphaThreshold: 0.04
   arrows:
   - arrowId: arrow_common
