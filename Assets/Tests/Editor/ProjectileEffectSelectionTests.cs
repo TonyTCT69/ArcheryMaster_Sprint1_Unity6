@@ -141,8 +141,16 @@ public sealed class ProjectileEffectSelectionTests
     }
 
     [TestCase("arrow_common", "effect_ice", true, true)]
+    [TestCase("arrow_common", "effect_lightning", true, true)]
     [TestCase("arrow_ice_rare", "effect_none", false, false)]
     [TestCase("arrow_ice_rare", "effect_fire", true, true)]
+    [TestCase("arrow_electric", "effect_none", false, false)]
+    [TestCase("arrow_electric", "effect_hunt", true, true)]
+    [TestCase("arrow_electric", "effect_ice", true, true)]
+    [TestCase("arrow_electric", "effect_fire", true, true)]
+    [TestCase("arrow_electric", "effect_rainbow", true, true)]
+    [TestCase("arrow_electric", "effect_lightning", true, true)]
+    [TestCase("arrow_rainbow", "effect_lightning", true, true)]
     public void EquippedEffectAloneDefinesTrailAndImpact(
         string arrowId,
         string effectId,
@@ -173,6 +181,7 @@ public sealed class ProjectileEffectSelectionTests
 
     [TestCase("arrow_common")]
     [TestCase("arrow_ice_rare")]
+    [TestCase("arrow_electric")]
     [TestCase("arrow_royal")]
     public void ArrowSkinsHaveNoLevelBonusOrUpgrade(string arrowId)
     {

@@ -4183,7 +4183,8 @@ public sealed class GameController : MonoBehaviour
             );
         }
 
-        if (!iceArrow && effectId != "effect_rainbow")
+        if (!iceArrow && effectId != "effect_rainbow" &&
+            effectId != "effect_lightning")
             AudioManager.Instance.PlayHit();
         StartCoroutine(NextRound());
     }
@@ -4903,7 +4904,8 @@ public sealed class GameController : MonoBehaviour
     private static bool ShouldSpawnSpecificFruitImpact(string effectId)
     {
         return effectId == "effect_ice" || effectId == "effect_fire" ||
-            effectId == "effect_hunt" || effectId == "effect_rainbow";
+            effectId == "effect_hunt" || effectId == "effect_rainbow" ||
+            effectId == "effect_lightning";
     }
 
     public void SpawnProjectileImpact(

@@ -7,6 +7,7 @@ public sealed class ArrowLaunchVisualScaleTests
     [TestCase("arrow_common")]
     [TestCase("arrow_rare")]
     [TestCase("arrow_ice_rare")]
+    [TestCase("arrow_electric")]
     [TestCase("arrow_epic")]
     [TestCase("arrow_legendary")]
     [TestCase("arrow_mythic")]

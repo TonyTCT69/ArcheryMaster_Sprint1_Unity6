@@ -267,7 +267,7 @@ public sealed class EquipmentCollectionContentView : MonoBehaviour
             SetRect(previewFrame.GetComponent<RectTransform>(),
                 0.12f, 0.30f, 0.88f, 0.81f);
             CreatePreview(previewFrame.transform,
-                Resources.Load<Texture2D>(effect.icon), false);
+                Resources.Load<Texture2D>(effect.icon), unlocked);
             Text rarityLabel = CreateText(
                 "Rarity", card.transform,
                 CollectionManager.GetRarityLabel(effect.rarity), 16,

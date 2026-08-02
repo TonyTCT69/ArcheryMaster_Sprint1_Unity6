@@ -52,6 +52,17 @@ MonoBehaviour:
     visualScaleMultiplier: 1.1336634
     visualPositionOffset: {x: -0.015275248, y: 0}
     visuallyValidated: 0
+  - arrowId: arrow_electric
+    gameplayResourcePath: Assets/Resources/Textures/Gameplay/Arrows/arrow_electric.png
+    firstVisibleX: 13
+    lastVisibleX: 242
+    firstVisibleY: 44
+    lastVisibleY: 82
+    visibleWidth: 2.3
+    visibleHeight: 0.39
+    visualScaleMultiplier: 0.9956522
+    visualPositionOffset: {x: -0.002925217, y: 0}
+    visuallyValidated: 0
   - arrowId: arrow_epic
     gameplayResourcePath: Assets/Resources/Textures/Equipment/Arrows/arrow_epic.png
     firstVisibleX: 13

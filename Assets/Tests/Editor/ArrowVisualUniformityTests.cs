@@ -7,7 +7,7 @@ public sealed class ArrowVisualUniformityTests
 {
     private static readonly string[] ArrowIds =
     {
-        "arrow_common", "arrow_rare", "arrow_ice_rare", "arrow_epic",
+        "arrow_common", "arrow_rare", "arrow_ice_rare", "arrow_electric", "arrow_epic",
         "arrow_rainbow", "arrow_legendary", "arrow_mythic",
         "arrow_ancestral"
     };

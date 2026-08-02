@@ -22,6 +22,7 @@ public sealed class ArrowController : MonoBehaviour
     private FireTrailNew fireTrailVisual;
     private HuntTrailNew huntTrailVisual;
     private RainbowTrail rainbowTrailVisual;
+    private LightningTrailNew lightningTrailVisual;
     private Vector3 originalScale;
     private float launchTime;
     private bool impactAnimationRunning;
@@ -58,6 +59,15 @@ public sealed class ArrowController : MonoBehaviour
         if (trail == null)
             return;
 
+        RemoveAttachedEffectVisual(fireTrailVisual);
+        RemoveAttachedEffectVisual(huntTrailVisual);
+        RemoveAttachedEffectVisual(rainbowTrailVisual);
+        RemoveAttachedEffectVisual(lightningTrailVisual);
+        fireTrailVisual = null;
+        huntTrailVisual = null;
+        rainbowTrailVisual = null;
+        lightningTrailVisual = null;
+        trail.enabled = true;
         trail.emitting = false;
         trail.Clear();
         trail.transform.localScale = Vector3.one;
@@ -67,7 +77,7 @@ public sealed class ArrowController : MonoBehaviour
             ? effectDefinition.EffectId
             : ProjectileEffectSelection.NoneId;
         if ((effectId == "effect_fire" || effectId == "effect_hunt" ||
-             effectId == "effect_rainbow") &&
+             effectId == "effect_rainbow" || effectId == "effect_lightning") &&
             effectDefinition != null &&
             !string.IsNullOrEmpty(effectDefinition.TrailPrefabId))
         {
@@ -83,6 +93,7 @@ public sealed class ArrowController : MonoBehaviour
                 fireTrailVisual = instance.GetComponent<FireTrailNew>();
                 huntTrailVisual = instance.GetComponent<HuntTrailNew>();
                 rainbowTrailVisual = instance.GetComponent<RainbowTrail>();
+                lightningTrailVisual = instance.GetComponent<LightningTrailNew>();
                 return;
             }
         }
@@ -93,6 +104,12 @@ public sealed class ArrowController : MonoBehaviour
         flightTrailVisual.Configure(trail, effectId);
     }
 
+    private static void RemoveAttachedEffectVisual(Component visual)
+    {
+        if (visual != null)
+            Destroy(visual.gameObject);
+    }
+
     public void Launch(float horizontalWind)
     {
         launched = true;
@@ -100,7 +117,9 @@ public sealed class ArrowController : MonoBehaviour
         windAcceleration = horizontalWind;
 
         PlayLaunchEffect();
-        if (rainbowTrailVisual != null)
+        if (lightningTrailVisual != null)
+            lightningTrailVisual.BeginFlight();
+        else if (rainbowTrailVisual != null)
             rainbowTrailVisual.BeginFlight();
         else if (huntTrailVisual != null)
             huntTrailVisual.BeginFlight();
@@ -302,7 +321,9 @@ public sealed class ArrowController : MonoBehaviour
     {
         float speed01 = Mathf.InverseLerp(7f, 24f, velocity.magnitude);
 
-        if (rainbowTrailVisual != null)
+        if (lightningTrailVisual != null)
+            lightningTrailVisual.SetSpeedPresence(speed01);
+        else if (rainbowTrailVisual != null)
             rainbowTrailVisual.SetSpeedPresence(speed01);
         else if (huntTrailVisual != null)
             huntTrailVisual.SetSpeedPresence(speed01);
@@ -802,7 +823,12 @@ public sealed class ArrowController : MonoBehaviour
         TrailRenderer trail =
             GetComponent<TrailRenderer>();
 
-        if (rainbowTrailVisual != null)
+        if (lightningTrailVisual != null)
+        {
+            lightningTrailVisual.StopAndDetach();
+            lightningTrailVisual = null;
+        }
+        else if (rainbowTrailVisual != null)
         {
             rainbowTrailVisual.StopAndDetach();
             rainbowTrailVisual = null;
@@ -826,7 +852,8 @@ public sealed class ArrowController : MonoBehaviour
     private void PlayLaunchEffect()
     {
         if (currentEffectDefinition == null ||
-            currentEffectId != "effect_rainbow")
+            (currentEffectId != "effect_rainbow" &&
+             currentEffectId != "effect_lightning"))
             return;
         if (!string.IsNullOrEmpty(currentEffectDefinition.LaunchPrefabId))
         {

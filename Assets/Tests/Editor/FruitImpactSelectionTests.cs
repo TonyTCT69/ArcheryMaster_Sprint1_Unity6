@@ -20,6 +20,7 @@ public sealed class FruitImpactSelectionTests
 
     [TestCase("effect_ice")]
     [TestCase("effect_fire")]
+    [TestCase("effect_lightning")]
     public void RetravaillesConserventLeurImpactSpecifique(string effectId)
     {
         Assert.IsTrue(ShouldSpawnSpecificImpact(effectId));
@@ -29,7 +30,6 @@ public sealed class FruitImpactSelectionTests
     [TestCase("")]
     [TestCase("effect_none")]
     [TestCase("effect_hunt")]
-    [TestCase("effect_lightning")]
     [TestCase("effect_royal")]
     [TestCase("effect_dragon")]
     [TestCase("effect_phoenix")]

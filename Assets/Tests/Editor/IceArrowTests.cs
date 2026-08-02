@@ -36,10 +36,11 @@ public sealed class IceArrowTests
         IList sorted = (IList)Static(customizationType, "GetSortedSkins", arrow);
         object ice = Static(customizationType, "GetSkin", arrow, Id);
         Assert.NotNull(ice);
-        Assert.AreEqual(7, sorted.Count);
+        Assert.AreEqual(8, sorted.Count);
         Assert.AreEqual(Id, Field(sorted[2], "Id"));
         Assert.AreEqual("arrow_rare", Field(sorted[1], "Id"));
-        Assert.AreEqual("arrow_epic", Field(sorted[3], "Id"));
+        Assert.AreEqual("arrow_electric", Field(sorted[3], "Id"));
+        Assert.AreEqual("arrow_epic", Field(sorted[4], "Id"));
         Assert.AreEqual("Projectile", Field(ice, "FamilyKind").ToString());
         Assert.AreEqual("Rare", Field(ice, "Rarity").ToString());
         Assert.AreEqual(20, Field(ice, "RequiredRank"));
@@ -76,7 +77,7 @@ public sealed class IceArrowTests
         IList sorted = (IList)Static(customizationType, "GetSortedSkins", arrow);
         object ice = Static(customizationType, "GetSkin", arrow, Id);
 
-        Assert.AreEqual(7, sorted.Count);
+        Assert.AreEqual(8, sorted.Count);
         Assert.AreEqual(Id, Field(sorted[2], "Id"));
         Assert.AreEqual(expectedState,
             Static(customizationType, "GetState", save, arrow, ice).ToString());

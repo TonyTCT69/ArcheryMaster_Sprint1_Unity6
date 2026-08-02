@@ -78,7 +78,18 @@ public static class EquipmentCustomization
         ice.RequiredFragments=
             CollectionRarityUnlockCost.GetArrowUnlockCostForRarity(ice.Rarity);
         arrow.Skins.Insert(2,ice);
-        for(int i=3;i<arrow.Skins.Count;i++)arrow.Skins[i].DisplayOrder=i;
+        EquipmentSkinDefinition electric=Skin("arrow_electric","Flèche électrique",
+            CollectionRarity.Rare,"Textures/Equipment/Icons/arrow_electric_icon",
+            20,SkinUnlockObjectiveType.None,0,0,-1,false,"",
+            "Textures/Gameplay/Arrows/arrow_electric",
+            "Une flèche spéciale à la conception conductrice, pensée pour un style précis, moderne et électrisant.");
+        electric.DisplayOrder=3; electric.FamilyKind=EquipmentFamilyKind.Projectile;
+        electric.FragmentEquipmentId=ArrowFragmentResource.Id;
+        electric.RequiredRank=CollectionRarityRankRequirement.GetRequiredRank(electric.Rarity);
+        electric.RequiredFragments=
+            CollectionRarityUnlockCost.GetArrowUnlockCostForRarity(electric.Rarity);
+        arrow.Skins.Insert(3,electric);
+        for(int i=4;i<arrow.Skins.Count;i++)arrow.Skins[i].DisplayOrder=i;
         ValidateCatalogs(true);
     }
 
