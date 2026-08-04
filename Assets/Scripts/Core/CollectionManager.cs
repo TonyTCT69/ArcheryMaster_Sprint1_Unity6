@@ -123,6 +123,7 @@ public static class CollectionRarityOrder
 public sealed class CollectionItemData
 {
     public int Id;
+    public string StableId;
     public string Name;
     public CollectionCategory Category;
     public CollectionRarity Rarity;
@@ -130,6 +131,7 @@ public sealed class CollectionItemData
     public int RequiredLevel;
     public string ResourcePath;
     public string PortraitResourcePath;
+    public string ProfileAvatarResourcePath;
     public string Description;
     public TargetType TargetType;
     [Min(0)]
@@ -194,9 +196,13 @@ public sealed class CollectionItemData
         int futureCharacterBonus = 0,
         string description = null,
         float gameplayHorizontalOffsetPixels = 0f,
-        bool requiresCurrentRank = false)
+        bool requiresCurrentRank = false,
+        string profileAvatarResourcePath = null)
     {
         Id = id;
+        StableId = category == CollectionCategory.Character
+            ? "character_" + name.ToLowerInvariant()
+            : string.Empty;
         Name = name;
         Category = category;
         Rarity = rarity;
@@ -204,6 +210,9 @@ public sealed class CollectionItemData
         RequiredLevel = requiredLevel;
         ResourcePath = resourcePath;
         PortraitResourcePath = portraitResourcePath;
+        ProfileAvatarResourcePath = string.IsNullOrEmpty(profileAvatarResourcePath)
+            ? portraitResourcePath
+            : profileAvatarResourcePath;
         TargetType = targetType;
         ExperienceBonusPerCompletedLevel =
             Mathf.Max(0, experienceBonusPerCompletedLevel);
@@ -402,6 +411,15 @@ public sealed class CollectionManager : MonoBehaviour
         return null;
     }
 
+    public CollectionItemData GetCharacter(string stableId)
+    {
+        IReadOnlyList<CollectionItemData> items = GetItems(CollectionCategory.Character);
+        for (int i = 0; i < items.Count; i++)
+            if (string.Equals(items[i].StableId, stableId, StringComparison.Ordinal))
+                return items[i];
+        return null;
+    }
+
     public CollectionItemData GetEquippedItem(
         CollectionCategory category)
     {
@@ -419,7 +437,8 @@ public sealed class CollectionManager : MonoBehaviour
         switch (category)
         {
             case CollectionCategory.Character:
-                return save.selectedArcherSkin;
+                CollectionItemData selectedCharacter = GetCharacter(save.equippedCharacterId);
+                return selectedCharacter != null ? selectedCharacter.Id : save.selectedArcherSkin;
 
             case CollectionCategory.Bow:
                 return save.selectedBow;
@@ -456,6 +475,9 @@ public sealed class CollectionManager : MonoBehaviour
 
         bool owned = (mask & (1 << id)) != 0;
         CollectionItemData item = GetItem(category, id);
+        if (category == CollectionCategory.Character && item != null &&
+            save.unlockedCharacterIds != null)
+            owned |= save.unlockedCharacterIds.Contains(item.StableId);
         bool rankAllowsUse = CanUseEquipment(item);
         bool availableByRank = item != null && item.RequiresCurrentRank &&
             rankAllowsUse;
@@ -878,6 +900,7 @@ public sealed class CollectionManager : MonoBehaviour
 
     private void EnsureDefaultItems()
     {
+        MigrateCharacterStableIds();
         SetUnlocked(
             CollectionCategory.Character,
             0,
@@ -952,6 +975,29 @@ public sealed class CollectionManager : MonoBehaviour
             );
 
         SaveCurrentData();
+    }
+
+    private void MigrateCharacterStableIds()
+    {
+        if (save.unlockedCharacterIds == null)
+            save.unlockedCharacterIds = new List<string>();
+        if (save.characterStableIdMigrationVersion >= 1)
+            return;
+
+        IReadOnlyList<CollectionItemData> characters = GetItems(CollectionCategory.Character);
+        for (int i = 0; i < characters.Count; i++)
+        {
+            CollectionItemData character = characters[i];
+            if ((save.unlockedArcherSkinsMask & (1 << character.Id)) != 0 &&
+                !save.unlockedCharacterIds.Contains(character.StableId))
+                save.unlockedCharacterIds.Add(character.StableId);
+        }
+
+        CollectionItemData selected = GetItem(
+            CollectionCategory.Character, save.selectedArcherSkin);
+        save.equippedCharacterId = selected != null
+            ? selected.StableId : "character_rowan";
+        save.characterStableIdMigrationVersion = 1;
     }
 
     private void RefreshArrowRankUnlocks()
@@ -1034,6 +1080,16 @@ public sealed class CollectionManager : MonoBehaviour
                     unlocked
                     ? save.unlockedArcherSkinsMask | bit
                     : save.unlockedArcherSkinsMask & ~bit;
+                CollectionItemData character = GetItem(category, id);
+                if (character != null)
+                {
+                    if (save.unlockedCharacterIds == null)
+                        save.unlockedCharacterIds = new List<string>();
+                    if (unlocked && !save.unlockedCharacterIds.Contains(character.StableId))
+                        save.unlockedCharacterIds.Add(character.StableId);
+                    else if (!unlocked)
+                        save.unlockedCharacterIds.Remove(character.StableId);
+                }
                 break;
 
             case CollectionCategory.Bow:
@@ -1088,6 +1144,9 @@ public sealed class CollectionManager : MonoBehaviour
             case CollectionCategory.Character:
                 save.selectedArcherSkin =
                     clamped;
+                CollectionItemData character = GetItem(category, clamped);
+                if (character != null)
+                    save.equippedCharacterId = character.StableId;
                 break;
 
             case CollectionCategory.Bow:
@@ -1454,6 +1513,14 @@ public sealed class CollectionManager : MonoBehaviour
                     CollectionRarity.Ancestral, 0, 100,
                     "Textures/Characters/Roster/Gameplay/anthor_gameplay",
                     portraitResourcePath: "Textures/Characters/Roster/Portraits/anthor_portrait"
+                ),
+                new CollectionItemData(
+                    6, "STICKMAN", CollectionCategory.Character,
+                    CollectionRarity.Common, 0, 1,
+                    "Textures/Characters/Roster/Gameplay/Stickman/stickman_pose_0",
+                    portraitResourcePath: "Textures/Characters/Roster/Portraits/character_stickman_icon_v2",
+                    profileAvatarResourcePath: "Textures/Characters/Roster/Portraits/avatar_stickman_v2",
+                    description: "Un archer minimaliste, simple en apparence mais toujours prêt à viser juste."
                 )
             };
 

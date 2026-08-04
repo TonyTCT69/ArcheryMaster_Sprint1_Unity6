@@ -134,6 +134,12 @@ public sealed class SaveData
 
     public int selectedArcherSkin = 0;
     public int unlockedArcherSkinsMask = 3;
+    // Identifiants stables des personnages. Les champs numeriques ci-dessus
+    // restent des miroirs de compatibilite pour les sauvegardes historiques.
+    public string equippedCharacterId = "character_rowan";
+    public System.Collections.Generic.List<string> unlockedCharacterIds =
+        new System.Collections.Generic.List<string>();
+    public int characterStableIdMigrationVersion = 0;
     // Portrait du profil, distinct du personnage jouable equipe.
     // -1 signale une ancienne sauvegarde qui doit etre migree une seule fois.
     public int selectedAvatarId = -1;
@@ -385,7 +391,7 @@ public sealed class SaveData
 
         selectedBow = UnityEngine.Mathf.Clamp(selectedBow,0,3);
         selectedArrow = UnityEngine.Mathf.Clamp(selectedArrow,0,5);
-        selectedArcherSkin = UnityEngine.Mathf.Clamp(selectedArcherSkin,0,5);
+        selectedArcherSkin = UnityEngine.Mathf.Clamp(selectedArcherSkin,0,6);
         if ((selectedAvatarId < 0 &&
              (!ProfileAvatarSelection.IsAchievementAvatarId(selectedAvatarId) ||
               !unlockedAchievementAvatarIds.Contains(

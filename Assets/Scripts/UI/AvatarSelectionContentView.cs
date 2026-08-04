@@ -63,8 +63,8 @@ public static class ProfileAvatarSelection
 
     public static Texture2D LoadPortrait(CollectionItemData avatar)
     {
-        string path = avatar != null && !string.IsNullOrEmpty(avatar.PortraitResourcePath)
-            ? avatar.PortraitResourcePath
+        string path = avatar != null && !string.IsNullOrEmpty(avatar.ProfileAvatarResourcePath)
+            ? avatar.ProfileAvatarResourcePath
             : avatar != null ? avatar.ResourcePath :
                 "Textures/Characters/Skins/archer_skin_0_0";
         return Resources.Load<Texture2D>(path);

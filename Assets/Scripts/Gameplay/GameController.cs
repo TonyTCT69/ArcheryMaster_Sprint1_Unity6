@@ -466,6 +466,7 @@ public sealed class GameController : MonoBehaviour
     private Vector3 bowRestLocalPosition;
     private Transform weaponRig;
     private EvoraSegmentedRig evoraSegmentedRig;
+    private StickmanPoseRig stickmanPoseRig;
     private GameplayLayoutSettings.CharacterWeaponVisualProfile
         activeWeaponVisualProfile;
     private enum EvoraWeaponAnimationState
@@ -1300,8 +1301,14 @@ public sealed class GameController : MonoBehaviour
 
     private void LoadAssets()
     {
-        int archerSkin =
-            Mathf.Clamp(save.selectedArcherSkin,0,5);
+        int archerSkin = Mathf.Clamp(save.selectedArcherSkin, 0, 6);
+        if (CollectionManager.Instance != null)
+        {
+            CollectionItemData stableCharacter =
+                CollectionManager.Instance.GetCharacter(save.equippedCharacterId);
+            if (stableCharacter != null)
+                archerSkin = stableCharacter.Id;
+        }
 
         activeCharacterId = archerSkin;
         EquipmentCustomization.Migrate(save);
@@ -1953,6 +1960,11 @@ public sealed class GameController : MonoBehaviour
                 archer.AddComponent<EvoraSegmentedRig>();
             evoraSegmentedRig.Initialize(
                 archerRenderer, bowPivot, weaponRig);
+        }
+        else if (activeCharacterId == 6)
+        {
+            stickmanPoseRig = archer.AddComponent<StickmanPoseRig>();
+            stickmanPoseRig.Initialize(archerRenderer);
         }
 
         arrowContainer = new GameObject("ArrowContainer").transform;
@@ -3471,6 +3483,8 @@ public sealed class GameController : MonoBehaviour
             }
             evoraSegmentedRig.SetState(visualState);
         }
+        if (stickmanPoseRig != null)
+            stickmanPoseRig.SetState((int)animationState);
     }
 
     private string GetEquippedArrowId()

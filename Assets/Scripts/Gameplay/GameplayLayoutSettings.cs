@@ -59,7 +59,8 @@ public sealed class GameplayLayoutSettings
         new Vector2(0.93f, 1.03f), // Heline
         new Vector2(0.93f, 1.02f), // Kaelys
         new Vector2(0.93f, 1.05f), // Gavron
-        new Vector2(0.93f, 1.04f)  // Anthor
+        new Vector2(0.93f, 1.04f), // Anthor
+        new Vector2(1.05f, 1.02f)  // Stickman (Rowan anchors)
     };
 
     [SerializeField]
@@ -91,7 +92,8 @@ public sealed class GameplayLayoutSettings
         new Vector2(0.3167f, -0.5806f), // Heline
         new Vector2(0.3333f, -0.5528f), // Kaelys
         new Vector2(0.3028f, -0.5806f), // Gavron
-        new Vector2(0.3111f, -0.5222f)  // Anthor
+        new Vector2(0.3111f, -0.5222f), // Anthor
+        new Vector2(0.2861f, -0.6056f)  // Stickman (Rowan feet anchor)
     };
 
     [SerializeField]
@@ -206,7 +208,7 @@ public sealed class GameplayLayoutSettings
 
     public CharacterWeaponVisualProfile GetWeaponVisualProfile(int characterId)
     {
-        if (characterId == 0)
+        if (characterId == 0 || characterId == 6)
             return rowanWeaponVisual;
         return characterId == 1 ? evoraWeaponVisual : null;
     }

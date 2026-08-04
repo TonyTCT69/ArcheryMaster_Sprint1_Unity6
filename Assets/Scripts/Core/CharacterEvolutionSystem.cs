@@ -30,6 +30,7 @@ public static class CharacterEvolutionSystem
             case 3: return "KAËLYS";
             case 4: return "GAVRON";
             case 5: return "ANTHOR";
+            case 6: return "STICKMAN";
             default: return "ROWAN";
         }
     }
@@ -106,6 +107,17 @@ public static class CharacterEvolutionSystem
         int frameIndex,
         float pixelsPerUnit)
     {
+        if (characterId == 6)
+        {
+            int[] poseMap = { 0, 3, 6 };
+            int pose = poseMap[Mathf.Clamp(frameIndex, 0, poseMap.Length - 1)];
+            Texture2D stickman = Resources.Load<Texture2D>(
+                "Textures/Characters/Roster/Gameplay/Stickman/stickman_pose_" + pose);
+            return stickman == null ? null : Sprite.Create(
+                stickman, new Rect(0f, 0f, stickman.width, stickman.height),
+                new Vector2(0.5f, 0.5f), pixelsPerUnit, 0, SpriteMeshType.FullRect);
+        }
+
         if (characterId >= 1 && characterId <= 5)
         {
             string[] rosterIds = { "", "evora", "heline", "kaelys", "gavron", "anthor" };

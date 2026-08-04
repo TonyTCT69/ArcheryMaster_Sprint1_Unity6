@@ -31,7 +31,7 @@ public sealed class CharacterRosterTests
     [Test]
     public void ActiveCatalogHasExpectedIdentitiesAndNoLyra()
     {
-        string[] expected = { "ROWAN", "EVORA", "HÉLINE", "KAËLYS", "GAVRON", "ANTHOR" };
+        string[] expected = { "ROWAN", "EVORA", "HÉLINE", "KAËLYS", "GAVRON", "ANTHOR", "STICKMAN" };
         IList items = GetItems();
         Assert.AreEqual(expected.Length, items.Count);
         for (int i = 0; i < expected.Length; i++)

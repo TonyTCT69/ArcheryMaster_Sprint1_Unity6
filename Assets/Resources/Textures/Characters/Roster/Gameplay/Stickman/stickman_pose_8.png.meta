@@ -1,0 +1,21 @@
+fileFormatVersion: 2
+guid: a8105b8e845d4faeb0cf8c8100000008
+TextureImporter:
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps: {enableMipMap: 0}
+  isReadable: 0
+  textureSettings: {serializedVersion: 2, filterMode: 1, aniso: 0, mipBias: 0, wrapU: 1, wrapV: 1, wrapW: 1}
+  nPOTScale: 0
+  maxTextureSize: 512
+  spriteMode: 0
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  textureType: 0
+  textureShape: 1
+  platformSettings: []
+  spriteSheet: {serializedVersion: 2, sprites: [], outline: [], physicsShape: [], bones: [], nameFileIdTable: {}}
+  userData:
+  assetBundleName:
+  assetBundleVariant:
+
